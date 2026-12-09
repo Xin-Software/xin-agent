@@ -49,9 +49,9 @@ public sealed partial class Delegation : IDisposable
         Revision = Convert.ToHexStringLower(SHA256.HashData(bytes));
         http = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false, MaxResponseHeadersLength = 16 })
         { BaseAddress = origin, Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 16384 };
-        if (contract.TokenEnvironment is { } variable)
+        if (contract.TokenEnvironment != null || config["Delegation:Credential"] != null)
         {
-            var secret = config[variable] ?? throw new InvalidOperationException("Missing configured endpoint credential");
+            var secret = config["Delegation:Credential"] ?? config[contract.TokenEnvironment!] ?? throw new InvalidOperationException("Missing configured endpoint credential");
             secrets.Register(secret);
             http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
         }

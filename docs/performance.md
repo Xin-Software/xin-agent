@@ -103,3 +103,14 @@ The locked solution restored, built in Debug and Release with zero compiler warn
 ## Native ARM64 qualification
 
 On a Pi 3 with a 64-bit OS, run baseline and candidate on the same SD card or SSD, with the same power supply, cooling, runtime and slot count. Compare at least three alternating starts of each executable, retaining the JSON and CSV. Include the 128-revision restart, a session waiting for input across restart, warm callable latency, system swap activity and thermal throttling. No native ARM64 RSS, latency or capacity result is available from this x64 run.
+
+## Installed-mode measurements for v0.2.0
+
+One native Linux x64 first-run sample per profile, fresh private data and no configured provider, 25 ms loopback readiness polling. The v0.1.0 self-contained binaries used the legacy environment entry point. The v0.2.0 binaries used `--admin run` with setup-generated TOML and credentials. Setup and download time are excluded. The four processes remained idle through their respective 60-second samples.
+
+| Profile | First readiness, v0.1 → v0.2 | RSS at readiness | RSS after 60 s |
+|---|---:|---:|---:|
+| Core | 0.87 → 0.98 s | 115.1 → 117.3 MiB | 125.6 → 127.8 MiB |
+| AI | 0.92 → 0.95 s | 115.8 → 119.0 MiB | 126.0 → 129.3 MiB |
+
+A separate run of `scripts/measure-memory.py BINARY OUTPUT --seconds 60 --no-counters` against the AI release, using the same legacy fixture workload on both versions, measured readiness at 1.25 → 1.32 s and 60-second RSS at 133.8 → 134.3 MiB. These single samples are directional. Process scheduling and shared page residency vary. Native Raspberry Pi memory and startup measurements remain outstanding.

@@ -1,32 +1,29 @@
 # Xin Agent
 
-Xin runs native Elsa workflows as a local .NET service. The core executable supports durable REST admission, interactive JSON-RPC over WebSocket, session selection, replay and human gates. The optional AI executable adds raw inference and Microsoft Agent Framework workflows over the same runtime and SQLite ledger.
+Xin Agent runs durable, versioned workflows on Linux. A workflow can combine deterministic activities, human decisions, inference, tools and calls to other workflows. Sessions, pending decisions and execution evidence live on the server.
 
-Start with the [operations guide](docs/operations.md), [API contract](docs/api.md), and [acceptance status](docs/acceptance.md). The [architecture guide](docs/architecture.md) describes module registration, project boundaries and upgrade qualification. The original proposal and acceptance criteria are in [dev-spec.md](dev-spec.md).
+## Install and start
 
-## Launch the terminal client
+Run as the Linux user that will own the service. The default release includes AI support and runs on x64 and ARM64.
 
-```sh
-uv run --script clients/xin_tui.py
+```bash
+curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install.sh | bash
+xin-agent setup
+xin-agent start
+xin-agent status
 ```
 
-For local model testing, see the [Ollama setup](docs/operations.md#use-ollama-locally). For an OpenAI model, follow the [OpenAI terminal setup](docs/operations.md#use-openai-in-the-terminal-client). Choose **Connect** for an existing service or **Start offline demo** with the published AI host. Press **F6** to create, test, and publish a server-managed workflow. Select **New session** to run a published workflow. See the [workflow editor guide](docs/operations.md#create-a-workflow-in-the-tui).
+If prompted, add `~/.local/bin` to PATH. The server listens on `127.0.0.1:7331`. A fresh setup includes an approval workflow you can run without a model or API key. Use `xin-agent run` on systems without a systemd user manager.
 
-## Run the qualification suite
+For OpenAI, run `xin-agent auth login openai`, enter an API key at the hidden prompt, then run `xin-agent restart`. For Ollama, add a local connection with `xin-agent config edit` and restart. Inspect available models with `xin-agent models list`. Each inference or agent block chooses its connection and model.
 
-Install the exact Linux SDK in `global.json` and Python 3.12. From a clean checkout:
+## Run and author workflows
 
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install websocket-client==1.9.0 textual==8.2.8
-./scripts/qualify.sh
-```
+With the optional `uv` terminal-client launcher installed, run `xin-agent editor`, choose **Connect**, then **New session**. To publish workflows on your own local installation, run `xin-agent editor --operator` and press **F6**. Remote clients can enter a secure WebSocket URL and their own credentials. The server, installer and administrative CLI are self-contained.
 
-CI runs the same script. It restores locked packages, builds Debug and Release, runs the .NET tests, qualifies Elsa persistence across three processes and exercises Microsoft Agent Framework with an offline provider. It then exercises both service profiles, workflow invocation and authoring, the independent module and terminal clients, checks formatting and assembles the archives. Set `XIN_TEST_SANDBOX=1` to exercise Bubblewrap on a non-root host supporting unprivileged Linux user namespaces.
+Run `xin-agent update` for a verified update, `xin-agent doctor` for diagnostics and `xin-agent --help` for the command list.
 
-Production code lives in `src/`, clients in `clients/`, application tests in `tests/` and independent framework and module probes in `tests/qualification/`. Both release hosts cross-publish for Linux x64 and ARM64. Service tests execute the binary matching the local architecture.
-
-## Release archives
-
-After publishing, run `./scripts/package-release.sh` to assemble core and AI archives for Linux x64 and ARM64. Verify them with `sha256sum -c SHA256SUMS` from the release directory. Each archive includes a self-contained executable under `bin/`, the Python JSON-RPC client, configuration examples, the systemd unit and operations documentation.
+- [Installation, configuration, credentials and migration](docs/administration.md)
+- [Workflow authoring, operation and recovery](docs/operations.md)
+- [API contract](docs/api.md) and [callable workflows](docs/workflow-invocation.md)
+- [Architecture](docs/architecture.md), [developer setup and qualification](docs/development.md), and [performance measurements](docs/performance.md)

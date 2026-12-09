@@ -33,10 +33,13 @@ internal sealed class Models : IDisposable
         var primary = config["XIN_MODEL"];
         var reviewer = config["XIN_REVIEW_MODEL"] ?? primary;
         string[] workflows = ["agent", "workspace-agent"];
-        Add(new("default", mode, primary ?? selected.DefaultModel("default"), workflows,
-            selected.DefaultCredential));
-        Add(new("review", mode, reviewer ?? selected.DefaultModel("review"), workflows,
-            selected.DefaultCredential, 128));
+        if (config["Installed"] != "true" || config["XIN_PROVIDER"] != null)
+        {
+            Add(new("default", mode, primary ?? selected.DefaultModel("default"), workflows,
+                selected.DefaultCredential));
+            Add(new("review", mode, reviewer ?? selected.DefaultModel("review"), workflows,
+                selected.DefaultCredential, 128));
+        }
         if (config["XIN_MODEL_PROFILES"] is { } file)
         {
             var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow };

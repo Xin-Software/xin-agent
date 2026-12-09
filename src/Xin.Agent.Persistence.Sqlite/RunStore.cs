@@ -86,6 +86,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         writer.Exec("CREATE TABLE IF NOT EXISTS external_decisions(run TEXT REFERENCES runs(id),key TEXT NOT NULL,checkpoint TEXT NOT NULL,digest TEXT NOT NULL,operation TEXT NOT NULL,outcome TEXT NOT NULL,PRIMARY KEY(run,key),UNIQUE(run,checkpoint))");
         writer.Exec("CREATE TABLE IF NOT EXISTS run_gates(run TEXT PRIMARY KEY REFERENCES runs(id),activity TEXT NOT NULL,kind TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS remote_cancellations(run TEXT PRIMARY KEY REFERENCES runs(id))");
+        writer.Exec("CREATE TABLE IF NOT EXISTS session_providers(session TEXT REFERENCES sessions(id),provider TEXT,revision TEXT NOT NULL,PRIMARY KEY(session,provider))");
         writer.Exec("CREATE TABLE IF NOT EXISTS session_models(session TEXT PRIMARY KEY REFERENCES sessions(id),profile TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS resource_scopes(run TEXT REFERENCES runs(id),block TEXT,grants TEXT NOT NULL,PRIMARY KEY(run,block))");
         InitializeInvocations();

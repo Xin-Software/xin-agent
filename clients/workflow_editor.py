@@ -151,7 +151,13 @@ class WorkflowEditor(ModalScreen):
                 yield Label("", id="config-schema")
                 yield Input(placeholder="Activity configuration (JSON object)", id="edit-configuration")
                 yield Select([], prompt="Insert input value", id="edit-binding")
-                yield Select([], prompt="Model profile", id="edit-model")
+                yield Select([], prompt="Provider connection", id="edit-provider-choice")
+                yield Input(placeholder="Provider name or {{binding}}", id="edit-provider")
+                yield Input(placeholder="Model identifier or {{binding}}", id="edit-model-id")
+                yield Select([], prompt="Discovered models", id="edit-discovered")
+                yield Button("Discover models", id="edit-discover")
+                yield Input(placeholder='Inference settings as JSON (optional)', id="edit-inference")
+                yield Select([], prompt="Legacy model profile", id="edit-model")
                 yield Label("Agent tools", id="tools-heading")
                 yield SelectionList(id="edit-tools")
                 yield Input(
@@ -264,7 +270,7 @@ class WorkflowEditor(ModalScreen):
             for r in rows
         )
         model_picker = self.query_one("#edit-test-model", Select)
-        model_picker.display = uses_model
+        model_picker.display = uses_model and bool(self.record.get("models"))
         options = [(model, model) for model in self.record.get("models", [])]
         if uses_model:
             self.select(
@@ -334,6 +340,16 @@ class WorkflowEditor(ModalScreen):
             "text",
         ):
             self.query_one("#edit-" + key).display = key in fields
+        providers = self.catalog.get("providers", [])
+        named = "model" in fields and bool(providers or r.get("provider"))
+        for key in ("provider-choice", "provider", "model-id", "discover", "discovered", "inference"):
+            self.query_one("#edit-" + key).display = named
+        self.query_one("#edit-model").display = "model" in fields and bool(self.record.get("models")) and not r.get("provider")
+        self.select("provider-choice", [(p["id"] + ("" if p["capabilities"]["authenticated"] else " (authentication required)"), p["id"]) for p in providers], r.get("provider"))
+        self.field("provider", r.get("provider"))
+        self.field("model-id", r.get("model") if r.get("provider") else "")
+        self.select("discovered", [], None)
+        self.field("inference", json.dumps({k: r[k] for k in ("reasoningEffort", "maxOutputTokens", "contextBytes", "temperature", "skills", "providerOptions") if k in r}))
         self.select(
             "model",
             [("Session model", "session.model")]
@@ -434,7 +450,7 @@ class WorkflowEditor(ModalScreen):
 
     async def flush(self):
         async with self.saving:
-            if self.query_one("#edit-configuration").has_class("invalid-config") or self.query_one("#edit-callable").has_class("invalid-config"):
+            if self.query_one("#edit-inference").has_class("invalid-config") or self.query_one("#edit-configuration").has_class("invalid-config") or self.query_one("#edit-callable").has_class("invalid-config"):
                 return False
             if not self.dirty:
                 return True
@@ -487,6 +503,23 @@ class WorkflowEditor(ModalScreen):
                     "edit-operand": "operand",
                 }[key]
             ] = event.value
+        elif key in {"edit-provider", "edit-model-id"}:
+            self.row["provider" if key == "edit-provider" else "model"] = event.value
+            self.select("discovered", [], None)
+        elif key == "edit-inference":
+            keys = {"reasoningEffort", "maxOutputTokens", "contextBytes", "temperature", "skills", "providerOptions"}
+            try:
+                options = json.loads(event.value or "{}")
+                if not isinstance(options, dict) or not options.keys() <= keys:
+                    raise ValueError()
+            except ValueError:
+                event.input.add_class("invalid-config")
+                self.state("Expected JSON with reasoningEffort, maxOutputTokens, contextBytes or temperature.")
+                return
+            event.input.remove_class("invalid-config")
+            for name in keys:
+                self.row.pop(name, None)
+            self.row.update(options)
         elif key == "edit-configuration":
             try:
                 config = json.loads(event.value)
@@ -572,6 +605,13 @@ class WorkflowEditor(ModalScreen):
         elif key == "edit-binding":
             self.query_one("#edit-text", TextArea).insert(value)
             return
+        elif key == "edit-provider-choice":
+            self.row["provider"] = value
+            self.field("provider", value)
+            self.select("discovered", [], None)
+        elif key == "edit-discovered":
+            self.row["model"] = value
+            self.field("model-id", value)
         elif key == "edit-memory":
             self.row["history"] = value == "yes"
         elif key in {"edit-model", "edit-op"}:
@@ -601,6 +641,17 @@ class WorkflowEditor(ModalScreen):
             self.state(str(e))
 
     async def button(self, key):
+        if key == "edit-discover":
+            row = self.row
+            provider = row.get("provider")
+            if not provider or "{{" in provider:
+                self.state("Select a configured provider to discover models.")
+                return
+            result = await self.rpc("models", provider=provider)
+            if self.row is row and row.get("provider") == provider:
+                self.select("discovered", [(m["id"], m["id"]) for m in result["models"]], row.get("model"))
+                self.state(result["status"] + " · Manual model IDs are accepted. Model capabilities may be unknown.")
+            return
         if key == "edit-close":
             await self.action_leave()
             return

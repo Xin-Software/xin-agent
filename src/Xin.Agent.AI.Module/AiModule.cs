@@ -7,8 +7,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Xin.Agent.AI;
 
-public sealed class AiModule(params IInferenceProvider[] additionalProviders) : IXinModule
+public sealed class AiModule(params IInferenceProvider[] additionalProviders) : IXinModule, IProviderConfiguration
 {
+    private IInferenceProvider[] Providers(ProtectedValues secrets, IConfiguration config) =>
+        [new FixtureProvider(), new OpenAIProvider(secrets, config), new OllamaProvider(config), .. additionalProviders];
+
+    public void ValidateConnections(IConfiguration configuration)
+    {
+        using var connections = new ProviderConnections(configuration, Providers(new(), configuration), new());
+    }
+
     public void Configure(IServiceCollection services, Catalog catalog, string stateDirectory, IConfiguration config)
     {
         var mode = config["XIN_PROVIDER"] ?? "fixture";
@@ -31,7 +39,12 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
         catalog.EnableSessionModel("workspace-agent");
         LegacyActivities.Register(catalog);
         AgentTools.RegisterLocalAdapters(services, catalog);
-        var models = new Models(mode, catalog, config, [new FixtureProvider(), new OpenAIProvider(catalog.Secrets, config), new OllamaProvider(config), .. additionalProviders]);
+        var providers = Providers(catalog.Secrets, config);
+        var connections = new ProviderConnections(config, providers, catalog.Secrets);
+        connections.Register(catalog);
+        services.AddSingleton(_ => connections);
+        services.AddSingleton<IModelDiscovery>(sp => sp.GetRequiredService<ProviderConnections>());
+        var models = new Models(mode, catalog, config, providers);
         services.AddSingleton(_ => models);
         services.AddSingleton<WorkflowModel>();
         services.AddSingleton<IWorkflowModel>(sp => sp.GetRequiredService<WorkflowModel>());

@@ -8,7 +8,7 @@ using Microsoft.Extensions.AI;
 
 namespace Xin.Agent.AI;
 
-internal sealed class WorkflowModel(Catalog catalog, Models models, ISessionStore sessions, IResourceUse resources, IResourceAccounting accounting, IEnumerable<AgentTool> registrations) : IWorkflowModel
+internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConnections connections, Skills skills, ISessionStore sessions, IResourceUse resources, IResourceAccounting accounting, IEnumerable<AgentTool> registrations) : IWorkflowModel
 {
     private readonly Dictionary<string, AgentTool> toolsByGrant = registrations.ToDictionary(t => t.Grant);
 
@@ -19,7 +19,7 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ISessionStor
     )
     {
         var run = context.ExecutionRunId();
-        using var client = OpenClient(row, run);
+        using var client = OpenClient(row, run, context);
         var messages = Messages(row, prompt, run);
         string result;
         if (row.Kind == "Inference")
@@ -43,8 +43,39 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ISessionStor
         return result;
     }
 
-    internal GuardedClient OpenClient(WorkflowRow row, string run)
+    internal GuardedClient OpenClient(WorkflowRow row, string run, ActivityExecutionContext context)
     {
+        if (row.Provider != null)
+        {
+            var db = context.GetRequiredService<IBlockState>();
+            var values = db.BlockValues(run);
+            string Expand(string value) => WorkflowBlock.Expand(value, values, row.Id);
+            var provider = Expand(row.Provider);
+            var model = Expand(row.Model);
+            var reasoning = row.ReasoningEffort == null ? null : Expand(row.ReasoningEffort);
+            var output = row.MaxOutputTokens ?? 256;
+            var size = row.ContextBytes ?? 12000;
+            catalog.Secrets.Reject(provider);
+            catalog.Secrets.Reject(model);
+            try
+            {
+                return connections.Open(provider, model, output, size, reasoning, row.Temperature, row.ProviderOptions, run, resources, accounting, revision =>
+            {
+                var binding = new { provider, model, revision, maxOutputTokens = output, contextBytes = size, reasoning, row.Temperature, row.ProviderOptions };
+                var serialized = JsonSerializer.Serialize(binding);
+                var pinned = context.GetProperty<string>("inferenceBinding");
+                if (pinned != null && pinned != serialized) throw new InvalidDataException("inference_binding_changed");
+                context.SetProperty("inferenceBinding", serialized);
+                db.BlockEvent(run, row.Id, context.Id, "inference.bound", binding);
+            });
+            }
+            catch (Exception error) when (error.Message is "provider_authentication_required" or "resource_grant_denied" or "unknown_provider_connection"
+                or "unsupported_provider_options" or "invalid_model_settings" or "provider_binding_changed" or "inference_binding_changed" or "provider_client_capacity")
+            {
+                accounting.SetReason(run, error.Message);
+                throw;
+            }
+        }
         var alias =
             row.Model == "session.model" ? sessions.SessionModel(run)?.Id ?? "default" : row.Model;
         return models.Resolve(alias).Open(run, resources, accounting);
@@ -57,6 +88,13 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ISessionStor
                 "\nReturn a JSON object with these field types: "
                 + JsonSerializer.Serialize(row.Schema);
         var messages = new List<ChatMessage>();
+        foreach (var id in row.Skills ?? [])
+        {
+            resources.DemandResource(run, "skill", id);
+            var skill = skills.Read(id);
+            resources.RecordResource(run, skill.Resource);
+            messages.Add(new(ChatRole.System, skill.Content));
+        }
         if (row.History)
             foreach (var (user, text) in sessions.ChatHistory(run))
                 messages.Add(new(user ? ChatRole.User : ChatRole.Assistant, text));

@@ -66,3 +66,8 @@ public sealed partial class Skills : IResourceProvider
     [GeneratedRegex(@"\A---\nname: ([a-z0-9][a-z0-9-]{0,63})\ndescription: ([^\r\n]{1,256})\n---\n", RegexOptions.CultureInvariant)]
     private static partial Regex Header();
 }
+
+public interface IModelDiscovery
+{
+    Task<object> List(string connection, bool refresh, CancellationToken cancellation);
+}

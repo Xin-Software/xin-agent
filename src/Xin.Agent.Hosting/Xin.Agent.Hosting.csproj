@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="../Xin.Agent.Persistence.Sqlite/Xin.Agent.Persistence.Sqlite.csproj" />
     <ProjectReference Include="../Xin.Agent.Tools/Xin.Agent.Tools.csproj" />
+    <PackageReference Include="Tomlyn" Version="0.19.0" />
     <PackageReference Include="FluentMigrator.Runner.SQLite" Version="8.0.1" />
     <PackageReference Include="Elsa.Persistence.Dapper" Version="3.11.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />

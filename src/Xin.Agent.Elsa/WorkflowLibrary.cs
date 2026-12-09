@@ -317,6 +317,7 @@ public sealed class WorkflowLibrary(
                     workflows = catalog.Names.Concat(store.DraftIds()).Distinct().Order().ToArray(),
                     diagnostics,
                     blocks = BlockDescriptor.Available(catalog),
+                    providers = catalog.Discover(owner).Where(r => r.Type == "provider" && r.Capabilities != null),
                     models = catalog.Models,
                     tools = catalog.ActiveToolGrants.Where(t => !catalog.TryCallable(t, out var target) || catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version),
                     callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output.Schema()),

@@ -5,6 +5,11 @@ using System.Text.RegularExpressions;
 
 namespace Xin.Agent.Core;
 
+public interface IWorkflowResourceValidation
+{
+    string? Validate(WorkflowRow row);
+}
+
 public sealed record WorkflowRoute(string Id, string Label, string? To, string? Value = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string[]? Grants = null);
@@ -23,7 +28,14 @@ public sealed record WorkflowRow(
     bool History = false,
     Dictionary<string, string>? Schema = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    Dictionary<string, JsonElement>? Configuration = null
+    Dictionary<string, JsonElement>? Configuration = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Provider = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MaxOutputTokens = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? ContextBytes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasoningEffort = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Temperature = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Skills = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, JsonElement>? ProviderOptions = null
 );
 
 public sealed record WorkflowDesign(string Id, string Title, string Start, WorkflowRow[] Rows,
@@ -104,12 +116,28 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             {
                 if (Start != row.Id && !Binding.IsMatch(row.Text))
                     Error("Connect an upstream input in the prompt.");
-                if (
+                if (row.Skills is { Length: > 16 } || row.Skills?.Any(id => !catalog.Resources.Any(r => r.Type == "skill" && r.Id == id)) == true)
+                    Error("Unknown skill or too many skills.");
+                if (row.Provider != null)
+                {
+                    if (!Binding.IsMatch(row.Provider))
+                    {
+                        var resource = catalog.Resources.FirstOrDefault(r => r.Type == "provider" && r.Id == row.Provider);
+                        if (resource?.Capabilities == null) Error("Unknown provider connection.");
+                        else if (resource.Capabilities is IWorkflowResourceValidation validation && validation.Validate(row) is { } message)
+                            Error(message);
+                    }
+                    if (row.ProviderOptions?.Count > 16) Error("Too many provider options.");
+                    if (string.IsNullOrWhiteSpace(row.Model) || row.Model == "session.model" ||
+                        row.Model.Length > 128 || row.MaxOutputTokens is < 1 or > 16384 || row.ContextBytes is < 256 or > 16128 || row.Temperature is < 0 or > 2)
+                        Error("Invalid model identifier or inference settings.");
+                }
+                else if (
                     !catalog.Models.Any(m =>
                         (row.Model == "session.model" || m.Id == row.Model) && ModelAllowed(m, Id)
                     )
                 )
-                    Error("Model profile unavailable.");
+                    Error(catalog.Models.Count == 0 ? "Select a provider connection and enter a model identifier." : "Model profile unavailable.");
             }
             if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
                 Error("Select exactly one callable workflow.");
@@ -173,7 +201,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 )
                     Error($"Connect exit {route.Label}.");
             foreach (
-                var template in row.Routes.Select(r => r.Value).Append(row.Text).Append(row.Operand)
+                var template in row.Routes.Select(r => r.Value).Append(row.Text).Append(row.Operand).Append(row.Provider).Append(row.Model).Append(row.ReasoningEffort)
             )
                 foreach (Match match in Binding.Matches(template ?? ""))
                     if (

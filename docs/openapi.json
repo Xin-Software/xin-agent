@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Xin Agent local service",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "components": {
     "schemas": {
@@ -1759,6 +1759,36 @@
           },
           "422": {
             "description": "Invalid definition or parameters"
+          }
+        }
+      }
+    },
+    "/v1/models/{provider}": {
+      "get": {
+        "summary": "Discover models on a granted provider connection",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "refresh",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provider status and bounded model metadata"
+          },
+          "404": {
+            "description": "Unknown or ungranted provider connection"
           }
         }
       }

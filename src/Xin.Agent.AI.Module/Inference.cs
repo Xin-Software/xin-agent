@@ -10,24 +10,33 @@ using Microsoft.Extensions.AI;
 
 namespace Xin.Agent.AI;
 
-internal sealed class GuardedClient(IChatClient client, IResourceAccounting store, string run, int outputCap, int inputCap, int contextBytes) : DelegatingChatClient(client)
+internal sealed class GuardedClient(IChatClient client, IResourceAccounting store, string run, int outputCap, int inputCap, int contextBytes, Action? release = null, float? temperature = null, string? reasoning = null, bool disableReasoningWithTools = false, Action<ChatOptions>? configure = null) : DelegatingChatClient(client)
 {
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         var history = messages.ToArray();
+        options = options?.Clone() ?? new ChatOptions();
+        configure?.Invoke(options);
         // Charge the full qualified input ceiling for every attempt, including framework function-loop calls.
         var requestBytes = JsonSerializer.SerializeToUtf8Bytes(history).Length +
-            System.Text.Encoding.UTF8.GetByteCount(options?.Instructions ?? "") +
-            (options?.Tools?.OfType<AIFunctionDeclaration>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
+            System.Text.Encoding.UTF8.GetByteCount(options.Instructions ?? "") +
+            (options.Tools?.OfType<AIFunctionDeclaration>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
                 t.Name + t.Description + t.JsonSchema.GetRawText())) ?? 0);
         if (requestBytes > contextBytes)
         {
             store.SetReason(run, "context_limit");
             throw new InvalidOperationException("context_limit");
         }
-        options = options?.Clone() ?? new ChatOptions();
         options.MaxOutputTokens = outputCap;
+        if (temperature.HasValue) options.Temperature = temperature;
+        if (disableReasoningWithTools && options.Tools is { Count: > 0 } && reasoning is not (null or "none"))
+        {
+            store.SetReason(run, "unsupported_reasoning_with_tools");
+            throw new InvalidDataException("unsupported_reasoning_with_tools");
+        }
+        var effort = disableReasoningWithTools && options.Tools is { Count: > 0 } ? "none" : reasoning;
+        if (effort != null) options.Reasoning = new() { Effort = Enum.Parse<ReasoningEffort>(effort, true) };
         string attempt;
         try { attempt = store.Reserve(run, inputCap, outputCap, requestBytes); }
         catch (InvalidOperationException ex)
@@ -77,7 +86,8 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         ChatOptions? options = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
     // The host owns the shared underlying client.
-    protected override void Dispose(bool disposing) { }
+    private Action? onRelease = release;
+    protected override void Dispose(bool disposing) { if (disposing) Interlocked.Exchange(ref onRelease, null)?.Invoke(); }
 }
 
 public abstract class ModelActivity : CodeActivity

@@ -152,6 +152,9 @@ internal static class WorkflowConnections
                 }
             }
             Check(row.Text, before[row.Id]);
+            Check(row.Provider, before[row.Id]);
+            Check(row.Model, before[row.Id]);
+            Check(row.ReasoningEffort, before[row.Id]);
             Check(row.Operand, before[row.Id]);
             foreach (var edge in row.Routes)
                 Check(edge.Value, after[row.Id]);

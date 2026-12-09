@@ -1,0 +1,20 @@
+# Developing Xin Agent
+
+## Run the qualification suite
+
+Install the exact Linux SDK in `global.json` and Python 3.12. From a clean checkout:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install websocket-client==1.9.0 textual==8.2.8
+./scripts/qualify.sh
+```
+
+CI runs the same script. It restores locked packages, builds Debug and Release, runs the .NET tests, qualifies Elsa persistence across three processes and exercises Microsoft Agent Framework with an offline provider. It then exercises both service profiles, workflow invocation and authoring, the independent module and terminal clients, checks formatting and assembles the archives. Set `XIN_TEST_SANDBOX=1` to exercise Bubblewrap on a non-root host supporting unprivileged Linux user namespaces.
+
+Production code lives in `src/`, clients in `clients/`, application tests in `tests/` and independent framework and module probes in `tests/qualification/`. Both release hosts cross-publish for Linux x64 and ARM64. Service tests execute the binary matching the local architecture.
+
+## Release archives
+
+After publishing, run `./scripts/package-release.sh` to assemble core and AI archives for Linux x64 and ARM64. Verify them with `sha256sum -c SHA256SUMS` from the release directory. Each archive includes a self-contained executable under `bin/`, the Python JSON-RPC client, configuration examples, the systemd unit and operations documentation.

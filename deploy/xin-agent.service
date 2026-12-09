@@ -1,20 +1,16 @@
+# Managed by xin-agent
 [Unit]
 Description=Xin Agent local workflow service
 
 [Service]
-Type=simple
-EnvironmentFile=%h/.config/xin-agent/environment
-ExecStart=%h/.local/lib/xin-agent/Xin.Agent.Service
-StateDirectory=xin-agent
-StateDirectoryMode=0700
-WorkingDirectory=%S/xin-agent
-Environment=XIN_STATE=%S/xin-agent
+Type=exec
+ExecStart=@CLI@ run
 UMask=0077
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=%S/xin-agent
+ReadWritePaths=@DATA@
 KillMode=control-group
 Restart=on-failure
 TimeoutStopSec=40

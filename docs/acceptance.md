@@ -1,4 +1,6 @@
-# v0.1.0 qualification record
+# Qualification record
+
+## v0.1.0
 
 The implementation includes a core service, optional AI service, native workflow definitions, local clients, systemd example and deterministic tests. Release evidence below refers to the Linux x64 test host. The release checklist remains open where a requirement has only partial evidence.
 
@@ -56,3 +58,7 @@ Subsequent review identified cancellation ambiguity, live-grant recovery after c
 Run the complete suite as described in the [README](../README.md#run-the-qualification-suite). Set XIN_TEST_SANDBOX=1 on a non-root Linux host with Bubblewrap. The tests launch temporary loopback servers, keep credentials in memory, kill and restart service processes, and discard test state. The service suite prints readiness latency, resident memory, SQLite size, short-window idle CPU and resume latency. Measurements vary with hardware, OS cache and test workload. Short x64 process samples cannot establish the 1 GiB ARM64 engineering targets.
 
 The OpenAI session smoke drives the Textual client through model selection, session-scoped attachment, a real SDK tool-call/result exchange, terminal usage, full host restart, a follow-up using restored conversation history, and a synthetic rate-limit response. It checks owner isolation, workflow grants and the absence of write tools from the read-only agent. The configured-host launcher and local cancellation also run in this test. The automated test uses a loopback simulator. The L01 row records the separate user-run live check.
+
+## v0.2.0 installation and named connections
+
+The native x64 administration qualification exercises first-run setup, repeated setup, legacy environment import, module-owned TOML settings, validation, precedence, credential ownership/mode checks, symlink rejection, simultaneous key updates, discovery, manual IDs, two accounts in one graph, scoped denial, editor selection, client eviction, key rotation and endpoint-change rejection. Discovery and inference tests use a loopback simulator. The installer qualification uses real release archives and a controlled user-manager substitute for update failures, service lifecycle and data preservation. A separate native systemd user-service check runs when a user manager is available. ARM64 release archives are cross-published; native execution and memory remain unqualified.

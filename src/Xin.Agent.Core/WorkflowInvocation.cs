@@ -195,6 +195,11 @@ public sealed record InvocationLimits(
                 Skills.ReadFile(path, 4096),
                 WorkflowDesign.Json
             ) ?? throw new InvalidDataException("missing_call_limits");
+        return Validate(limits);
+    }
+
+    public static InvocationLimits Validate(InvocationLimits limits)
+    {
         if (
             limits.Depth is < 1 or > 16
             || limits.Total is < 1 or > 256

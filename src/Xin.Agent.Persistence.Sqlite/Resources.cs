@@ -17,6 +17,12 @@ public sealed partial class RunStore
     public void RecordResource(string run, Resource resource) => writer.Write(() =>
     {
         DemandResource(run, resource.Type, resource.Id);
+        if (resource.Type == "provider" && resource.Capabilities != null && writer.Scalar("SELECT session FROM runs WHERE id=$0", run) is string session)
+        {
+            writer.Exec("INSERT OR IGNORE INTO session_providers VALUES($0,$1,$2)", session, resource.Id, resource.Revision);
+            if (!Equals(writer.Scalar("SELECT revision FROM session_providers WHERE session=$0 AND provider=$1", session, resource.Id), resource.Revision))
+                throw new InvalidDataException("provider_binding_changed");
+        }
         WriteResolution(run, resource);
         return 0;
     });

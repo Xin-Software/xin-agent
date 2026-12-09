@@ -22,6 +22,13 @@ public static class Protocol
         maxSubscriptions = 4
     };
 
+    internal static Task<object> DiscoverModels(HttpContext ctx, Catalog catalog, string provider, bool refresh)
+    {
+        if (!catalog.Discover(Owner(ctx)).Any(r => r.Type == "provider" && r.Id == provider))
+            throw new ApiError(404, "unknown_provider_connection");
+        return (ctx.RequestServices.GetService<IModelDiscovery>() ?? throw new ApiError(404, "discovery_unavailable")).List(provider, refresh, ctx.RequestAborted);
+    }
+
     public static RunSession CreateSession(ISessionStore db, string owner, JsonElement p, string? fallback)
     {
         Fields.Object(p, "workflow", "modelProfile");
@@ -174,6 +181,9 @@ public static class Protocol
                 case "initialize":
                     initialized = true;
                     return Capabilities(db.Catalog);
+                case "models/list":
+                    Fields.Object(p, "provider");
+                    return await DiscoverModels(ctx, db.Catalog, Id("provider"), false);
                 case "resource/list": return db.Catalog.Discover(owner);
                 case "execution/history":
                     var limit = Fields.Number(p, "limit", 16);

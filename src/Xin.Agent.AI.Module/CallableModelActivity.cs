@@ -46,7 +46,7 @@ public abstract class CallableModelActivity : ModuleActivity
         var catalog = c.GetRequiredService<Catalog>();
         var resources = c.GetRequiredService<IResourceUse>();
         var model = c.GetRequiredService<WorkflowModel>();
-        using var client = model.OpenClient(row, run);
+        using var client = model.OpenClient(row, run, c);
         var targets = new Dictionary<string, CallableWorkflow>(StringComparer.Ordinal);
         var tools = new List<AITool>();
         foreach (var grant in row.Tools!)

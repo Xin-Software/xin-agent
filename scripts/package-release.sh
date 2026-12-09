@@ -18,6 +18,9 @@ for rid in linux-x64 linux-arm64; do
         if find "$root/bin" \( -iname '*testhost*' -o -iname 'xunit*' -o -name 'Xin.Agent.Tests*' -o -name 'ModuleAuthoring*' -o -name 'ElsaPersistence*' -o -name 'AgentFramework*' \) -print | grep .; then
             exit 1
         fi
+        cp deploy/xin-agent scripts/install.sh "$root/"
+        echo "v$version" > "$root/VERSION"
+        if [[ $app == AI ]]; then echo ai; else echo core; fi > "$root/PROFILE"
         cp -a docs examples deploy "$root/"
         cp clients/xin.py clients/xin_tui.py clients/workflow_editor.py "$root/clients/"
         tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$stage" -czf "$stage/$name.tar.gz" "$name"
@@ -25,4 +28,5 @@ for rid in linux-x64 linux-arm64; do
         rm -r "$root"
     done
 done
-(cd "$dest" && sha256sum xin-agent-*-"$version"-linux-*.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
+cp scripts/install.sh "$dest/"
+(cd "$dest" && sha256sum install.sh xin-agent-*-"$version"-linux-*.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)

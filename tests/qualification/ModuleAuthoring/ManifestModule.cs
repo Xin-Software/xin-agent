@@ -43,11 +43,17 @@ public sealed class CheckManifest : ModuleActivity
     }
 }
 
-internal sealed class ManifestModule(bool grant) : IXinModule
+internal sealed class ManifestModule(bool grant) : IXinModule, IConfigurableModule
 {
+    public string Section => "manifest";
+    public IReadOnlyDictionary<string, ModuleSetting> Settings { get; } = new Dictionary<string, ModuleSetting>
+    {
+        ["grant"] = new("Manifest:Grant", "boolean", "Install the manifest-validator grant", DefaultValue: "false")
+    };
+
     public void Configure(IServiceCollection services, Catalog catalog, string stateDirectory, IConfiguration config)
     {
-        if (grant)
+        if (grant || config.GetValue<bool>("Manifest:Grant"))
             catalog.AddResource(new Resource("validator", "artifact-manifest", 1, "v1", "Validate artifact manifests"));
     }
 

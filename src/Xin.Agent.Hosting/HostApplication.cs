@@ -24,10 +24,19 @@ public static class HostApplication
     {
 
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Xin Agent requires Linux");
+        modules ??= [new LocalToolsModule(), new DelegationModule()];
+        if (args is ["--admin", .. var commands])
+        {
+            Environment.ExitCode = await Administration.Execute(commands, modules);
+            return;
+        }
         var builder = WebApplication.CreateSlimBuilder(args);
-        var configuration = new ConfigurationBuilder().AddEnvironmentVariables();
+        var configuration = new ConfigurationBuilder();
+        if (settings?.GetValueOrDefault("Installed") != "true") configuration.AddEnvironmentVariables();
         if (settings != null) configuration.AddInMemoryCollection(settings);
         var config = configuration.Build();
+        modules = modules.Where(m => m is not IConfigurableModule module || config.GetValue($"Modules:{module.Section}:Enabled", true)).ToArray();
+        foreach (var module in modules.OfType<IConfigurableModule>()) module.ValidateConfiguration(config);
         var slots = int.Parse(config["XIN_EXECUTION_SLOTS"] ?? "1");
         if (slots is < 1 or > 8) throw new InvalidDataException("Execution slots must be between one and eight");
         builder.Services.AddSingleton(new ExecutionConcurrency(slots));
@@ -37,9 +46,8 @@ public static class HostApplication
         catalog.RegisterPrincipal(principals.Runner);
         catalog.RegisterPrincipal(principals.Operator);
         builder.Services.AddSingleton(principals);
-        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.Logging.SetMinimumLevel(Enum.Parse<LogLevel>(config["XIN_LOG_LEVEL"] ?? "Warning", true));
         builder.Logging.AddFilter("Elsa.Workflows.Middleware.Activities.ExceptionHandlingMiddleware", LogLevel.None);
-        modules ??= [new LocalToolsModule(), new DelegationModule()];
         var runner = Secret(catalog, config, "XIN_RUNNER_TOKEN");
         var human = Secret(catalog, config, "XIN_OPERATOR_TOKEN");
         if (CryptographicOperations.FixedTimeEquals(runner, human))
@@ -98,12 +106,12 @@ public static class HostApplication
         builder.Services.AddSingleton(new Profiles(config["XIN_PROFILES"], skills, catalog));
         if (ingress != null) catalog.AddResource(new Resource("event-subscription", source, 1, "v1", "Signed external event source"));
         if (skills.Metadata.Any()) catalog.Register("skill", "xin-skill-v1");
-        var limits = ExecutionLimits.Load(config["XIN_LIMITS"]);
+        var limits = config["XIN_LIMITS"] != null ? ExecutionLimits.Load(config["XIN_LIMITS"]) : ExecutionLimits.Validate(config.GetSection("Limits").Get<ExecutionLimits>() ?? new());
         var policyDigest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(limits)));
         catalog.AddResource(new Resource("execution-policy", "default", 1, policyDigest, "Run-level resource limits"));
-        if (config["XIN_INVOCATION_LIMITS"] is { } callLimits)
+        if (config["XIN_INVOCATION_LIMITS"] != null || config.GetSection("Invocation").Exists())
         {
-            catalog.CallLimits = InvocationLimits.Load(callLimits);
+            catalog.CallLimits = config["XIN_INVOCATION_LIMITS"] is { } path ? InvocationLimits.Load(path) : InvocationLimits.Validate(config.GetSection("Invocation").Get<InvocationLimits>()!);
             catalog.AddResource(new("execution-policy", "invocations", 1,
                 Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(catalog.CallLimits))), "Workflow invocation limits"));
         }
@@ -126,8 +134,8 @@ public static class HostApplication
         });
         var telemetry = builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("xin-agent"));
         var export = config["OTEL_EXPORTER_OTLP_ENDPOINT"] != null;
-        telemetry.WithTracing(t => { t.AddSource(Observability.Name); if (export) t.AddOtlpExporter(); });
-        telemetry.WithMetrics(m => { m.AddMeter(Observability.Name); if (export) m.AddOtlpExporter(); });
+        telemetry.WithTracing(t => { t.AddSource(Observability.Name); if (export) t.AddOtlpExporter(o => o.Endpoint = new Uri(config["OTEL_EXPORTER_OTLP_ENDPOINT"]!)); });
+        telemetry.WithMetrics(m => { m.AddMeter(Observability.Name); if (export) m.AddOtlpExporter(o => o.Endpoint = new Uri(config["OTEL_EXPORTER_OTLP_ENDPOINT"]!)); });
         builder.Services.AddSingleton<Elsa.Workflows.IActivityExecutionPipelineContributor, ActivityEvidence>();
         var elsa = builder.Services.CreateModule();
         elsa.Configure<Elsa.Common.Features.MediatorFeature>();
@@ -220,7 +228,13 @@ public static class HostApplication
         app.MapGet("/v1/operator/runs/{id}", Recovery.Inspect);
         app.MapPost("/v1/operator/runs/{id}/reconcile", Recovery.Reconcile);
         app.MapGet("/health/live", () => Results.Ok());
-        app.MapGet("/health/ready", (Execution execution) => execution.Ready ? Results.Ok() : Results.StatusCode(503));
+        app.MapMethods("/health/ready", ["HEAD", "GET"], (HttpContext ctx, Execution execution) =>
+        {
+            ctx.Response.Headers["X-Xin-Pid"] = Environment.ProcessId.ToString();
+            return execution.Ready ? Results.Ok() : Results.StatusCode(503);
+        });
+        app.MapGet("/v1/models/{provider}", (HttpContext ctx, string provider, bool? refresh) =>
+            Protocol.DiscoverModels(ctx, catalog, provider, refresh == true));
         app.MapGet("/v1/resources", (HttpContext ctx, string? type, int? offset, int? limit) =>
         {
             if (offset is < 0 or > 512 || limit is < 1 or > 128) throw new ApiError(422, "resource_page_limit");

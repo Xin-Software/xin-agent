@@ -7,6 +7,8 @@
 
 import asyncio
 from collections import deque
+import json
+import stat
 import ipaddress
 import os
 from pathlib import Path
@@ -30,6 +32,27 @@ from textual.widgets.option_list import Option
 
 from xin import request
 from workflow_editor import WorkflowEditor, Review
+
+
+def installed_url():
+    return os.getenv("XIN_LOCAL_URL", f"http://127.0.0.1:{os.getenv('XIN_PORT', '7331')}").replace("http://", "ws://", 1) + "/v1/ws"
+
+
+def local_credential(url, operator=False):
+    if url != installed_url() or urlsplit(url).hostname != "127.0.0.1":
+        return ""
+    directory = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")) / "xin-agent"
+    path = directory / ("auth.json" if operator else "runner.token")
+    try:
+        if directory.resolve() != directory or directory.stat().st_uid != os.getuid() or stat.S_IMODE(directory.stat().st_mode) != 0o700:
+            return ""
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as handle:
+            info = os.fstat(handle.fileno())
+            if info.st_uid != os.getuid() or info.st_mode != stat.S_IFREG | 0o600 or info.st_nlink != 1:
+                return ""
+            return json.load(handle)["credentials"]["server.operator"] if operator else handle.read(257)
+    except (OSError, ValueError, KeyError):
+        return ""
 
 
 def open_service(url, token):
@@ -313,7 +336,7 @@ class XinApp(App):
                 yield Label("Connect to Xin Agent", classes="title")
                 yield Label("Use the port and runner token from the same service instance.", classes="muted")
                 yield Label("WebSocket endpoint")
-                yield Input(f"ws://127.0.0.1:{os.getenv('XIN_PORT', '7331')}/v1/ws", id="url")
+                yield Input(installed_url(), id="url")
                 yield Label("Runner token")
                 yield Input(os.getenv("XIN_RUNNER_TOKEN", ""), password=True, id="token")
                 with Horizontal(classes="actions"):
@@ -424,7 +447,7 @@ class XinApp(App):
         async with self.admin_lock:
             if not self.admin_ws: raise ValueError("Enter the operator credential first.")
             try:
-                return await asyncio.to_thread(request,self.admin_ws,"workflow/manage/"+action,params)
+                return await asyncio.to_thread(request,self.admin_ws,("models/list" if action == "models" else "workflow/manage/"+action),params)
             except (websocket.WebSocketException,OSError) as e:
                 self.admin_ws.close()
                 self.admin_ws=None
@@ -481,7 +504,7 @@ class XinApp(App):
 
     async def connect(self):
         url = self.query_one("#url", Input).value.strip()
-        token = self.query_one("#token", Input).value.strip()
+        token = self.query_one("#token", Input).value.strip() or local_credential(url)
         self.status("Connecting…")
         if self.ws:
             return
@@ -711,6 +734,8 @@ class XinApp(App):
             await self.guarded(upload)
 
     def local_operator(self):
+        if os.getenv("XIN_LOCAL_EDITOR") == "1" and self.endpoint == installed_url():
+            return local_credential(self.endpoint, operator=True)
         return next((host.operator_token for host in (self.fixture, self.configured_host) if host.url == self.endpoint), "")
 
     def set_decision(self, decision):

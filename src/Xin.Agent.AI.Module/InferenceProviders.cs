@@ -1,6 +1,8 @@
 using Xin.Agent.Core;
 using Microsoft.Extensions.Configuration;
 using System.ClientModel;
+using System.Net.Http.Headers;
+using System.Text.Json;
 using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
 using OpenAI;
@@ -33,18 +35,48 @@ internal sealed class FixtureProvider : IInferenceProvider
     }
 }
 
+public interface INamedInferenceProvider : IInferenceProvider
+{
+    Uri DefaultEndpoint { get; }
+    bool UsesApiKey { get; }
+    IChatClient Connect(string model, Uri endpoint, string? key, HttpClient transport);
+    Task<IReadOnlyList<string>?> DiscoverModels(Uri endpoint, string? key, HttpClient http, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>?>(null);
+    Action<ChatOptions>? PrepareOptions(string model, IReadOnlyDictionary<string, JsonElement> options) =>
+        options.Count == 0 ? null : throw new InvalidDataException("unsupported_provider_options");
+    bool SupportsReasoning => false;
+    bool DisableReasoningWithTools(string model) => false;
+}
+
 internal abstract class ChatCompletionsProvider
 {
-    protected static IChatClient Client(string model, string key, Uri? endpoint)
+    public async Task<IReadOnlyList<string>?> DiscoverModels(Uri endpoint, string? key, HttpClient http, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint, "models"));
+        if (key != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        using var response = await http.SendAsync(request, ct);
+        response.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
+        return doc.RootElement.GetProperty("data").EnumerateArray().Take(256)
+            .Select(m => m.GetProperty("id").GetString()).OfType<string>().ToArray();
+    }
+
+    public IChatClient Connect(string model, Uri endpoint, string? key, HttpClient transport) =>
+        Client(model, key ?? "ollama", endpoint, transport);
+
+    internal static IChatClient Client(string model, string key, Uri? endpoint, HttpClient? http = null)
     {
         var options = new OpenAIClientOptions { RetryPolicy = new ClientRetryPolicy(0) };
+        if (http != null) options.Transport = new HttpClientPipelineTransport(http);
         if (endpoint != null) options.Endpoint = endpoint;
         return new OpenAIClient(new ApiKeyCredential(key), options).GetChatClient(model).AsIChatClient();
     }
 }
 
-internal sealed class OllamaProvider(IConfiguration config) : ChatCompletionsProvider, IInferenceProvider
+internal sealed class OllamaProvider(IConfiguration config) : ChatCompletionsProvider, INamedInferenceProvider
 {
+    public Uri DefaultEndpoint => new("http://127.0.0.1:11434/v1/");
+    public bool UsesApiKey => false;
     public string Id => "ollama";
     public InferenceCapabilities Describe(string model) => new(Streaming: "supported", UsageReporting: "reported");
     public (Func<IChatClient>, string) Prepare(ModelConfig profile)
@@ -57,8 +89,12 @@ internal sealed class OllamaProvider(IConfiguration config) : ChatCompletionsPro
     }
 }
 
-internal sealed class OpenAIProvider(ProtectedValues secrets, IConfiguration config) : ChatCompletionsProvider, IInferenceProvider
+internal sealed class OpenAIProvider(ProtectedValues secrets, IConfiguration config) : ChatCompletionsProvider, INamedInferenceProvider
 {
+    public Uri DefaultEndpoint => new("https://api.openai.com/v1/");
+    public bool UsesApiKey => true;
+    public bool SupportsReasoning => true;
+    public bool DisableReasoningWithTools(string model) => model == "gpt-6-luna";
     public string Id => "openai";
     public InferenceCapabilities Describe(string model) => new(Reasoning: model == "gpt-6-luna" ? "disabled-with-tools" : "model-dependent", Streaming: "supported", UsageReporting: "reported");
     public string DefaultCredential => "OPENAI_API_KEY";

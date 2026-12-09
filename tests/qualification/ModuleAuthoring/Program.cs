@@ -1,4 +1,4 @@
 using Xin.Agent.Hosting;
 using Qualification;
 
-await HostApplication.RunAsync([], modules: args.Contains("--crash-delivery") ? [new DeliveryCrash()] : args.Contains("--omit") ? [] : [new ManifestModule(args.Contains("--grant"))]);
+await HostApplication.RunAsync(args.FirstOrDefault() == "--admin" ? args : [], modules: args.Contains("--crash-delivery") ? [new DeliveryCrash()] : args.Contains("--omit") ? [] : [new ManifestModule(args.Contains("--grant"))]);

@@ -52,6 +52,7 @@
             "execution/unsubscribe",
             "usage/get",
             "resource/list",
+            "models/list",
             "execution/history",
             "execution/annotate",
             "execution/metrics",

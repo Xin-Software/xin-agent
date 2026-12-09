@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+root=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+profile=$(<"$root/PROFILE")
+binary="$root/bin/Xin.Agent.AI"
+[[ $profile == ai ]] || binary="$root/bin/Xin.Agent.Service"
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/xin-agent
+unit=xin-agent.service
+help() {
+    cat <<'HELP'
+Usage: xin-agent COMMAND [OPTIONS]
+  setup [--non-interactive]        Initialise configuration and credentials
+  run [--port PORT]                Run in the foreground
+  start | stop | restart           Control the systemd user service
+  status | logs [--follow]         Inspect the service
+  update [--version vX.Y.Z]        Install a verified release
+  version | doctor                 Inspect this installation
+  editor [--operator]              Launch the optional terminal client (requires uv)
+  config show | edit | validate    Manage config.toml
+  auth login NAME [--stdin]        Store a provider API key
+  auth logout NAME | list | status Inspect or remove credentials
+  auth set REF [--stdin]           Store a module or event credential
+  config migrate-env FILE          Import a protected legacy environment file
+  models list | refresh [--provider NAME]
+  uninstall [--purge]              Remove binaries, retaining data by default
+HELP
+}
+for option in "$@"; do
+    if [[ $option == --help || $option == -h ]]; then help; exit 0; fi
+done
+case ${1:---help} in
+    -h|--help|help) help ;;
+    editor)
+        shift
+        [[ $# == 0 || ( $# == 1 && $1 == --operator ) ]] || { help >&2; exit 2; }
+        export XIN_LOCAL_EDITOR=0
+        if [[ $# == 1 ]]; then export XIN_LOCAL_EDITOR=1; fi
+        XIN_LOCAL_URL=$("$binary" --admin address)
+        export XIN_LOCAL_URL
+        exec uv run --script "$root/clients/xin_tui.py" ;;
+    version) cat "$root/VERSION"; echo "$profile" ;;
+    start|stop|restart)
+        [[ $# == 1 ]] || { help >&2; exit 2; }
+        exec systemctl --user "$1" "$unit" ;;
+    logs)
+        shift
+        case "$*" in
+            --follow) exec journalctl --user-unit="$unit" -f ;;
+            '') exec journalctl --user-unit="$unit" -n 100 --no-pager ;;
+            *) help >&2; exit 2 ;;
+        esac ;;
+    update) shift; exec bash "$root/install.sh" "$@" ;;
+    config)
+        if [[ ${2:-} == edit ]]; then
+            test -f "$conf/config.toml" || { echo 'Run xin-agent setup first.' >&2; exit 1; }
+            # Validate edits before replacing the active configuration.
+            exec "$binary" --admin config edit
+        fi
+        exec "$binary" --admin "$@" ;;
+    status)
+        printf 'Version %s (%s)\n' "$(<"$root/VERSION")" "$profile"
+        service_state=$(systemctl --user is-active "$unit" 2>/dev/null || true)
+        echo "User service: ${service_state:-unavailable}"
+        address=$("$binary" --admin address)
+        echo "$address"
+        headers=$(curl --noproxy '*' -fsSI --max-time 3 "$address/health/ready") || { echo 'Service is not ready.'; exit 1; }
+        if [[ $service_state == active ]]; then
+            main=$(systemctl --user show "$unit" -p MainPID --value)
+            tr -d '\r' <<<"$headers" | grep -Fxiq "X-Xin-Pid: $main" || { echo 'Another process answered on the configured port.' >&2; exit 1; }
+        fi
+        echo Ready ;;
+    doctor)
+        systemctl --user show "$unit" -p LoadState -p ActiveState || echo 'User systemd unavailable. Use xin-agent run.'
+        exec "$binary" --admin doctor ;;
+    uninstall)
+        shift
+        [[ $# == 0 || ( $# == 1 && $1 == --purge ) ]] || { help >&2; exit 2; }
+        library=${XIN_INSTALL_ROOT:-$HOME/.local/lib/xin-agent}
+        bin=${XIN_BIN_DIR:-$HOME/.local/bin}/xin-agent
+        [[ "$root" == "$(readlink -f "$library/current")" && -L "$bin" && "$(readlink -f "$bin")" == "$root/xin-agent" ]] || { echo 'Installation paths do not match.' >&2; exit 1; }
+        registration=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$unit
+        if [[ -e "$registration" ]]; then
+            grep -qx '# Managed by xin-agent' "$registration" || { echo 'Unmanaged service unit.' >&2; exit 1; }
+            systemctl --user disable --now "$unit"
+            rm -- "$registration"
+            systemctl --user daemon-reload
+        fi
+        if [[ ${1:-} == --purge ]]; then
+            [[ -z ${XIN_STATE:-} ]] || { echo 'Remove custom data directories manually.' >&2; exit 1; }
+            read -r -p 'Delete credentials, configuration, and all workflow data? Type DELETE: ' response
+            [[ $response == DELETE ]] || exit 1
+            rm -rf -- "$conf" "${XDG_DATA_HOME:-$HOME/.local/share}/xin-agent" "${XDG_CACHE_HOME:-$HOME/.cache}/xin-agent"
+        fi
+        rm -- "$bin" "$library/current"
+        # Remove only managed versions, leaving arbitrary files untouched.
+        for directory in "$library"/versions/*; do
+            if [[ -f "$directory/PROFILE" && -f "$directory/VERSION" && -x "$directory/xin-agent" ]]; then rm -rf -- "$directory"; fi
+        done
+        rm -f -- "${XDG_STATE_HOME:-$HOME/.local/state}/xin-agent/installation.json"
+        echo 'Uninstalled Xin Agent.' ;;
+    setup|auth|models|run) exec "$binary" --admin "$@" ;;
+    *) help >&2; exit 2 ;;
+esac

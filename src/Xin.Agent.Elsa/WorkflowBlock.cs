@@ -208,7 +208,7 @@ public class WorkflowBlock : Activity
         await c.CompleteActivityWithOutcomesAsync(exits);
     }
 
-    private static string Expand(string text, Dictionary<string, string> values, string block)
+    public static string Expand(string text, Dictionary<string, string> values, string block)
     {
         var result = WorkflowDesign.Binding.Replace(
             text,

@@ -11,8 +11,15 @@ public interface IHttpModule
     void MapEndpoints(WebApplication app);
 }
 
-public sealed class DelegationModule : IXinModule, IHttpModule
+public sealed class DelegationModule : IXinModule, IConfigurableModule, IHttpModule
 {
+    public string Section => "delegation";
+    public IReadOnlyDictionary<string, ModuleSetting> Settings { get; } = new Dictionary<string, ModuleSetting>
+    {
+        ["credential"] = new("Delegation:Credential", "credential", "External service credential reference"),
+        ["contract"] = new("XIN_EXTERNAL_CONTRACT", "string", "External service contract path"),
+    };
+
     public void Configure(IServiceCollection services, Catalog catalog, string stateDirectory, IConfiguration config)
     {
         Delegation? endpoint = null;
