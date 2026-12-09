@@ -4,7 +4,7 @@ Xin Web is the browser workspace for Xin Agent. Install it on the workstation wh
 
 ## Install and open
 
-On a Linux x64 or ARM64 workstation, use the following command **once a GitHub release includes `install-web.sh`**. The v0.3.0 release predates the web client.
+On a Linux x64 or ARM64 workstation, install Xin Web from release v0.4.0 or later.
 
 ```bash
 curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install-web.sh | bash
