@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Xin.Agent.Service;
@@ -25,7 +26,8 @@ public sealed record WorkflowRow(
     Dictionary<string, JsonElement>? Configuration = null
 );
 
-public sealed record WorkflowDesign(string Id, string Title, string Start, WorkflowRow[] Rows)
+public sealed record WorkflowDesign(string Id, string Title, string Start, WorkflowRow[] Rows,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallableContract? Callable = null)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -70,6 +72,11 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             || Rows is not { Length: > 0 and <= 64 }
         )
             return ["Give the workflow an ID, title and 1–64 blocks."];
+        if (Callable != null)
+        {
+            try { Catalog.ValidateCallable(new(Id, Id, "draft", Callable.Description, Callable.Input, Callable.Output, Callable.Grants)); }
+            catch (InvalidDataException e) { errors.Add(e.Message); }
+        }
         var ids = Rows.Select(r => r.Id).ToHashSet();
         if (ids.Count != Rows.Length || !ids.Contains(Start))
             errors.Add("Choose one entry and use unique block IDs.");
@@ -104,6 +111,15 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 )
                     Error("Model profile unavailable.");
             }
+            if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.Callables.ContainsKey(row.Tools[0])))
+                Error("Select exactly one callable workflow.");
+            if (row.Kind == "Call workflow" && row.Tools is [var binding] && catalog.Callables.TryGetValue(binding, out var callable) && !Binding.IsMatch(row.Text))
+            {
+                try { callable.Input.Validate(row.Text); }
+                catch (Exception e) when (e is InvalidDataException or JsonException) { Error("Literal input does not match the callable contract."); }
+            }
+            if (row.Kind == "Inference" && row.Tools?.Any(t => !catalog.Callables.ContainsKey(t)) == true)
+                Error("Inference tools must be callable workflows.");
             foreach (var tool in row.Tools ?? [])
                 if (!catalog.Activities[row.Kind].Fields.Contains("tools") || !catalog.ToolGrants.Contains(tool))
                     Error($"Unavailable tool {tool}.");
@@ -180,7 +196,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 errors.Add($"{row.Id} · Unreachable block.");
         }
         if (errors.Count == 0)
-            errors.AddRange(WorkflowConnections.Validate(this));
+            errors.AddRange(WorkflowConnections.Validate(this, catalog));
         return errors.ToArray();
     }
 
@@ -220,7 +236,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     target = new { activity = r.To, port = "In" },
                 })
         );
-        return JsonSerializer.Serialize(
+        var body = JsonSerializer.Serialize(
             new
             {
                 definitionId = Id,
@@ -238,6 +254,17 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             },
             Json
         );
+        if (Callable == null) return body;
+        var native = JsonNode.Parse(body)!.AsObject();
+        native["customProperties"] = new JsonObject { ["xinCallable"] = JsonSerializer.SerializeToNode(Callable, Json) };
+        return native.ToJsonString(Json);
+    }
+
+    internal static CallableContract? ReadContract(JsonElement def)
+    {
+        if (!def.TryGetProperty("customProperties", out var properties)) return null;
+        Fields.Object(properties, "xinCallable");
+        return properties.GetProperty("xinCallable").Deserialize<CallableContract>(Json) ?? throw new InvalidDataException("invalid_callable");
     }
 
     private static JsonNode Literal(string typeName, JsonElement value) => JsonSerializer.SerializeToNode(new
@@ -249,7 +276,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
     internal static WorkflowDesign Read(JsonElement def, Catalog catalog)
     {
         var root = def.GetProperty("root");
-        Fields.Object(def, "definitionId", "name", "version", "root");
+        Fields.Object(def, "definitionId", "name", "version", "root", "customProperties");
         Fields.Object(root, "id", "type", "version", "start", "activities", "connections");
         if (Fields.Number(root, "version", 1) != 1 || root.GetProperty("id").GetString() != "root")
             throw new InvalidDataException("Unsupported flowchart root.");
@@ -344,7 +371,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             def.GetProperty("definitionId").GetString()!,
             def.GetProperty("name").GetString()!,
             root.GetProperty("start").GetString()!,
-            rows
+            rows, ReadContract(def)
         );
         if (used.Count != 0)
             throw new InvalidDataException("Connection refers to an unknown exit.");

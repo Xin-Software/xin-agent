@@ -14,7 +14,7 @@ public sealed class ProtectedValues
         return value;
     }
 
-    internal void Reject(string input)
+    public void Reject(string input)
     {
         if (Values.Any(secret => input.Contains(secret, StringComparison.Ordinal))) throw new ApiError(422, "credential_input_rejected");
     }

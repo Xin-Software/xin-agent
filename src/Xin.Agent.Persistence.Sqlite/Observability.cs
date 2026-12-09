@@ -7,7 +7,7 @@ public sealed partial class RunStore
 {
     public void RecordActivity(string run, string activity, string occurrence, string type, double? durationMs = null) => writer.Write(() =>
     {
-        if (type == "activity.started" && Convert.ToInt64(writer.Scalar("SELECT count(*) FROM journal WHERE run=$0 AND type='activity.started'", run)) >= Limits.Activities)
+        if (type == "activity.started" && TreeEvents(run, "activity.started") >= Limits.Activities)
             throw new InvalidOperationException("activity_limit");
         var count = writer.Exec("""
             INSERT INTO journal(run,seq,occurred,type,activity,occurrence)

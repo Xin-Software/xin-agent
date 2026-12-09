@@ -22,6 +22,7 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
         catalog.Register("budget-review", "xin-budget-review-v1");
         catalog.Register("chain", "xin-chain-v1");
         catalog.Register("agent", "xin-agent-v1");
+        catalog.RegisterLegacyCall("inference", "xin-inference-v1", ["model/default"]);
         catalog.Register("inference", "xin-inference-v1");
         if (services.Any(s => s.ServiceType == typeof(LocalTools)))
             catalog.Register("workspace-agent", "xin-workspace-agent-v1");
@@ -38,7 +39,7 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
     public void RegisterActivities(IModule module)
     {
         module.AddWorkflowActivity<AuthoredAgent>(new("Agent", ["text", "model", "tools", "memory", "schema"], ["done"], ["task"], ["result"]));
-        module.AddWorkflowActivity<AuthoredInference>(new("Inference", ["text", "model", "memory", "schema"], ["done"], ["prompt"], ["result"]));
+        module.AddWorkflowActivity<AuthoredInference>(new("Inference", ["text", "model", "tools", "memory", "schema"], ["done"], ["prompt"], ["result"]));
         module.AddActivity<Agent>();
         module.AddActivity<ApprovalAgent>();
         module.AddActivity<ProposeTool>();

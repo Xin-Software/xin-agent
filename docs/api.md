@@ -110,3 +110,7 @@ Call `workflow/manage/{action}` over JSON-RPC or POST the same JSON parameters t
 | rebase | id, revision, published | Acknowledge a comparison with a changed publication and update the draft base |
 
 The `published` parameter holds the expected published content revision, or null when the workflow is unpublished. An unexpected draft revision or published base returns a conflict. Duplication saves a copy under a new ID. Restoration saves the projection of a selected revision as a draft. The entry descriptor is returned with workflow and session metadata. For a non-interactive entry omit `input` on run submission. For an interactive entry supply `input.prompt` with the text or selected label. An operator can authorize a Confirmation entry for a runner session with `run/authorize-entry`. Subsequent human requests use the normal interaction API. A graph can have several pending requests per run; consume them in queue order.
+
+## Callable workflow runs
+
+RPC `execution/children` takes `runId`. REST provides `GET /v1/runs/{id}/children`. Both return immediate invocation edges in admission order, including parent, root, child, visit, key, binding, state and output. Use the child run ID with the existing inspection and cancellation operations. The run-scoped interaction list includes descendant requests. Usage includes the subtree by default. Set RPC `inclusive` or the REST usage query parameter `inclusive` to false for direct usage. See the [callable workflow guide](workflow-invocation.md).

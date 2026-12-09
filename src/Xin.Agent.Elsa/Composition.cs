@@ -1,51 +1,117 @@
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
-using Elsa.Workflows.Management;
-using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Models;
-using Elsa.Workflows.Runtime;
-using Elsa.Workflows.Runtime.Messages;
 
 namespace Xin.Agent.Service;
 
 public static class ExecutionIdentity
 {
+    // Old inline child instances share their historical ledger. New children have their own runs.
     public static string RootRun(this ActivityExecutionContext context) =>
         context.GetRequiredService<IRunDispatch>().RootOf(context.WorkflowExecutionContext.Id);
 }
 
 [Activity("Xin")]
-public sealed class InvokePinned : CodeActivity
+public sealed class InvokePinned : Activity
 {
-    [Input] public Input<string> DefinitionVersion { get; set; } = default!;
+    [Input]
+    public Input<string> DefinitionVersion { get; set; } = default!;
 
-    protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
+    public static void Register(Catalog catalog) => catalog.RegisterLegacyActivity("Xin.InvokePinned", node =>
     {
-        var version = DefinitionVersion.Get(context);
-        if (version is not ("xin-echo-v1" or "xin-inference-v1"))
-            throw new InvalidOperationException("subworkflow_not_allowed");
-        var run = context.RootRun();
-        var store = context.GetRequiredService<IRunDispatch>();
-        var child = store.Child(run, context.Id, version);
-        var runtime = context.GetRequiredService<IWorkflowRuntime>();
-        var client = await runtime.CreateClientAsync(child);
-        var existing = await context.GetRequiredService<IWorkflowInstanceStore>()
-            .FindAsync(new WorkflowInstanceFilter { Id = child }, context.CancellationToken);
-        if (existing == null)
+        Fields.Object(node, "id", "type", "version", "definitionVersion");
+        var pin = node.GetProperty("definitionVersion");
+        Fields.Object(pin, "typeName", "expression");
+        var expression = pin.GetProperty("expression");
+        Fields.Object(expression, "type", "value");
+        if (Fields.Text(pin, "typeName", 32) != "String" || Fields.Text(expression, "type", 32) != "Literal" ||
+            Fields.Text(expression, "value", 256) is not { } value)
+            throw new InvalidDataException("invalid_call_binding");
+        Resolve(catalog, value);
+    });
+
+    private static CallableWorkflow Resolve(Catalog catalog, string value)
+    {
+        if (catalog.Callables.TryGetValue(value, out var binding)) return binding;
+        if (catalog.LegacyCalls.TryGetValue(value, out var compatibility)) return compatibility;
+        var matches = catalog.Callables.Values.Where(c => c.Version == value).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : throw new InvalidDataException("expected_exact_callable_binding");
+    }
+
+    protected override ValueTask ExecuteAsync(ActivityExecutionContext context)
+    {
+        var catalog = context.GetRequiredService<Catalog>();
+        if (
+            context
+                .GetRequiredService<IWorkflowInvocations>()
+                .HistoricalChild(context.RootRun(), context.Id)
+        )
         {
-            var output = context.WorkflowExecutionContext.Output;
-            var prompt = output.TryGetValue("result", out var previous) && previous is string text ? text : context.GetWorkflowInput<string>("prompt")!;
-            await client.CreateAndRunInstanceAsync(new CreateAndRunWorkflowInstanceRequest
-            {
-                WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(version),
-                Input = new Dictionary<string, object> { ["prompt"] = prompt }
-            }, context.CancellationToken);
+            context
+                .GetRequiredService<IResourceAccounting>()
+                .SetReason(context.RootRun(), "legacy_child_reconciliation_required");
+            throw new InvalidOperationException("legacy_child_reconciliation_required");
         }
-        var state = await client.ExportStateAsync(context.CancellationToken);
-        if (state.DefinitionVersionId != version || state.SubStatus != WorkflowSubStatus.Finished ||
-            !state.Output.TryGetValue("result", out var value) || value is not string result)
-            throw new InvalidOperationException("subworkflow_incomplete");
-        context.WorkflowExecutionContext.Output["result"] = result;
+        var version = DefinitionVersion.Get(context);
+        var target = Resolve(catalog, version);
+        var input =
+            context.WorkflowExecutionContext.Output.GetValueOrDefault("result") as string
+            ?? context.GetWorkflowInput<string>("prompt")
+            ?? "";
+        var bookmark = WorkflowCall.WaitId(context.RootRun(), context.Id);
+        context
+            .GetRequiredService<IWorkflowInvocations>()
+            .BeginCalls(
+                context.RootRun(),
+                context.Id,
+                bookmark,
+                [new("direct", target.Binding, input)]
+            );
+        context.CreateBookmark(new CreateBookmarkArgs { BookmarkId = bookmark, Callback = Resume });
+        return ValueTask.CompletedTask;
+    }
+
+    private async ValueTask Resume(ActivityExecutionContext context)
+    {
+        var calls = context.GetRequiredService<IWorkflowInvocations>();
+        var receipt = calls.Results(context.RootRun(), context.Id).Single();
+        if (receipt.State != "completed")
+            throw new InvalidOperationException("child_" + receipt.State);
+        calls.Consume(context.RootRun(), context.Id);
+        context.WorkflowExecutionContext.Output["result"] = receipt.Output!;
+        await context.CompleteActivityAsync();
+    }
+}
+
+[Activity("Xin")]
+public sealed class CallWorkflow : WorkflowBlock
+{
+    protected override ValueTask<bool> Defer(
+        ActivityExecutionContext context,
+        WorkflowRow row,
+        string input
+    )
+    {
+        var binding = row.Tools!.Single();
+        var bookmark = WorkflowCall.WaitId(context.RootRun(), context.Id);
+        context
+            .GetRequiredService<IWorkflowInvocations>()
+            .BeginCalls(context.RootRun(), context.Id, bookmark, [new("direct", binding, input)]);
+        context.CreateBookmark(
+            new CreateBookmarkArgs { BookmarkId = bookmark, Callback = ResumeCall }
+        );
+        return ValueTask.FromResult(true);
+    }
+
+    private async ValueTask ResumeCall(ActivityExecutionContext context)
+    {
+        var calls = context.GetRequiredService<IWorkflowInvocations>();
+        var receipt = calls.Results(context.RootRun(), context.Id).Single();
+        calls.Consume(context.RootRun(), context.Id);
+        if (receipt.State == "completed")
+            await Follow(context, Row(context), receipt.Output!, ["done"]);
+        else
+            await Fail(context, Row(context), "child_" + receipt.State);
     }
 }

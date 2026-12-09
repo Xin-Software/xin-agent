@@ -5,7 +5,7 @@ namespace Xin.Agent.Service;
 
 public sealed class Catalog
 {
-    internal sealed record LoadedWorkflow(string Body, WorkflowDesign? Design, bool UsesSessionModel);
+    internal sealed record LoadedWorkflow(string Id, string Body, WorkflowDesign? Design, bool UsesSessionModel);
     internal ConcurrentDictionary<string, LoadedWorkflow> Versions { get; } = new();
     internal bool Known(string version) => Versions.ContainsKey(version);
     internal WorkflowDesign? DesignFor(string? version) =>
@@ -93,7 +93,7 @@ public sealed class Catalog
         ? Models.Where(m => graph.Rows.Any(r => Activities.GetValueOrDefault(r.Kind)?.Fields.Contains("model") == true && r.Model == "session.model") && WorkflowDesign.ModelAllowed(m, workflow)) : selectableModelWorkflows.Contains(workflow) || Versions.GetValueOrDefault(version ?? Active.GetValueOrDefault(workflow) ?? "")?.UsesSessionModel == true
         ? Models.Where(p => p.Workflows.Contains(workflow)) : [];
     private readonly HashSet<string> toolGrants = new(StringComparer.Ordinal);
-    public IEnumerable<string> ToolGrants => toolGrants.Order(StringComparer.Ordinal);
+    public IEnumerable<string> ToolGrants => toolGrants.Concat(authoredCalls.Keys).Order(StringComparer.Ordinal);
     public void RegisterTool(string grant)
     {
         EnsureConfigurable();
@@ -105,6 +105,58 @@ public sealed class Catalog
     {
         foreach (var resource in provider.Metadata) AddResource(resource);
     }
+
+    public InvocationLimits CallLimits { get; internal set; } = new();
+    public IReadOnlyDictionary<string, CallableWorkflow> Callables => callables;
+    private readonly ConcurrentDictionary<string, CallableWorkflow> callables = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CallableWorkflow> authoredCalls = new(StringComparer.Ordinal);
+    public IReadOnlyDictionary<string, CallableWorkflow> LegacyCalls => legacyCalls;
+    private readonly Dictionary<string, CallableWorkflow> legacyCalls = new();
+    public void RegisterLegacyCall(string workflow, string version, string[] grants)
+    {
+        EnsureConfigurable();
+        var target = new CallableWorkflow(workflow, workflow, version, "Legacy pinned workflow", new("string"), new("string"), grants) { CompatibilityOnly = true };
+        legacyCalls.Add(version, target);
+        callables.TryAdd(target.Binding, target);
+    }
+
+    public void RegisterCallable(CallableWorkflow item)
+    {
+        EnsureConfigurable();
+        ValidateCallable(item);
+        if (!callables.TryAdd(item.Binding, item)) throw new InvalidDataException("duplicate_callable");
+        AddResource(new Resource("workflow", item.Name, 1, item.Revision, item.Description) { Capabilities = item });
+        RegisterTool(item.Binding);
+    }
+
+    internal static void ValidateCallable(CallableWorkflow item)
+    {
+        if (!WorkflowDesign.Identifier(item.Name) || !WorkflowDesign.Identifier(item.Workflow) ||
+            string.IsNullOrEmpty(item.Version) || item.Version.Length > 128 || !item.Version.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
+            string.IsNullOrWhiteSpace(item.Description) || item.Description.Length > 512 || item.Input == null || item.Output == null ||
+            item.Grants == null || item.Grants.Length > 128 || item.Grants.Any(g => string.IsNullOrEmpty(g) || !g.Contains('/') || g.Length > 192))
+            throw new InvalidDataException("invalid_callable");
+        item.Input.CheckSchema();
+        item.Output.CheckSchema();
+
+    }
+
+    internal void IndexCallable(string id, string version, CallableContract contract)
+    {
+        var item = new CallableWorkflow(id, id, version, contract.Description, contract.Input, contract.Output, contract.Grants);
+        ValidateCallable(item);
+        if (callables.GetOrAdd(item.Binding, item).Revision != item.Revision) throw new InvalidDataException("callable_conflict");
+        authoredCalls[item.Binding] = item;
+    }
+
+    private readonly ConcurrentDictionary<string, byte> publishedVersions = new(StringComparer.Ordinal);
+    internal void Published(string version) => publishedVersions.TryAdd(version, 0);
+
+    internal bool Available(CallableWorkflow item) => (!authoredCalls.ContainsKey(item.Binding) ||
+        publishedVersions.ContainsKey(item.Version) && DesignFor(Active.GetValueOrDefault(item.Workflow))?.Callable != null) && RegisteredVersion(item);
+    private bool RegisteredVersion(CallableWorkflow item) =>
+        ShowExamples && Builtins.GetValueOrDefault(item.Workflow) == item.Version ||
+        Active.ContainsKey(item.Workflow) && publishedVersions.ContainsKey(item.Version) && Versions.TryGetValue(item.Version, out var loaded) && loaded.Id == item.Workflow;
 
     public string PolicyRevision { get; private set; } = "";
     internal void SealPolicy(string? endpoint, ExecutionLimits limits)
@@ -121,7 +173,9 @@ public sealed class Catalog
             throw new InvalidOperationException($"Resource registration failed: {resource.Type}/{resource.Id}");
     }
 
-    public IEnumerable<Resource> Discover(string owner) => Resources.Where(r => Permits(owner, r.Type + "/" + r.Id))
+    public IEnumerable<Resource> Discover(string owner) => Resources.Where(r => r.Capabilities is not CallableWorkflow callable || Available(callable)).Concat(authoredCalls.Values
+        .Where(c => Active.GetValueOrDefault(c.Workflow) == c.Version && Available(c))
+        .Select(c => new Resource("workflow", c.Name, 1, c.Revision, c.Description) { Capabilities = c })).Where(r => Permits(owner, r.Type + "/" + r.Id))
         .OrderByDescending(r => r.Type == "skill");
 
     internal readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Active = new();

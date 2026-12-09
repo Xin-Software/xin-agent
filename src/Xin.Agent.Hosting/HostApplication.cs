@@ -47,6 +47,8 @@ public static class HostApplication
         using var writer = new FileStream(Path.Combine(directory, "writer.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var connection = new SqliteConnectionStringBuilder { DataSource = Path.Combine(directory, "elsa.db") }.ToString();
         foreach (var gate in new[] { "choice", "text", "structured" }) catalog.Register(gate, $"xin-{gate}-v1");
+        InvokePinned.Register(catalog);
+        catalog.RegisterLegacyCall("echo", "xin-echo-v1", []);
         foreach (var module in modules) module.Configure(builder.Services, catalog, directory, config);
         var eventSecret = config["XIN_EVENT_SECRET"];
         var source = config["XIN_EVENT_SOURCE"] ?? "configured-source";
@@ -82,6 +84,13 @@ public static class HostApplication
         var limits = ExecutionLimits.Load(config["XIN_LIMITS"]);
         var policyDigest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(limits)));
         catalog.AddResource(new Resource("execution-policy", "default", 1, policyDigest, "Run-level resource limits"));
+        if (config["XIN_INVOCATION_LIMITS"] is { } callLimits)
+        {
+            catalog.CallLimits = InvocationLimits.Load(callLimits);
+            catalog.AddResource(new("execution-policy", "invocations", 1,
+                Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(catalog.CallLimits))), "Workflow invocation limits"));
+        }
+        CallableWorkflow.Load(catalog, config["XIN_CALLABLES"]);
         catalog.SealPolicy(catalog.Resources.SingleOrDefault(r => r.Type == "endpoint" && r.Id == "delegation")?.Revision, limits);
         var workflows = config["XIN_WORKFLOWS"];
         catalog.ShowExamples = config["XIN_EXAMPLE_WORKFLOWS"] == "1";
@@ -125,6 +134,7 @@ public static class HostApplication
         builder.Services.AddSingleton<IExecutionJournal>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IWorkflowDefinitions>(sp => sp.GetRequiredService<RunStore>().Definitions);
         builder.Services.AddSingleton<IHumanInteractions>(sp => sp.GetRequiredService<RunStore>());
+        builder.Services.AddSingleton<IWorkflowInvocations>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IRunDispatch>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IBlockState>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IResourceUse>(sp => sp.GetRequiredService<RunStore>());
@@ -204,7 +214,8 @@ public static class HostApplication
             Fields.Object(body.RootElement, "note");
             return db.Annotate(Protocol.Owner(ctx), id, Fields.Text(body.RootElement, "note", 512) ?? throw new ApiError(422, "missing_note"));
         });
-        app.MapGet("/v1/runs/{id}/usage", (string id, HttpContext ctx, IResourceAccounting db) => db.GetUsage(Protocol.Owner(ctx), id));
+        app.MapGet("/v1/runs/{id}/children", (string id, HttpContext ctx, RunStore db) => db.Children(Protocol.Owner(ctx), id));
+        app.MapGet("/v1/runs/{id}/usage", (string id, bool? inclusive, HttpContext ctx, IResourceAccounting db) => db.GetUsage(Protocol.Owner(ctx), id, inclusive ?? true));
         app.MapGet("/v1/sessions", (HttpContext ctx, ISessionStore db) => db.Sessions(Protocol.Owner(ctx)));
         app.MapGet("/v1/sessions/{id}", (string id, HttpContext ctx, ISessionStore db) => db.Session(Protocol.Owner(ctx), id));
         app.MapPost("/v1/sessions", async (HttpContext ctx, ISessionStore db) =>

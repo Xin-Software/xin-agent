@@ -38,12 +38,13 @@ public class WorkflowBlock : Activity
                 return;
             }
             string Input(string text) => Expand(text, values, row.Id);
+            var descriptor = c.GetRequiredService<Catalog>().Activities[row.Kind];
+            if (!c.GetRequiredService<Catalog>().Grants(descriptor)) throw new InvalidOperationException("activity_grant_denied");
+            if (descriptor.GrantType != null)
+                c.GetRequiredService<IResourceUse>().RecordResource(run, c.GetRequiredService<Catalog>().Resources.Single(r => r.Type == descriptor.GrantType && r.Id == descriptor.GrantId));
+            if (row.Tools is { Length: > 0 } && await Defer(c, row, Input(row.Text))) return;
             if (this is ModuleActivity module)
             {
-                var descriptor = c.GetRequiredService<Catalog>().Activities[row.Kind];
-                if (!c.GetRequiredService<Catalog>().Grants(descriptor)) throw new InvalidOperationException("activity_grant_denied");
-                if (descriptor.GrantType != null)
-                    c.GetRequiredService<IResourceUse>().RecordResource(run, c.GetRequiredService<Catalog>().Resources.Single(r => r.Type == descriptor.GrantType && r.Id == descriptor.GrantId));
                 var result = await module.InvokeAsync(c, Input(row.Text));
                 if (!descriptor.Exits.Contains(result.Outcome) || result.Output.Length > 8192)
                     throw new InvalidDataException("invalid_activity_result");
@@ -53,7 +54,7 @@ public class WorkflowBlock : Activity
             if (WorkflowDesign.Human(row.Kind))
             {
                 var initial = graph.Start == row.Id && !values.ContainsKey(row.Id);
-                if (initial)
+                if (initial && !(row.Kind == "Confirmation" && c.GetRequiredService<IWorkflowInvocations>().IsChild(run)))
                 {
                     await HumanAnswer(c, row, c.GetWorkflowInput<string>("prompt") ?? "");
                     return;
@@ -74,21 +75,32 @@ public class WorkflowBlock : Activity
                 && !c.CancellationToken.IsCancellationRequested
             )
         {
-            db.BlockEvent(
-                run,
-                row.Id,
-                c.Id,
-                "block.failed",
-                new { row.Title, reason = e.GetType().Name }
-            );
-            if (row.Routes.Any(r => r.Id == "failed") && !c.GetRequiredService<IRunDispatch>().Ambiguous(run))
-                await Follow(c, row, "", ["failed"]);
-            else
-            {
-                db.PutBlockValue(run, "failed." + row.Id, "true");
-                MarkBlocked(graph, db, run, row.Id, c.Id);
-                await c.CompleteActivityWithOutcomesAsync("unhandled");
-            }
+            await Fail(c, row, e.GetType().Name);
+        }
+    }
+
+    protected virtual ValueTask<bool> Defer(ActivityExecutionContext context, WorkflowRow row, string input) =>
+        ValueTask.FromResult(false);
+
+    protected static async ValueTask Fail(ActivityExecutionContext c, WorkflowRow row, string reason)
+    {
+        var run = c.RootRun();
+        var db = c.GetRequiredService<IBlockState>();
+        var graph = c.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(run))!;
+        db.BlockEvent(
+            run,
+            row.Id,
+            c.Id,
+            "block.failed",
+            new { row.Title, reason }
+        );
+        if (row.Routes.Any(r => r.Id == "failed") && !c.GetRequiredService<IRunDispatch>().Ambiguous(run))
+            await Follow(c, row, "", ["failed"]);
+        else
+        {
+            db.PutBlockValue(run, "failed." + row.Id, "true");
+            MarkBlocked(graph, db, run, row.Id, c.Id);
+            await c.CompleteActivityWithOutcomesAsync("unhandled");
         }
     }
 
@@ -147,7 +159,7 @@ public class WorkflowBlock : Activity
         await Follow(c, row, answer, [exit]);
     }
 
-    private static async ValueTask Follow(
+    protected static async ValueTask Follow(
         ActivityExecutionContext c,
         WorkflowRow row,
         string output,

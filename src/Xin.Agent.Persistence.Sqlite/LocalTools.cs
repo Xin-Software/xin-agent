@@ -14,7 +14,7 @@ public sealed partial class RunStore
     public string BeginLocalCall(string run, string? toolName = null) => writer.Write(() =>
     {
         if ((string?)writer.Scalar("SELECT state FROM runs WHERE id=$0", run) != "running" ||
-            Convert.ToInt64(writer.Scalar("SELECT count(*) FROM journal WHERE run=$0 AND type='tool.started'", run)) >= Limits.Tools)
+            TreeEvents(run, "tool.started") >= Limits.Tools)
             throw new InvalidOperationException("tool_limit");
         var call = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO local_calls VALUES($0,$1,0,0)", call, run);

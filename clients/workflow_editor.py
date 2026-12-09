@@ -43,6 +43,8 @@ def describe(design):
     if not design:
         return []
     lines = [design["title"], "Start → " + design["start"]]
+    if design.get("callable"):
+        lines.append("Callable contract · " + json.dumps(design["callable"], sort_keys=True))
     for row in design["rows"]:
         lines.append(f"[{row['id']}] {row['kind']} · {row['title']}")
         lines.extend(
@@ -141,6 +143,7 @@ class WorkflowEditor(ModalScreen):
                 yield Button("Restore as draft", id="edit-restore")
             with VerticalScroll(id="edit-fields"):
                 yield Input(placeholder="Workflow title", id="edit-title")
+                yield Input(placeholder="Callable contract (JSON, optional)", id="edit-callable")
                 yield Label("Block title")
                 yield Input(id="edit-block-title")
                 yield Label("Question, prompt, or value")
@@ -272,6 +275,9 @@ class WorkflowEditor(ModalScreen):
                 else "default",
             )
         self.field("title", self.design and self.design["title"])
+        contract = self.design and self.design.get("callable")
+        self.field("callable", json.dumps(contract) if contract else "")
+        self.query_one("#edit-callable").remove_class("invalid-config")
         self.query_one("#edit-fields").display = self.design is not None
         if not self.row:
             return
@@ -341,9 +347,12 @@ class WorkflowEditor(ModalScreen):
         )
         tools = self.query_one("#edit-tools", SelectionList)
         self.query_one("#tools-heading").display = tools.display
+        heading = self.query_one("#tools-heading", Label)
+        heading.update("Callable workflow" if r["kind"] == "Call workflow" else "Tools")
+        available = [t for t in self.catalog["tools"] if r["kind"] not in ("Call workflow", "Inference") or t.startswith("workflow:")]
         with tools.prevent(SelectionList.SelectedChanged):
             tools.clear_options().add_options(
-                [(t, t, t in (r.get("tools") or [])) for t in self.catalog["tools"]]
+                [(t, t, t in (r.get("tools") or [])) for t in dict.fromkeys(available + (r.get("tools") or []))]
             )
         self.field(
             "schema", ", ".join(f"{k}:{v}" for k, v in (r.get("schema") or {}).items())
@@ -360,9 +369,12 @@ class WorkflowEditor(ModalScreen):
         for source in self.design["rows"]:
             key = source["id"]
             refs.append((source["title"] + " · output", "{{" + key + ".result}}"))
+            output_fields = source.get("schema") or {}
+            if source["kind"] == "Call workflow" and len(source.get("tools") or []) == 1:
+                output_fields = self.catalog.get("callableOutputs", {}).get(source["tools"][0], {}).get("properties", {})
             refs.extend(
                 (source["title"] + " · " + f, "{{" + key + "." + f + "}}")
-                for f in (source.get("schema") or {})
+                for f in output_fields
             )
             if source.get("variable"):
                 refs.append(
@@ -422,7 +434,7 @@ class WorkflowEditor(ModalScreen):
 
     async def flush(self):
         async with self.saving:
-            if self.query_one("#edit-configuration").has_class("invalid-config"):
+            if self.query_one("#edit-configuration").has_class("invalid-config") or self.query_one("#edit-callable").has_class("invalid-config"):
                 return False
             if not self.dirty:
                 return True
@@ -451,6 +463,20 @@ class WorkflowEditor(ModalScreen):
         key = event.input.id
         if key == "edit-title":
             self.design["title"] = event.value
+        elif key == "edit-callable":
+            try:
+                if event.value.strip():
+                    contract = json.loads(event.value)
+                    if not isinstance(contract, dict):
+                        raise ValueError()
+                    self.design["callable"] = contract
+                else:
+                    self.design.pop("callable", None)
+            except ValueError:
+                event.input.add_class("invalid-config")
+                self.state("Enter a JSON object describing the callable workflow.")
+                return
+            event.input.remove_class("invalid-config")
         elif not self.row:
             return
         elif key in {"edit-block-title", "edit-variable", "edit-operand"}:

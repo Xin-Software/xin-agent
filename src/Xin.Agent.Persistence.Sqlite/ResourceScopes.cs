@@ -20,7 +20,7 @@ public sealed partial class RunStore
                 ?? throw new InvalidOperationException("unknown_run");
             var key = type + "/" + id;
             var active = Catalog.CurrentBlock.Value;
-            if (!Catalog.Permits(owner, key) || Scope(run, "") is { } admitted && !admitted.Contains(key) ||
+            if (!InvocationPolicyCurrent(run) || !Catalog.Permits(owner, key) || Scope(run, "") is { } admitted && !admitted.Contains(key) ||
                 active?.Run == run && Scope(run, active.Value.Block) is { } local && !local.Contains(key))
                 throw new InvalidOperationException("resource_grant_denied");
         }

@@ -62,6 +62,12 @@ internal sealed class WorkflowModel(Models models, ISessionStore sessions, IReso
                 await agent.RunAsync(messages, cancellationToken: context.CancellationToken)
             ).Text;
         }
+        ValidateResult(row, result);
+        return result;
+    }
+
+    internal static void ValidateResult(WorkflowRow row, string result)
+    {
         if (result.Length > 8192)
             throw new InvalidDataException("result_limit");
         if (row.Schema?.Count > 0)
@@ -80,20 +86,12 @@ internal sealed class WorkflowModel(Models models, ISessionStore sessions, IReso
                 )
                     throw new InvalidDataException("structured_result_mismatch");
         }
-        return result;
+
     }
 }
 
 [Elsa.Workflows.Attributes.Activity("Xin")]
-public sealed class AuthoredAgent : ModuleActivity
-{
-    public override async ValueTask<(string, string)> InvokeAsync(ActivityExecutionContext context, string input) =>
-        (await context.GetRequiredService<IWorkflowModel>().Invoke(Row(context), input, context), "done");
-}
+public sealed class AuthoredAgent : CallableModelActivity;
 
 [Elsa.Workflows.Attributes.Activity("Xin")]
-public sealed class AuthoredInference : ModuleActivity
-{
-    public override async ValueTask<(string, string)> InvokeAsync(ActivityExecutionContext context, string input) =>
-        (await context.GetRequiredService<IWorkflowModel>().Invoke(Row(context), input, context), "done");
-}
+public sealed class AuthoredInference : CallableModelActivity;

@@ -153,3 +153,7 @@ uv run --script clients/xin_tui.py
 Choose **Start configured host**, then **New session → agent**. Select the default Ollama profile and ask “Use the service_name tool to tell me the service name.” The **inference** example exercises a single model call. The bundled offline demo uses its fixture provider. Set `XIN_OLLAMA_PORT` if your local server listens on a different port.
 
 For a mixed catalog, a model profile can set `"provider": "ollama"`, the installed model tag, and its permitted workflow IDs. Ollama profiles need no API key or OpenAI qualification setting. Xin sends model calls to Ollama’s local Chat Completions endpoint. [Ollama compatibility documentation](https://docs.ollama.com/api/openai-compatibility)
+
+## Invoke a workflow
+
+Publish a callable contract and select the resulting version on a Call workflow, Agent or Inference block. The [callable workflow guide](workflow-invocation.md) covers grants, input and output contracts, limits, child inspection and cancellation.

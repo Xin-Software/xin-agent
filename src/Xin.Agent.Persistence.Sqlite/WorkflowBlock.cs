@@ -100,7 +100,7 @@ public sealed partial class RunStore
     public string? ResolvedVisit(string run, IEnumerable<string> visits)
     {
         lock (writer.Sync)
-            return visits.FirstOrDefault(v =>
+            return visits.FirstOrDefault(v => Ready(run, v) ||
                 writer.Scalar(
                     "SELECT id FROM block_questions WHERE id=$0 AND run=$1 AND state='resolved'",
                     v,
@@ -112,7 +112,7 @@ public sealed partial class RunStore
     public bool HaveQuestions(string run, IEnumerable<string> visits)
     {
         lock (writer.Sync)
-            return visits.All(v =>
+            return visits.All(v => Waiting(run, v) ||
                 writer.Scalar("SELECT id FROM block_questions WHERE run=$0 AND id=$1", run, v) != null
             );
     }
@@ -122,6 +122,7 @@ public sealed partial class RunStore
         {
             if (IsCancelling(run.RunId))
                 return 0;
+            ArmCalls(run.RunId, visits);
             foreach (var v in visits)
                 if (
                     writer.Exec(
@@ -140,7 +141,7 @@ public sealed partial class RunStore
             """
             SELECT q.id,q.run,q.kind,q.title,q.description,q.options,q.state,q.answer,q.created,q.expires FROM block_questions q
             JOIN runs r ON r.id=q.run WHERE q.state!='staged' AND ($0 IS NULL OR r.owner=$0) AND ($1 IS NULL OR q.id=$1)
-            AND ($2 IS NULL OR q.run=$2) ORDER BY (q.state='pending') DESC,q.rowid LIMIT 256
+            AND ($2 IS NULL OR q.run IN (SELECT child FROM run_tree WHERE ancestor=$2)) ORDER BY (q.state='pending') DESC,q.rowid LIMIT 256
             """,
             r => new Decision(
                 r.GetString(0),

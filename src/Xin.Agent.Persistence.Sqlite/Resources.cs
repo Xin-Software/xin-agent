@@ -16,10 +16,15 @@ public sealed partial class RunStore
     public void RecordResource(string run, Resource resource) => writer.Write(() =>
     {
         DemandResource(run, resource.Type, resource.Id);
-        writer.Exec("INSERT INTO resolutions(run,type,id,revision) VALUES($0,$1,$2,$3)", run, resource.Type, resource.Id, resource.Revision);
-        journal.Append(run, "resource.resolved", new { resource.Type, resource.Id, resource.Revision });
+        WriteResolution(run, resource);
         return 0;
     });
+
+    private void WriteResolution(string run, Resource resource)
+    {
+        writer.Exec("INSERT INTO resolutions(run,type,id,revision) VALUES($0,$1,$2,$3)", run, resource.Type, resource.Id, resource.Revision);
+        journal.Append(run, "resource.resolved", new { resource.Type, resource.Id, resource.Revision });
+    }
 
     public List<object> Resolved(string owner, string run)
     {

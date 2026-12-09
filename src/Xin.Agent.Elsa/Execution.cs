@@ -15,7 +15,7 @@ using Elsa.Workflows.Runtime.Messages;
 
 namespace Xin.Agent.Service;
 
-public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, IBlockState blocks, Catalog catalog, ActiveRunRegistry activeRuns, ILogger<Execution> log, ExecutionConcurrency concurrency,
+public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, IBlockState blocks, IWorkflowInvocations calls, Catalog catalog, ActiveRunRegistry activeRuns, ILogger<Execution> log, ExecutionConcurrency concurrency,
     IEnumerable<IExecutionMaintenance> maintenance, IEnumerable<ResumeInput> inputs) : BackgroundService
 {
 
@@ -56,8 +56,8 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                 {
                     var client = await runtime.CreateClientAsync(run.RunId);
                     var state = await client.ExportStateAsync(stoppingToken);
-                    if (store.PolicyCurrent(run) && state.SubStatus == WorkflowSubStatus.Suspended && state.DefinitionVersionId == run.WorkflowVersion &&
-                        ((catalog.DesignFor(run.WorkflowVersion) != null && blocks.HaveQuestions(run.RunId, state.Bookmarks.Select(b => b.ActivityInstanceId!))) ||
+                    if (MatchCalls(run, state.Bookmarks) && store.PolicyCurrent(run) && state.SubStatus == WorkflowSubStatus.Suspended && state.DefinitionVersionId == run.WorkflowVersion &&
+                        (state.Bookmarks.Count > 0 && blocks.HaveQuestions(run.RunId, state.Bookmarks.Select(b => b.ActivityInstanceId!)) ||
                         state.Bookmarks.Count == 1 && state.Bookmarks.Single().ActivityId == store.GateActivity(run))) continue;
                 }
                 store.Observe(run, "uncertain");
@@ -69,6 +69,13 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                 {
                     var client = await runtime.CreateClientAsync(run.RunId);
                     var state = await client.ExportStateAsync(stoppingToken);
+                    var visits = state.Bookmarks.Select(b => b.ActivityInstanceId!).ToArray();
+                    if (store.PolicyCurrent(run) && state.DefinitionVersionId == run.WorkflowVersion && state.SubStatus == WorkflowSubStatus.Suspended &&
+                        MatchCalls(run, state.Bookmarks) && visits.Length > 0 && visits.Any(v => calls.Waiting(run.RunId, v)) && blocks.HaveQuestions(run.RunId, visits))
+                    {
+                        blocks.WaitQuestions(run, visits);
+                        continue;
+                    }
                     if (store.PolicyCurrent(run) && !store.Ambiguous(run.RunId) && run.SessionId == null &&
                         state.DefinitionVersionId == run.WorkflowVersion && state.SubStatus == WorkflowSubStatus.Finished &&
                         state.Output.TryGetValue("result", out var output) && output is string value)
@@ -85,6 +92,9 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         await Task.WhenAll(Enumerable.Range(0, slots).Select(slot => Work(slot == 0, stoppingToken)));
     }
 
+    private bool MatchCalls(Run run, IEnumerable<Bookmark> bookmarks) =>
+        bookmarks.All(b => !calls.Waiting(run.RunId, b.ActivityInstanceId!) || calls.MatchesBookmark(run.RunId, b.ActivityInstanceId!, b.Id));
+
     private async Task Work(bool pollExternal, CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -98,15 +108,16 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                 continue;
             }
             var (run, prompt) = work.Value;
+            var origin = store.TraceParent(run.RunId);
             using var trace = Observability.Source.StartActivity("workflow.dispatch", System.Diagnostics.ActivityKind.Internal, new ActivityContext(
-                ActivityTraceId.CreateFromString(run.RunId), ActivitySpanId.CreateRandom(), ActivityTraceFlags.Recorded));
+                ActivityTraceId.CreateFromString(origin.Root), origin.Span == null ? ActivitySpanId.CreateRandom() : ActivitySpanId.CreateFromString(origin.Span), ActivityTraceFlags.Recorded));
             trace?.SetTag("xin.run.id", run.RunId);
             ActiveRunRegistry.Lease? active = null;
             try
             {
                 active = activeRuns.Register(run.RunId, stoppingToken, run.State == "cancelling" ? null : store.RemainingAge(run));
                 if (run.State != "cancelling" && store.IsCancelling(run.RunId)) continue;
-                await DispatchAsync(run, prompt, active.Token);
+                await DispatchAsync(run, prompt, origin, active.Token);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
             catch (OperationCanceledException) when (active?.Token.IsCancellationRequested == true) { continue; }
@@ -123,7 +134,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         }
     }
 
-    private async Task DispatchAsync(Run run, string prompt, CancellationToken ct)
+    private async Task DispatchAsync(Run run, string prompt, InvocationOrigin origin, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var runtime = scope.ServiceProvider.GetRequiredService<IWorkflowRuntime>();
@@ -139,10 +150,14 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         if (instance == null)
         {
             if (run.State == "cancelling") { store.Observe(run, store.CancellationOutcome(run.RunId)); return; }
-            if (run.State != "running" || store.HasAttempts(run.RunId) || store.LocalUncertain(run.RunId) || store.HasExternalIntent(run.RunId)) { store.Observe(run, "uncertain"); return; }
+            if (run.State != "running" || calls.HasCalls(run.RunId) || store.HasAttempts(run.RunId) || store.LocalUncertain(run.RunId) || store.HasExternalIntent(run.RunId)) { store.Observe(run, "uncertain"); return; }
             await client.CreateAndRunInstanceAsync(new CreateAndRunWorkflowInstanceRequest
             {
                 WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(run.WorkflowVersion),
+                ParentId = origin.Parent,
+                SchedulingWorkflowInstanceId = origin.Parent,
+                SchedulingActivityExecutionId = origin.Visit,
+                SchedulingCallStackDepth = origin.Depth,
                 Input = input
             }, ct);
         }
@@ -157,17 +172,18 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
             await client.CancelAsync(ct);
             state = await client.ExportStateAsync(ct);
         }
-        if (state.SubStatus == WorkflowSubStatus.Pending && run.State == "running" && !store.HasAttempts(run.RunId) && !store.Ambiguous(run.RunId))
+        if (state.SubStatus == WorkflowSubStatus.Pending && run.State == "running" && !calls.HasCalls(run.RunId) && !store.HasAttempts(run.RunId) && !store.Ambiguous(run.RunId))
         {
             await client.RunInstanceIfPendingAsync(new RunWorkflowInstanceRequest { Input = input }, ct);
             state = await client.ExportStateAsync(ct);
         }
-        if (catalog.DesignFor(run.WorkflowVersion) != null && run.State != "cancelling")
+        if ((catalog.DesignFor(run.WorkflowVersion) != null || state.Bookmarks.Any(b => calls.Waiting(run.RunId, b.ActivityInstanceId!))) && run.State != "cancelling")
         {
             while (state.SubStatus == WorkflowSubStatus.Suspended && !store.IsCancelling(run.RunId))
             {
                 var visits = state.Bookmarks.Select(b => b.ActivityInstanceId!).ToArray();
-                if (!blocks.HaveQuestions(run.RunId, visits)) { store.Observe(run, "uncertain"); return; }
+                if (catalog.DesignFor(run.WorkflowVersion) == null && !visits.Any(v => calls.Waiting(run.RunId, v))) break;
+                if (!MatchCalls(run, state.Bookmarks) || !blocks.HaveQuestions(run.RunId, visits)) { store.Observe(run, "uncertain"); return; }
                 var visit = blocks.ResolvedVisit(run.RunId, visits);
                 if (visit == null) { blocks.WaitQuestions(run, visits); return; }
                 await client.RunInstanceAsync(new RunWorkflowInstanceRequest { BookmarkId = state.Bookmarks.Single(b => b.ActivityInstanceId == visit).Id, Input = input }, ct);
@@ -207,7 +223,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                 store.Observe(run, store.Ambiguous(run.RunId) ? "uncertain" : "interrupted");
                 break;
             case WorkflowSubStatus.Faulted:
-                store.Observe(run, store.HasOpenAttempt(run.RunId) || store.LocalUncertain(run.RunId) || store.HasExternalIntent(run.RunId) ? "uncertain" : "failed");
+                store.Observe(run, store.Ambiguous(run.RunId) ? "uncertain" : "failed");
                 break;
             default:
                 store.Observe(run, "uncertain");

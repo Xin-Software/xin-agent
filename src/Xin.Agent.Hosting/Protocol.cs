@@ -144,8 +144,9 @@ public static class Protocol
                 case "run/list":
                     Fields.Object(p);
                     break;
+                case "usage/get": Fields.Object(p, "runId", "inclusive"); break;
+                case "execution/children":
                 case "execution/blocks":
-                case "usage/get":
                 case "run/get":
                 case "run/cancel":
                 case "execution/metrics":
@@ -208,7 +209,8 @@ public static class Protocol
                     { return new { selectionRequired = true, workflows = Workflows(db.Catalog) }; }
                 case "run/list": return db.List(owner);
                 case "execution/blocks": return db.Visits(owner, Id("runId"));
-                case "usage/get": return db.GetUsage(owner, Id("runId"));
+                case "execution/children": return db.Children(owner, Id("runId"));
+                case "usage/get": return db.GetUsage(owner, Id("runId"), !p.TryGetProperty("inclusive", out var inclusive) || inclusive.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiError(422, "invalid_inclusive") });
                 case "run/get": return db.Get(owner, Id("runId"));
                 case "run/cancel": return db.Cancel(owner, Id("runId"));
                 case "execution/replay": return db.Events(owner, Id("runId"), cursor);

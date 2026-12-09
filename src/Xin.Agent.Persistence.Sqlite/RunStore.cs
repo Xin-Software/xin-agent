@@ -29,7 +29,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         db.Open();
         writer = new(db);
         journal = new(writer, Catalog);
-        accounting = new(writer, journal, Limits);
+        accounting = new(writer, journal, Limits, InvocationPolicyCurrent);
         Definitions = new SqliteWorkflowDefinitions(writer);
         var pages = databaseMiB * 1048576L / Convert.ToInt64(writer.Scalar("PRAGMA page_size"));
         if (Convert.ToInt64(writer.Scalar($"PRAGMA max_page_count={pages}")) > pages)
@@ -86,6 +86,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         writer.Exec("CREATE TABLE IF NOT EXISTS remote_cancellations(run TEXT PRIMARY KEY REFERENCES runs(id))");
         writer.Exec("CREATE TABLE IF NOT EXISTS session_models(session TEXT PRIMARY KEY REFERENCES sessions(id),profile TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS resource_scopes(run TEXT REFERENCES runs(id),block TEXT,grants TEXT NOT NULL,PRIMARY KEY(run,block))");
+        InitializeInvocations();
         InitializeWorkflows();
         accounting.InitializeUsage();
     }
@@ -94,7 +95,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
 
     public bool PolicyCurrent(Run run)
     {
-        lock (writer.Sync) return (Catalog.Builtins.GetValueOrDefault(run.Workflow) == run.WorkflowVersion || Catalog.Known(run.WorkflowVersion)) &&
+        lock (writer.Sync) return InvocationPolicyCurrent(run.RunId) && (Catalog.Builtins.GetValueOrDefault(run.Workflow) == run.WorkflowVersion || Catalog.Known(run.WorkflowVersion)) &&
             writer.Scalar("SELECT revision FROM policies WHERE run=$0", run.RunId) as string == Catalog.PolicyRevision;
     }
 
@@ -134,6 +135,11 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             if (session.Workflow != input.Workflow || session.WorkflowVersion != null && session.WorkflowVersion != input.Version)
                 throw new ApiError(409, "session_workflow_mismatch");
         }
+        return InsertRun(owner, input);
+    });
+
+    private Run InsertRun(string owner, Submission input)
+    {
         var id = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO runs VALUES($0,$1,$2,$3,$4,$5,'queued',$6,NULL,$7)", id, owner, input.Key,
             input.Workflow, input.Version, input.Prompt, Now(), input.SessionId);
@@ -145,7 +151,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         journal.Append(id, "execution.queued", new { input.Workflow, workflowVersion = input.Version, input.SessionId });
         writer.AfterCommit(Wake);
         return Get(owner, id);
-    });
+    }
 
     public Run Get(string owner, string id)
     {
@@ -168,6 +174,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         lock (writer.Sync)
         {
             var run = Get(owner, id);
+            var traceId = TraceParent(id).Root;
             var latest = Convert.ToInt64(writer.Scalar("SELECT COALESCE(MAX(seq),0) FROM journal WHERE run=$0", id));
             if (after > latest) throw new ApiError(422, "cursor_ahead");
             var earliest = Math.Max(1, latest - 127);
@@ -183,7 +190,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
                 AND ($7 IS NULL OR substr(type,instr(type,'.')+1)=$7)
                 ORDER BY seq LIMIT 64
                 """,
-                r => new JournalEvent($"{id}/{r.GetInt64(0)}", id, r.GetInt64(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), JsonSerializer.Deserialize<JsonElement>(r.GetString(5))), id, after, eventType, activity, filter?.From, filter?.Until, filter?.ResourceId, filter?.Outcome);
+                r => new JournalEvent($"{id}/{r.GetInt64(0)}", id, r.GetInt64(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), JsonSerializer.Deserialize<JsonElement>(r.GetString(5))) { TraceId = traceId }, id, after, eventType, activity, filter?.From, filter?.Until, filter?.ResourceId, filter?.Outcome);
         }
     }
 
@@ -208,7 +215,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     public List<Decision> Interactions(string? owner, string? id = null, string? run = null)
     {
         lock (writer.Sync)
-            return writer.Rows($"SELECT {DecisionColumns} FROM interactions i JOIN runs r ON r.id=i.run WHERE ($0 IS NULL OR r.owner=$0) AND ($1 IS NULL OR i.id=$1) AND ($2 IS NULL OR i.run=$2) ORDER BY (i.state='pending') DESC,r.created DESC LIMIT 256",
+            return writer.Rows($"SELECT {DecisionColumns} FROM interactions i JOIN runs r ON r.id=i.run WHERE ($0 IS NULL OR r.owner=$0) AND ($1 IS NULL OR i.id=$1) AND ($2 IS NULL OR i.run IN (SELECT child FROM run_tree WHERE ancestor=$2)) ORDER BY (i.state='pending') DESC,r.created DESC LIMIT 256",
                 ReadDecision, owner, id, run).Concat(Questions(owner, id, run)).OrderByDescending(i => i.State == "pending").ThenBy(i => i.CreatedAt).ToList();
     }
 
@@ -253,10 +260,10 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             CloseInteraction(id, "expired");
             Change(id, "cancelling");
         }
-        var next = writer.Rows($"SELECT {Columns},prompt FROM runs WHERE state IN ('queued','running','resuming','cancelling') AND id NOT IN (SELECT run FROM dispatching) ORDER BY created LIMIT 1",
+        var next = writer.Rows($"SELECT {Columns},prompt FROM runs WHERE state IN ('queued','running','resuming','cancelling') AND (state!='queued' OR id NOT IN (SELECT child FROM invocations WHERE armed=0)) AND (state!='cancelling' OR NOT EXISTS(SELECT 1 FROM invocations i JOIN runs c ON c.id=i.child WHERE i.parent=runs.id AND c.state IN ('running','resuming','queued','cancelling','suspended'))) AND id NOT IN (SELECT run FROM dispatching) ORDER BY created LIMIT 1",
             r => (Run: ReadRun(r), Prompt: r.GetString(7))).SingleOrDefault();
         if (next.Run == null) return null;
-        if (next.Run.State == "queued" || next.Run.State == "resuming" && Catalog.DesignFor(next.Run.WorkflowVersion) != null)
+        if (next.Run.State == "queued" || next.Run.State == "resuming" && (Catalog.DesignFor(next.Run.WorkflowVersion) != null || writer.Scalar("SELECT 1 FROM invocations WHERE parent=$0 AND consumed=0", next.Run.RunId) != null))
         {
             Change(next.Run.RunId, "running");
             next.Run = next.Run with { State = "running" };
@@ -300,6 +307,11 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     public void Observe(Run run, string state, string? result = null) => writer.Write(() =>
     {
         if ((string?)writer.Scalar("SELECT state FROM runs WHERE id=$0", run.RunId) != run.State) return 0;
+        if (state == "completed" && !ValidOutput(run.RunId, result))
+        {
+            state = "failed"; result = null;
+            writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,'call_output_invalid')", run.RunId);
+        }
         if (state == "completed" && RemainingAge(run) <= TimeSpan.Zero)
         {
             state = Ambiguous(run.RunId) ? "uncertain" : "failed";
@@ -338,6 +350,28 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     private void Change(string id, string state, string? result = null)
     {
         writer.Exec("UPDATE runs SET state=$1,result=$2 WHERE id=$0", id, state, result);
+        if (state is "cancelling" or "cancelled" or "uncertain" or "failed" or "interrupted")
+        {
+            foreach (var child in writer.Rows("SELECT child,state FROM invocations JOIN runs ON child=id WHERE parent=$0 AND state IN ('running','queued','resuming','suspended')",
+                r => (Id: r.GetString(0), State: r.GetString(1)), id))
+            {
+                CloseInteraction(child.Id, "cancelled");
+                Change(child.Id, child.State == "queued" ? "cancelled" : "cancelling");
+                writer.AfterCommit(() => Active.Signal(child.Id));
+            }
+        }
+        if (state is "completed" or "failed" or "uncertain" or "cancelled" or "interrupted" &&
+            writer.Scalar("SELECT parent FROM invocations WHERE child=$0", id) is string parent)
+        {
+            journal.Append(parent, "invocation.settled", new { child = id, state });
+            if (writer.Scalar("SELECT 1 FROM invocations WHERE child=$0 AND tool=1", id) != null)
+                journal.Append(parent, state == "completed" ? "tool.completed" : "tool.failed", new { child = id, state });
+            var parentState = writer.Scalar("SELECT state FROM runs WHERE id=$0", parent) as string;
+            if (state is ("uncertain" or "interrupted") && parentState is ("failed" or "cancelled"))
+                Change(parent, "uncertain");
+            else if (parentState == "suspended")
+                Change(parent, "resuming");
+        }
         if (state is "resuming" or "cancelling" or "suspended") writer.AfterCommit(Wake);
         Observability.Transitions.Add(1, new KeyValuePair<string, object?>("state", state));
         journal.Append(id, "execution." + (state == "running" ? "started" : state));

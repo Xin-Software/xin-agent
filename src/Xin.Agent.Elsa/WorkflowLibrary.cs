@@ -53,7 +53,11 @@ public sealed class WorkflowLibrary(
         await AuthoringExtensions.LoadDescriptors(scope.ServiceProvider, catalog);
         Directory.CreateDirectory(location.Directory);
         Skills.CheckPath(location.Directory);
-        foreach (var rev in store.Revisions())
+        foreach (var id in store.DraftIds()) foreach (var version in store.HistoryVersions(id)) catalog.Published(version);
+        var revisions = store.Revisions();
+        foreach (var rev in revisions)
+            try { IndexCallable(rev.Id, rev.Version, rev.Body); } catch (Exception e) when (DefinitionError(e)) { }
+        foreach (var rev in revisions)
         {
             try
             {
@@ -95,6 +99,13 @@ public sealed class WorkflowLibrary(
         }
     }
 
+    private void IndexCallable(string id, string version, string body)
+    {
+        using var doc = JsonDocument.Parse(body);
+        if (Hash(body) == version && WorkflowDesign.ReadContract(doc.RootElement) is { } contract)
+            catalog.IndexCallable(id, version, contract);
+    }
+
     private async Task Prepare(string body, string version)
     {
         if (version != Hash(body)) throw new InvalidDataException("Workflow version fingerprint mismatch.");
@@ -116,8 +127,9 @@ public sealed class WorkflowLibrary(
         {
             catalog.Legacy.ValidateLegacy(def, version);
         }
+        if (graph?.Callable != null) catalog.IndexCallable(id!, version, graph.Callable);
         await Import(body, version);
-        catalog.Versions[version] = new(body, graph, graph == null && catalog.UsesSessionModel(def.GetProperty("root")));
+        catalog.Versions[version] = new(id!, body, graph, graph == null && catalog.UsesSessionModel(def.GetProperty("root")));
     }
 
     private async Task Import(string body, string version)
@@ -181,6 +193,8 @@ public sealed class WorkflowLibrary(
                 errors[path] = e.Message;
             }
         }
+        foreach (var list in entries.Values.Where(l => l.Count == 1 && scanned.GetValueOrDefault(l[0].Path) != l[0].Version))
+            try { IndexCallable(list[0].Id, list[0].Version, list[0].Body); } catch (Exception e) when (DefinitionError(e)) { }
         var files = store.Files();
         foreach (var (id, list) in entries)
         {
@@ -209,6 +223,7 @@ public sealed class WorkflowLibrary(
                     else
                         store.RecordDefinition(file, true);
                 }
+                catalog.Published(file.Version);
                 catalog.Active[id] = file.Version;
                 scanned[file.Path] = file.Version;
             }
@@ -243,7 +258,8 @@ public sealed class WorkflowLibrary(
                     diagnostics,
                     blocks = BlockDescriptor.Available(catalog),
                     models = catalog.Models,
-                    tools = catalog.ToolGrants,
+                    tools = catalog.ToolGrants.Where(t => !catalog.Callables.TryGetValue(t, out var target) || catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version),
+                    callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output.Schema()),
                     resources = catalog.Discover(owner).Select(r => r.Type + "/" + r.Id),
                 };
             var id = Id(p);
@@ -388,6 +404,7 @@ public sealed class WorkflowLibrary(
                 File.Delete(temp);
             }
             var published = store.PublishDraft(stored, draft);
+            catalog.Published(version);
             catalog.Active[id] = version;
             scanned[path] = version;
             return published;

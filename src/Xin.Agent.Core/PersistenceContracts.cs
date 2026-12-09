@@ -40,7 +40,7 @@ public interface IResourceAccounting
 {
     ExecutionLimits Limits { get; }
     void SetReason(string run, string reason);
-    Usage GetUsage(string owner, string run);
+    Usage GetUsage(string owner, string run, bool inclusive = true);
     string Reserve(string run, int inputCap, int outputCap, int? estimatedBytes = null);
     bool Settle(string run, string attempt, long? input, long? output, long? cached = null, long? reasoning = null, double? elapsedMs = null, string? finish = null);
 }
@@ -69,7 +69,7 @@ public interface IWorkflowDefinitions
 public interface IRunDispatch
 {
     string RootOf(string instance);
-    string Child(string run, string occurrence, string version);
+    InvocationOrigin TraceParent(string run);
     TimeSpan RemainingAge(Run run);
     bool Ambiguous(string run);
     bool IsCancelling(string run);

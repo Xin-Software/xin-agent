@@ -8,13 +8,14 @@ public sealed partial class RunStore
     {
         lock (writer.Sync)
         {
-            var usage = accounting.UsageForRun(run);
+            var usage = accounting.UsageForRun(run, true);
+            var rootUsage = IsChild(run) ? accounting.UsageForRun(TraceParent(run).Root, true) : usage;
             var counters = writer.Rows("""
                 SELECT COALESCE(MAX(seq),0),COALESCE(sum(CASE WHEN type='tool.failed' THEN 1 ELSE 0 END),0)
                 FROM journal WHERE run=$0
                 """, r => (Seq: r.GetInt64(0), Failures: r.GetInt64(1)), run).Single();
             var state = writer.Scalar("SELECT state FROM runs WHERE id=$0", run) as string;
-            return new(counters.Seq, state != "completed", usage, Math.Max(0, Limits.Calls - usage.Calls), counters.Failures);
+            return new(counters.Seq, state != "completed", usage, Math.Max(0, Limits.Calls - rootUsage.Calls), counters.Failures);
         }
     }
 

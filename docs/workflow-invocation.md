@@ -1,8 +1,42 @@
 # Callable workflows
 
-**Investigation and proposed implementation.** Give each child an ordinary Xin run and an independent Elsa instance. A durable invocation identifies the edge from a calling occurrence to that run. Authorable call activities and AI tool adapters use the same admission, result and cancellation operations. A workflow containing an agent needs no special execution identity.
+Published workflows can opt into invocation. A call creates an ordinary child run with its own Elsa instance, activity state, human requests, workspace and execution evidence. The caller waits on an Elsa bookmark and releases its worker slot. The same call contract powers the **Call workflow** block and workflow tools selected on **Inference** and **Agent** blocks.
 
-## Findings in this checkout
+## Create a callable workflow
+
+1. Open the workflow editor with **F6**. Create the child, starting with a **Text input** block to receive the caller's input. Connect its last result to **Finish**.
+2. Enter the following JSON in **Callable contract** and publish. This example accepts a string, returns a string and delegates no resources. For a child that invokes a model, include the permitted model resource ID in `grants`.
+3. In the parent, add **Call workflow**, set its input template (for example `{{message.answer}}`), and select exactly one published binding in **Callable workflow**. Save and publish. For model-selected calls, choose the binding in the **Tools** list on an Agent or Inference block instead.
+
+```json
+{"description":"Ask the reviewer for a decision","input":{"type":"string"},"output":{"type":"string"},"grants":[]}
+```
+
+The editor stores the exact `workflow:<name>@<version>` binding on the parent. Republishing the child makes its new revision available for selection. Existing parents and sessions retain their pin. Unpublishing the target or removing its callable declaration revokes availability of its authored bindings. The permissions needed to invoke it and to delegate resources to it are separate. The parent's effective scope must include `workflow/<name>`. Each resource listed in the child's contract is intersected with the caller's scope and subject grants.
+
+Contracts accept strings, numbers, booleans, bounded arrays and objects with declared required fields. For example, `{"type":"object","properties":{"approved":"boolean","notes":{"type":"array","items":{"type":"string"}}}}` accepts an approval and up to 64 notes. Blocks exchange text, with structured values encoded as JSON. The service validates both admission input and child output. Model functions expose object properties directly. Scalar and array inputs use a single parameter named `input`. Inference makes one provider request and returns the workflow result for a single proposal, or a JSON array of correlated results for a batch. Agent restores its saved Agent Framework session and supplies each result under the original provider call ID.
+
+## Inspect and operate
+
+Use `execution/children {"runId":"…"}` over RPC or `GET /v1/runs/{id}/children` to list immediate children, their state, binding, occurrence and output. A child ID works with the existing run, trace and cancel APIs. Cancelling a parent also cancels its live descendants. The root interaction queue includes descendant requests, each addressed to its original child visit. `usage/get` and the REST usage endpoint include descendant usage by default; use `inclusive: false` over RPC or `?inclusive=false` over REST for direct usage. Child traces retain the root trace ID.
+
+The default limits are depth 4, 32 total admissions per root, 8 outstanding children per tree and 8 proposals per batch. Configure a JSON file via `XIN_INVOCATION_LIMITS` with the fields `depth`, `total`, `outstanding` and `batch`. Worker capacity still comes from `XIN_EXECUTION_SLOTS`. The service rejects calls exceeding a limit. Waiting releases the worker slot and retains the outstanding-call reservation. Provider calls, tokens, tool calls and activity counts share the root budget.
+
+A native Elsa definition can use `Xin.InvokePinned` with a literal `definitionVersion` containing the full binding or an unambiguous exact version. It shares admission, grants and bookmarks with the editor block.
+
+For existing native definitions, a host can also register callable bindings at startup via `XIN_CALLABLES`. Supply a JSON array. Each entry has `name`, `workflow`, `version` and the same four fields as the authored contract. Use the exact registered definition version. Keep the names unique among tools the same model may see. Public authoring currently exposes awaited calls. The durable edge and immediate admission handles also support later lifecycle extensions.
+
+## Verify
+
+```sh
+dotnet build Xin.Agent.slnx
+dotnet test tests/Xin.Agent.Tests --no-build
+uv run --script tests/workflow_invocation.py
+```
+
+The integration test uses temporary service state, one worker slot, a fixture model and real process restarts. It exercises the same human-assisted child through all three entry points, checks the old pin after republication, cancels a tree and runs parallel siblings. It also injects an application-ledger fault between Elsa bookmark persistence and child dispatch.
+
+## Findings before implementation
 
 | Existing behavior | Consequence |
 | --- | --- |
@@ -20,7 +54,11 @@ The service pins Elsa 3.11.0. Its native DispatchWorkflow accepts input, associa
 
 Use the pinned runtime handles and caller-supplied instance IDs that the current worker already supports. Use native Elsa sequences, flowcharts, forks, joins and bookmarks for control flow. Give Xin's worker sole responsibility for dispatching admitted runs and delivering recorded invocation outcomes. Combining its delivery with Elsa's built-in completion handler for the same bookmark would introduce a second resume path. Synchronous means the calling activity continues after the result arrives. It must release its worker slot while waiting, including with one execution slot configured. [Elsa composition guide](https://docs.elsaworkflows.io/guides/running-workflows/dispatch-workflow-activity)
 
-## One contract for both callers
+## Original design rationale
+
+The following sections record the design and qualification criteria that guided the implementation.
+
+### One contract for both callers
 
 1. **Declare and discover.** A service-managed published revision can opt into callability with a stable workflow ID, description, bounded JSON input and output schemas, permitted resource envelope and optional tool name. Store the contract with the immutable revision. Use the same schema and validation implementation for editor bindings, tool arguments and returned values. Initially support literals and bounded objects, arrays and scalar values, with explicit required fields, maximum sizes and no remote schema references. Provide an explicit string prompt/result adapter for compatible legacy definitions. Reject incompatible mappings at publish and validate actual values at execution.
 2. **Bind.** At publication, resolve a statically configured callee to an exact registered revision and include that binding in the calling revision. For session- or execution-selected bindings, resolve from the permitted catalog once and persist before offering a tool or admitting the call. Use the persisted pin on retries and resumption. A revision change creates a new binding. Retain transitive pins while referenced by a published caller, session or nonterminal run. A removed capability or revoked grant fails closed.

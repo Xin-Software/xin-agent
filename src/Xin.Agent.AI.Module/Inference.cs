@@ -18,7 +18,7 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         // Charge the full qualified input ceiling for every attempt, including framework function-loop calls.
         var requestBytes = JsonSerializer.SerializeToUtf8Bytes(history).Length +
             System.Text.Encoding.UTF8.GetByteCount(options?.Instructions ?? "") +
-            (options?.Tools?.OfType<AIFunction>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
+            (options?.Tools?.OfType<AIFunctionDeclaration>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
                 t.Name + t.Description + t.JsonSchema.GetRawText())) ?? 0);
         if (requestBytes > contextBytes)
         {
@@ -204,11 +204,15 @@ internal sealed class FixtureClient : IChatClient
             };
             message = new(ChatRole.Assistant, prompt == "fixture.invalid_selection" ? "{}" : JsonSerializer.Serialize(choice));
         }
+        else if (last.Role != ChatRole.Tool && options?.Tools?.OfType<AIFunctionDeclaration>().FirstOrDefault(t => t is not AIFunction) is { } callable)
+            message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-workflow", callable.Name, new Dictionary<string, object?> { ["input"] = last.Text })]);
         else if (options?.Tools?.Any(t => t.Name == "service_name") == true && last.Role != ChatRole.Tool)
             message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-name", "service_name")]);
         else if (options?.Tools?.Any(t => t.Name == "configured_command") == true && last.Role != ChatRole.Tool)
             message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-command", "configured_command",
                 new Dictionary<string, object?> { ["stdin"] = "fixture" })]);
+        else if (last.Contents.OfType<FunctionResultContent>().FirstOrDefault(t => t.CallId == "fixture-workflow") is { } receipt)
+            message = new(ChatRole.Assistant, receipt.Result?.ToString() ?? "");
         else message = new(ChatRole.Assistant, last.Role == ChatRole.Tool ? "xin-agent" : "fixture: " + last.Text);
         return Task.FromResult(new ChatResponse(message)
         {

@@ -23,7 +23,7 @@ public sealed record Decision(string InteractionId, string RunId, long Revision,
 public sealed record JournalEvent(string EventId, string RunId, long Sequence, string OccurredAt, string Type, string? ActivityId, string? OccurrenceId, JsonElement Payload)
 {
     public int SchemaVersion => 1;
-    public string TraceId => RunId;
+    public string TraceId { get; init; } = RunId;
     public string Durability => "durable";
 }
 

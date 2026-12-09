@@ -10,6 +10,7 @@ public static class WorkflowActivities
 {
     public static void AddWorkflowActivities(this IModule module)
     {
+        module.AddWorkflowActivity<CallWorkflow>(new("Call workflow", ["text", "tools"], ["done"], ["input"], ["result"]));
         module.AddWorkflowActivity<TextInput>(new("Text input", ["text"], ["done"], [], ["answer"], true));
         module.AddWorkflowActivity<ChoiceInput>(new("Choice", ["text"], ["Option A", "Option B"], [], ["answer"], true, true));
         module.AddWorkflowActivity<ConfirmationInput>(new("Confirmation", ["text"], ["approve", "reject"], [], ["answer"], true));

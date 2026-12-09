@@ -29,7 +29,7 @@ public sealed partial class RunStore
     {
         DemandResource(run, "tool", "service_name");
         if ((string?)writer.Scalar("SELECT state FROM runs WHERE id=$0", run) != "running" ||
-            Convert.ToInt64(writer.Scalar("SELECT count(*) FROM journal WHERE run=$0 AND type='tool.started'", run)) >= Limits.Tools)
+            TreeEvents(run, "tool.started") >= Limits.Tools)
             throw new InvalidOperationException("tool_limit");
         journal.Append(run, "tool.started");
         const string result = "xin-agent";
