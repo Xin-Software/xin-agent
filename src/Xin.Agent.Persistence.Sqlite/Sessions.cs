@@ -17,19 +17,42 @@ public sealed partial class RunStore
         return Session(owner, id);
     });
 
-    public List<RunSession> Sessions(string owner)
+    private const string SessionColumns = """
+        SELECT s.id,s.workflow,s.revision,m.profile,v.version,l.title,coalesce(l.archived,0)
+        FROM sessions s LEFT JOIN session_models m ON m.session=s.id
+        LEFT JOIN session_versions v ON v.session=s.id LEFT JOIN session_labels l ON l.session=s.id
+        """;
+
+    public List<RunSession> Sessions(string owner) => Sessions(owner, false);
+
+    public List<RunSession> Sessions(string owner, bool archived)
     {
-        lock (writer.Sync) return writer.Rows("SELECT id,workflow,revision,profile,(SELECT version FROM session_versions WHERE session=sessions.id) FROM sessions LEFT JOIN session_models ON session=id WHERE owner=$0 ORDER BY sessions.rowid DESC LIMIT 100", ReadSession, owner);
+        lock (writer.Sync) return writer.Rows(SessionColumns + " WHERE s.owner=$0 AND coalesce(l.archived,0)=$1 ORDER BY s.rowid DESC LIMIT 100", ReadSession, owner, archived);
     }
 
     public RunSession Session(string owner, string id)
     {
-        lock (writer.Sync) return writer.Rows("SELECT id,workflow,revision,profile,(SELECT version FROM session_versions WHERE session=sessions.id) FROM sessions LEFT JOIN session_models ON session=id WHERE owner=$0 AND id=$1", ReadSession, owner, id)
+        lock (writer.Sync) return writer.Rows(SessionColumns + " WHERE s.owner=$0 AND s.id=$1", ReadSession, owner, id)
             .SingleOrDefault() ?? throw new ApiError(404, "unknown_session");
     }
 
+    public RunSession LabelSession(string owner, string id, string? title, bool? archived) => writer.Write(() =>
+    {
+        var current = Session(owner, id);
+        if (title != null)
+        {
+            if (title.Length > 96 || title.Any(char.IsControl)) throw new ApiError(422, "invalid_session_title");
+            Catalog.Secrets.Reject(title);
+        }
+        writer.Exec("INSERT INTO session_labels VALUES($0,$1,$2) ON CONFLICT(session) DO UPDATE SET title=excluded.title,archived=excluded.archived",
+            id, title?.Trim() ?? current.Title, archived ?? current.Archived);
+        return Session(owner, id);
+    });
+
     private RunSession ReadSession(Microsoft.Data.Sqlite.SqliteDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt64(2), r.IsDBNull(3) ? null : System.Text.Json.JsonSerializer.Deserialize<ModelChoice>(r.GetString(3)), r.IsDBNull(4) ? null : r.GetString(4))
     {
+        Title = r.IsDBNull(5) ? null : r.GetString(5),
+        Archived = r.GetBoolean(6),
         Entry = Catalog.Entry(r.IsDBNull(4) ? null : r.GetString(4)),
         Workspace = r.GetString(1) == "workspace-agent" || Catalog.DesignFor(r.IsDBNull(4) ? null : r.GetString(4))?.Rows.Any(row => row.Tools?.Any(t => t is "list_files" or "read_file" or "write_file") == true) == true
     };

@@ -11,9 +11,12 @@ Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native
 | initialize | {} | Version, feature and capacity information |
 | workflow/manage/{action} | Operator-only management request, described below | Draft, catalog, validation or publication result |
 | execution/blocks | runId | Block titles, visit numbers and recorded outputs for an owned run |
-| workflow/list, session/list, run/list | {} | Bounded collection |
+| workflow/list, run/list | {} | Bounded collection |
 | workflow/default | workflow or {} to clear | Saved preference |
 | session/start | Optional workflow | New session or selectionRequired with choices |
+| session/list | optional archived boolean (default false) | Up to 100 sessions in the selected archive view |
+| session/rename | sessionId, title | Set the owned session’s display title (up to 96 characters) |
+| session/archive | sessionId, archived | Move the owned session between active and archived lists. Runs and pins remain accessible. |
 | session/get | sessionId | Session workflow and revision |
 | run/submit | input.prompt, idempotencyKey, optional workflow, workflowVersion and sessionId | Persisted run or selectionRequired |
 | run/get, run/cancel | runId | Current run |

@@ -4,13 +4,9 @@ Published workflows can opt into invocation. A call creates an ordinary child ru
 
 ## Create a callable workflow
 
-1. Open the workflow editor with **F6**. Create the child, starting with a **Text input** block to receive the caller's input. Connect its last result to **Finish**.
-2. Enter the following JSON in **Callable contract** and publish. This example accepts a string, returns a string and delegates no resources. For a child that invokes a model, include the permitted model resource ID in `grants`.
-3. In the parent, add **Call workflow**, set its input template (for example `{{message.answer}}`), and select exactly one published binding in **Callable workflow**. Save and publish. For model-selected calls, choose the binding in the **Tools** list on an Agent or Inference block instead.
-
-```json
-{"description":"Ask the reviewer for a decision","input":{"type":"string"},"output":{"type":"string"},"grants":[]}
-```
+1. Open the operator editor with **F6** and create a draft from **Callable workflow**. Its entry receives the caller’s input, and its final route returns a result.
+2. Open **Reusable workflow settings**. Give the workflow a description and choose its input and output types. To define an object, add named fields and open a field to set its type. Arrays have an editable item type. Select only the resources this child needs, such as a particular provider connection. Apply, validate and publish.
+3. In the parent, add **Call workflow**. Under **Use a workflow value**, bind the prompt to an upstream output. Choose one published workflow in the callable selector and inspect the contract below it. To let a model choose whether to call it, select it in an Agent or Inference block’s tools. Publish the parent revision.
 
 The editor stores the exact `workflow:<name>@<version>` binding on the parent. Republishing the child makes its new revision available for selection. Existing parents and sessions retain their pin. Unpublishing the target or removing its callable declaration revokes availability of its authored bindings. The permissions needed to invoke it and to delegate resources to it are separate. The parent's effective scope must include `workflow/<name>`. Each resource listed in the child's contract is intersected with the caller's scope and subject grants.
 

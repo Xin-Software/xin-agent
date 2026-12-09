@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from textual.widgets import Input, Select, TextArea, Button, OptionList
 from tui_smoke import XinApp, until
+from workflow_forms import Contract
 
 
 async def exercise():
@@ -44,6 +45,29 @@ async def exercise():
             await pilot.pause(0.6)
             return editor.row["id"]
 
+        nested = {"description": "Read fields", "input": {"type": "object", "properties": {
+            "items": {"type": "array", "items": {"type": "boolean"}}}}, "output": {"type": "number"}, "grants": []}
+        contract = Contract(nested, [])
+        await app.push_screen(contract)
+        await pilot.pause()
+        for _ in range(2):
+            contract.query_one("#field-open", Button).press()
+            await pilot.pause()
+        assert contract.node() == {"type": "boolean"} and contract.value == nested
+        await pilot.press("escape")
+        await select("template", "Callable workflow")
+        widget("id", Input).value = "editor-callable"
+        await press("create")
+        await press("contract")
+        app.screen.query_one("#call-description", Input).value = "Return a text message"
+        app.screen.query_one("#apply", Button).press()
+        await pilot.pause(.6)
+        await press("check")
+        assert "Valid workflow" in str(editor.query_one("#edit-state").content)
+        await press("publish")
+        app.screen.query_one("#proceed", Button).press()
+        await until(pilot, lambda: editor.record.get("published"))
+        await select("template", "Blank")
         widget("id", Input).value = "editor-review"
         await press("create")
         name = await append("Text input", "Filename", "Which file?")

@@ -13,21 +13,37 @@ Usage: xin-agent COMMAND [OPTIONS]
   setup [--non-interactive]        Initialise configuration and credentials
   run [--port PORT]                Run in the foreground
   start | stop | restart           Control the systemd user service
-  status | logs [--follow]         Inspect the service
-  update [--version vX.Y.Z]        Install a verified release
+  enable | disable                 Manage automatic startup at login
+  status [--json] | logs [--follow] Inspect the service
+  update [--check] [--version TAG]        Install a verified release
   version | doctor                 Inspect this installation
-  editor [--operator]              Launch the optional terminal client (requires uv)
-  config show | edit | validate    Manage config.toml
+  editor [--operator]              Launch the optional terminal client
+  provider list | add | edit | show | test | remove
+  config path | reference | get KEY | set KEY VALUE
+  config show [--effective] | edit [--resume DRAFT] | validate    Manage config.toml
   auth login NAME [--stdin]        Store a provider API key
   auth logout NAME | list | status Inspect or remove credentials
   auth set REF [--stdin]           Store a module or event credential
   config migrate-env FILE          Import a protected legacy environment file
-  models list | refresh [--provider NAME]
+  models list | refresh [--provider NAME] [--json]
   uninstall [--purge]              Remove binaries, retaining data by default
 HELP
 }
 for option in "$@"; do
-    if [[ $option == --help || $option == -h ]]; then help; exit 0; fi
+    if [[ $option == --help || $option == -h ]]; then
+        case ${1:-} in
+            provider) echo 'xin-agent provider add|edit [NAME [TYPE [ENDPOINT [CREDENTIAL-REFERENCE]]]]
+xin-agent provider list [--json] | show NAME [--json] | test NAME [--json] | remove NAME --yes' ;;
+            config) echo 'xin-agent config show [--effective] | reference | path | get KEY | set KEY VALUE
+xin-agent config validate | edit [--resume DRAFT] | migrate-env FILE' ;;
+            auth) echo 'xin-agent auth login NAME [--stdin] | logout NAME [--yes] | list | status | set REF [--stdin]' ;;
+            models) echo 'xin-agent models list|refresh [--provider CONNECTION] [--json]' ;;
+            update) echo 'xin-agent update [--check] [--version vX.Y.Z]' ;;
+            status) echo 'xin-agent status [--json] · inspect the installation, service and workflow activity' ;;
+            *) help ;;
+        esac
+        exit 0
+    fi
 done
 case ${1:---help} in
     -h|--help|help) help ;;
@@ -38,11 +54,27 @@ case ${1:---help} in
         if [[ $# == 1 ]]; then export XIN_LOCAL_EDITOR=1; fi
         XIN_LOCAL_URL=$("$binary" --admin address)
         export XIN_LOCAL_URL
-        exec uv run --script "$root/clients/xin_tui.py" ;;
+        if command -v uv >/dev/null; then exec uv run --script "$root/clients/xin_tui.py"; fi
+        if command -v python3 >/dev/null && python3 -I -c 'from importlib.metadata import version; import sys; sys.exit(version("textual") != "8.2.8" or version("websocket-client") != "1.9.0")' 2>/dev/null; then
+            exec python3 -E -s "$root/clients/xin_tui.py"
+        fi
+        echo "The optional editor needs uv or a Python environment with textual==8.2.8 and websocket-client==1.9.0. Install uv from https://docs.astral.sh/uv/getting-started/installation/ and retry xin-agent editor. The server runs independently." >&2
+        exit 1 ;;
     version) cat "$root/VERSION"; echo "$profile" ;;
-    start|stop|restart)
+    start|stop|restart|enable|disable)
         [[ $# == 1 ]] || { help >&2; exit 2; }
-        exec systemctl --user "$1" "$unit" ;;
+        systemctl --user "$1" "$unit" || { echo "User service command failed. Inspect xin-agent logs or use xin-agent run in the foreground." >&2; exit 1; }
+        if [[ $1 == start || $1 == restart ]]; then
+            address=$("$binary" --admin address)
+            for ((i=0; i<60; i++)); do
+                main=$(systemctl --user show "$unit" -p MainPID --value) || break
+                if [[ $main =~ ^[1-9][0-9]*$ ]] && curl --noproxy '*' -fsSI --max-time 1 "$address/health/ready" 2>/dev/null | tr -d '\r' | grep -Fxiq "X-Xin-Pid: $main"; then echo "Ready at $address"; exit 0; fi
+                systemctl --user is-failed --quiet "$unit" && break
+                sleep .25
+            done
+            echo "Service failed to reach readiness. Run xin-agent logs and xin-agent doctor." >&2
+            exit 1
+        fi ;;
     logs)
         shift
         case "$*" in
@@ -55,24 +87,33 @@ case ${1:---help} in
         if [[ ${2:-} == edit ]]; then
             test -f "$conf/config.toml" || { echo 'Run xin-agent setup first.' >&2; exit 1; }
             # Validate edits before replacing the active configuration.
-            exec "$binary" --admin config edit
+            exec "$binary" --admin "$@"
         fi
         exec "$binary" --admin "$@" ;;
     status)
-        printf 'Version %s (%s)\n' "$(<"$root/VERSION")" "$profile"
-        service_state=$(systemctl --user is-active "$unit" 2>/dev/null || true)
-        echo "User service: ${service_state:-unavailable}"
-        address=$("$binary" --admin address)
-        echo "$address"
-        headers=$(curl --noproxy '*' -fsSI --max-time 3 "$address/health/ready") || { echo 'Service is not ready.'; exit 1; }
-        if [[ $service_state == active ]]; then
-            main=$(systemctl --user show "$unit" -p MainPID --value)
-            tr -d '\r' <<<"$headers" | grep -Fxiq "X-Xin-Pid: $main" || { echo 'Another process answered on the configured port.' >&2; exit 1; }
-        fi
-        echo Ready ;;
+        shift
+        [[ $# == 0 || ( $# == 1 && $1 == --json ) ]] || { help >&2; exit 2; }
+        export XIN_CLI_VERSION=$(<"$root/VERSION") XIN_CLI_PROFILE=$profile
+        export XIN_CLI_STATE="$(systemctl --user is-active "$unit" 2>/dev/null || true)"
+        export XIN_CLI_ENABLED="$(systemctl --user is-enabled "$unit" 2>/dev/null || true)"
+        export XIN_CLI_PID="$(systemctl --user show "$unit" -p MainPID --value 2>/dev/null || true)"
+        exec "$binary" --admin status "$@" ;;
     doctor)
-        systemctl --user show "$unit" -p LoadState -p ActiveState || echo 'User systemd unavailable. Use xin-agent run.'
+        if systemctl --user show-environment >/dev/null 2>&1; then
+            systemctl --user show "$unit" -p LoadState -p ActiveState || echo "WARN  Service registration unavailable. Re-run the installer."
+        else echo 'WARN  User systemd unavailable. Use xin-agent run.'; fi
+        [[ -x "$binary" && -s "$root/VERSION" && -s "$root/ARCHIVE-SHA256" ]] && echo 'PASS  Release files present' || echo 'WARN  Incomplete release; reinstall from the verified archive.'
+        case $(uname -sm) in "Linux x86_64"|"Linux aarch64"|"Linux arm64") echo 'PASS  Supported Linux platform';; *) echo 'WARN  Unsupported platform';; esac
+        if command -v uv >/dev/null || python3 -I -c 'from importlib.metadata import version; import sys; sys.exit(version("textual") != "8.2.8" or version("websocket-client") != "1.9.0")' 2>/dev/null; then echo 'PASS  Optional editor launcher installed'; else echo 'WARN  Optional editor requires uv'; fi
         exec "$binary" --admin doctor ;;
+    setup)
+        "$binary" --admin "$@"
+        if [[ $# == 1 && -t 0 && -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$unit" ]]; then
+            read -r -p 'Start automatically at login? [y/N] ' response
+            if [[ $response == [Yy] ]]; then "$root/xin-agent" enable; fi
+            read -r -p 'Start the service now? [y/N] ' response
+            if [[ $response == [Yy] ]]; then "$root/xin-agent" start; fi
+        fi ;;
     uninstall)
         shift
         [[ $# == 0 || ( $# == 1 && $1 == --purge ) ]] || { help >&2; exit 2; }
@@ -99,6 +140,6 @@ case ${1:---help} in
         done
         rm -f -- "${XDG_STATE_HOME:-$HOME/.local/state}/xin-agent/installation.json"
         echo 'Uninstalled Xin Agent.' ;;
-    setup|auth|models|run) exec "$binary" --admin "$@" ;;
+    auth|models|provider|run) exec "$binary" --admin "$@" ;;
     *) help >&2; exit 2 ;;
 esac

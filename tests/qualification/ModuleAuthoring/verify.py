@@ -16,7 +16,7 @@ import tempfile
 import time
 
 from textual.app import App
-from textual.widgets import Input, Select, TextArea
+from textual.widgets import Checkbox, Button, Input, Select, TextArea
 
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parents[2] / "clients"))
@@ -76,8 +76,21 @@ async def edit(call):
             await editor.button("edit-append")
             if block == kind:
                 editor.query_one("#edit-text", TextArea).text = "{{input}}"
-                editor.query_one("#edit-configuration", Input).value = '{"maximumBytes":20,"allowEmpty":true}'
+                editor.query_one("#edit-configuration", Input).value = '{"maximumBytes":19,"allowEmpty":true}'
                 await pilot.pause()
+                assert await editor.flush()
+                await editor.button("edit-properties")
+                await pilot.pause()
+                for index, field in enumerate(editor.descriptors[kind]["configuration"]):
+                    widget = app.screen.query_one(f"#property-{index}")
+                    if field["name"] == "maximumBytes":
+                        assert isinstance(widget, Input) and widget.type == "integer" and widget.value == "19"
+                        widget.value = "20"
+                    else:
+                        assert isinstance(widget, Checkbox) and widget.value is True
+                app.screen.query_one("#apply-form", Button).press()
+                await pilot.pause()
+                assert editor.row["configuration"]["maximumBytes"] == 20
                 assert await editor.flush()
         graph = editor.design
         first, check, reject = graph["rows"]

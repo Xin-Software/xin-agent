@@ -28,6 +28,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: xin-agent-linux
@@ -41,4 +42,4 @@ jobs:
           set -euo pipefail
           cd "dist/$TAG"
           sha256sum --check SHA256SUMS
-          gh release create "$TAG" --repo "$REPOSITORY" --verify-tag --title "Xin Agent $TAG" --generate-notes install.sh SHA256SUMS *.tar.gz
+          gh release create "$TAG" --repo "$REPOSITORY" --verify-tag --title "Xin Agent $TAG" --notes-file "../../docs/releases/$TAG.md" install.sh SHA256SUMS *.tar.gz

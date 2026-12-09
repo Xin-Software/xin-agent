@@ -151,10 +151,12 @@ public static class Protocol
                     break;
                 case "resource/list":
                 case "workflow/list":
-                case "session/list":
                 case "run/list":
                     Fields.Object(p);
                     break;
+                case "session/list": Fields.Object(p, "archived"); break;
+                case "session/rename": Fields.Object(p, "sessionId", "title"); break;
+                case "session/archive": Fields.Object(p, "sessionId", "archived"); break;
                 case "usage/get": Fields.Object(p, "runId", "inclusive"); break;
                 case "execution/children":
                 case "execution/blocks":
@@ -174,6 +176,7 @@ public static class Protocol
                 case "execution/annotate": Fields.Object(p, "runId", "note"); break;
                 case "execution/history": Fields.Object(p, "workflow", "limit"); break;
             }
+            static bool Boolean(JsonElement value) => value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiError(422, "expected_boolean") };
             string Id(string name) => Fields.Text(p, name, 64) ?? throw new ApiError(422, "missing_id");
             var cursor = Fields.Number(p, "afterSequence", 0);
             switch (method)
@@ -207,7 +210,9 @@ public static class Protocol
                     var files = ctx.RequestServices.GetService<LocalTools>() ?? throw new ApiError(403, "workspace_unavailable");
                     return await files.AttachAsync(db.Session(owner, Id("sessionId")), p, lifetime.Token);
                 case "session/transcript": return db.Transcript(owner, Id("sessionId"));
-                case "session/list": return db.Sessions(owner);
+                case "session/list": return db.Sessions(owner, p.TryGetProperty("archived", out var flag) && Boolean(flag));
+                case "session/rename": return db.LabelSession(owner, Id("sessionId"), Fields.Text(p, "title", 96) ?? throw new ApiError(422, "missing_title"), null);
+                case "session/archive": return db.LabelSession(owner, Id("sessionId"), null, p.TryGetProperty("archived", out var archive) ? Boolean(archive) : throw new ApiError(422, "missing_archived"));
                 case "session/get": return db.Session(owner, Id("sessionId"));
                 case "run/authorize-entry":
                     if (!human) throw new ApiError(403, "operator_required");

@@ -34,6 +34,9 @@ class InferenceEndpoint(BaseHTTPRequestHandler):
 
     def do_GET(self):
         assert self.path == "/v1/models"
+        if self.headers.get("Authorization") == "Bearer rejected-key":
+            self.send_error(401)
+            return
         self.server.lookups += 1
         self.reply({"data": [{"id": "advertised"}]})
 
@@ -99,10 +102,59 @@ def exercise(root, endpoint):
     subprocess.run([independent, "--admin", "config", "validate"], env=env, check=True, capture_output=True)
     cli("config", "validate", success=False)
     config.write_text("schema_version=1\n")
+    # A real terminal lets setup take the interactive path with no model or credential.
+    import pty
+    master, slave = pty.openpty()
+    try:
+        wizard = subprocess.Popen(command + ["setup"], stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
+        os.write(master, b"skip\n")
+        output, errors = wizard.communicate(timeout=15)
+        assert wizard.returncode == 0 and b"ollama" in output and b"openai" in output, errors
+    finally:
+        os.close(slave)
+        os.close(master)
+    assert str(config) in cli("config", "path")
+    assert "modules.local_tools.network" in cli("config", "reference")
+    config.write_text("# retained comment\nschema_version = 1\n")
+    cli("config", "set", "server.port", "7334")
+    assert "# retained comment" in config.read_text() and "7334" in cli("config", "get", "server.port")
+    previous = config.read_bytes()
+    cli("config", "set", "server.port", "0", success=False)
+    assert config.read_bytes() == previous
+    editor = root / "invalid-edit"
+    editor.write_text('#!/bin/sh\nprintf "bad = [" >> "$1"\n')
+    editor.chmod(0o700)
+    env["EDITOR"] = str(editor)
+    cli("config", "edit", success=False)
+    draft, = directory.glob(".edit-*.toml")
+    assert "bad = [" in draft.read_text() and config.read_bytes() == previous
+    draft.write_bytes(previous)
+    env["EDITOR"] = "/bin/true"
+    cli("config", "edit", "--resume", draft.name)
+    assert not draft.exists()
+    endpoint_url = f"http://127.0.0.1:{endpoint.server_port}/v1/"
+    for name in ("shared-one", "shared-two"):
+        cli("provider", "add", name, "openai", endpoint_url, "shared")
+    assert len(json.loads(cli("provider", "list", "--json"))) == 2
+    assert "missing" in cli("provider", "test", "shared-one", success=False)
+    cli("auth", "login", "shared-one", "--stdin", secret="rejected-key")
+    assert "rejected" in cli("provider", "test", "shared-one", success=False)
+    cli("auth", "login", "shared-one", "--stdin", secret="local-test-key")
+    assert "reachable" in cli("provider", "test", "shared-two")
+    assert "shared-two" in cli("auth", "logout", "shared-one", success=False)
+    assert "reachable" in cli("provider", "test", "shared-two")
+    cli("auth", "logout", "shared-one", "--yes")
+    for name in ("shared-one", "shared-two"):
+        cli("provider", "remove", name, "--yes")
+    assert not json.loads(cli("provider", "list", "--json"))
+    endpoint.lookups = 0
+    config.write_text("schema_version = 1\n")
     original = auth.read_bytes()
     cli("setup", "--non-interactive")
     assert original == auth.read_bytes() and auth.stat().st_mode & 0o777 == 0o600
     config.write_text("schema_version = 2\n")
+    findings = cli("doctor", success=False)
+    assert "FAIL  Configuration" in findings and "PASS  Memory" in findings and "PASS  Credential store" in findings
     cli("config", "validate", success=False)
     config.write_text("schema_version = 1\n[server]\nportx=42\n")
     cli("config", "validate", success=False)

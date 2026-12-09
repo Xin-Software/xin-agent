@@ -13,6 +13,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     public IResourceAccounting Accounting => accounting;
     public IWorkflowDefinitions Definitions { get; }
     private readonly SemaphoreSlim wake = new(0, 8);
+    internal const int SupportedSchema = 3;
     private const string Columns = "id,workflow,version,state,created,result,session";
     private const string DecisionColumns = "i.id,i.run,i.revision,i.state,i.response,i.expires,COALESCE((SELECT kind FROM run_gates WHERE run=i.run),r.workflow),substr(r.prompt,1,512),r.created";
 
@@ -37,7 +38,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             throw new InvalidDataException("Application database already exceeds configured limit");
         writer.Exec("PRAGMA journal_mode=WAL");
         writer.Exec("PRAGMA foreign_keys=ON");
-        if (Convert.ToInt32(writer.Scalar("PRAGMA user_version")) > 3)
+        if (Convert.ToInt32(writer.Scalar("PRAGMA user_version")) > SupportedSchema)
             throw new InvalidOperationException("Unsupported application database version");
         var schema = Convert.ToInt32(writer.Scalar("PRAGMA user_version"));
         if (schema == 0) writer.Write(() => writer.Exec("""
@@ -87,6 +88,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         writer.Exec("CREATE TABLE IF NOT EXISTS run_gates(run TEXT PRIMARY KEY REFERENCES runs(id),activity TEXT NOT NULL,kind TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS remote_cancellations(run TEXT PRIMARY KEY REFERENCES runs(id))");
         writer.Exec("CREATE TABLE IF NOT EXISTS session_providers(session TEXT REFERENCES sessions(id),provider TEXT,revision TEXT NOT NULL,PRIMARY KEY(session,provider))");
+        writer.Exec("CREATE TABLE IF NOT EXISTS session_labels(session TEXT PRIMARY KEY REFERENCES sessions(id), title TEXT, archived INTEGER NOT NULL DEFAULT 0)");
         writer.Exec("CREATE TABLE IF NOT EXISTS session_models(session TEXT PRIMARY KEY REFERENCES sessions(id),profile TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS resource_scopes(run TEXT REFERENCES runs(id),block TEXT,grants TEXT NOT NULL,PRIMARY KEY(run,block))");
         InitializeInvocations();

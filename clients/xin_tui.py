@@ -7,6 +7,7 @@
 
 import asyncio
 from collections import deque
+from datetime import datetime
 import json
 import stat
 import ipaddress
@@ -27,10 +28,12 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.query import NoMatches
 from textual.reactive import reactive
 from textual.screen import ModalScreen
-from textual.widgets import Button, Footer, Header, Input, Label, Log, OptionList, Select, Static
+from textual.widgets import Button, Footer, Header, Input, Label, Log, OptionList, Select, Static, Tree
 from textual.widgets.option_list import Option
 
 from xin import request
+from rich.markdown import Markdown
+from workflow_forms import Properties, display_text
 from workflow_editor import WorkflowEditor, Review
 
 
@@ -215,6 +218,98 @@ class AttachFile(ModalScreen):
         self.dismiss((path.name, text))
 
 
+class Journal(ModalScreen):
+    BINDINGS = [("escape", "dismiss", "Back")]
+
+    def __init__(self, rpc, run):
+        super().__init__()
+        self.rpc, self.run = rpc, run
+        self.first, self.last = 0, 0
+        self.previous = []
+
+    def compose(self):
+        with VerticalScroll(id="dialog"):
+            yield Label("Execution journal", classes="title")
+            yield Static("", id="journal-page", markup=False)
+            with Horizontal(classes="actions"):
+                yield Button("Previous", id="previous")
+                yield Button("Next", id="next")
+                yield Button("Back", id="back")
+
+    async def on_mount(self):
+        await self.page(0)
+
+    async def page(self, after):
+        try:
+            events = await self.rpc("execution/trace", runId=self.run, afterSequence=after)
+        except (ValueError, OSError, websocket.WebSocketException):
+            self.notify("Journal unavailable. Reconnect and reopen the journal.")
+            return False
+        self.first = after
+        self.last = events[-1]["sequence"] if events else after
+        self.query_one("#journal-page", Static).update(display_text("\n\n".join(
+            f"{e['sequence']}  {e['occurredAt']}  {e['type']}\n{json.dumps(e.get('payload'), ensure_ascii=False)}" for e in events) or "No further journal entries."))
+        self.query_one("#next").disabled = len(events) < 64
+        self.query_one("#previous").disabled = after == 0
+        self.query_one("#dialog").scroll_home(animate=False)
+        return True
+
+    async def on_button_pressed(self, event):
+        if event.button.id == "next":
+            cursor = self.first
+            if await self.page(self.last):
+                self.previous.append(cursor)
+        elif event.button.id == "previous" and self.previous:
+            if await self.page(self.previous[-1]):
+                self.previous.pop()
+        else:
+            self.dismiss()
+
+
+class ExecutionTree(ModalScreen):
+    BINDINGS = [("escape", "dismiss", "Back")]
+
+    def __init__(self, rpc, run):
+        super().__init__()
+        self.rpc, self.run = rpc, run
+        self.loaded = set()
+
+    def compose(self):
+        with Vertical(id="dialog"):
+            yield Label("Execution tree", classes="title")
+            yield Tree("Workflow", self.run, id="execution-tree")
+            yield Static("Expand a workflow to inspect its usage and child executions.", markup=False, id="tree-detail")
+            yield Button("Back", id="tree-back")
+
+    def on_mount(self):
+        self.query_one(Tree).root.expand()
+        self.query_one(Tree).focus()
+
+    async def on_tree_node_expanded(self, event):
+        node, rid = event.node, event.node.data
+        if rid in self.loaded:
+            return
+        try:
+            run = await self.rpc("run/get", runId=rid)
+            direct = await self.rpc("usage/get", runId=rid, inclusive=False)
+            total = await self.rpc("usage/get", runId=rid)
+            children = await self.rpc("execution/children", runId=rid)
+        except (ValueError, OSError, websocket.WebSocketException):
+            self.query_one("#tree-detail").update("Execution details unavailable. Reconnect and reopen the activity view.")
+            return
+        self.loaded.add(rid)
+        node.set_label(Text(display_text(f"{run['workflow']} · {run['state']}")))
+        node.add_leaf(Text(f"Model calls: {direct['calls']} direct · {total['calls']} including children"))
+        node.add_leaf(Text(f"Tokens including children: {total['reportedInput']} in · {total['reportedOutput']} out"))
+        if run.get("reason"):
+            node.add_leaf(Text(display_text(run["reason"])))
+        for child in children:
+            node.add(Text(display_text(f"{child['binding'].split('@')[0]} · {child['state']}")), child["child"])
+
+    def on_button_pressed(self, event):
+        self.dismiss()
+
+
 def workflow_path(events):
     """Project observed work in start order, updating each occurrence on completion."""
     steps = []
@@ -266,7 +361,7 @@ def workflow_path(events):
             diagram.append("\n │\n", style="dim")
         symbol, color = symbols.get(phase, ("○", "cyan"))
         diagram.append(f" {symbol} ", style=f"bold {color}")
-        diagram.append(label, style="bold")
+        diagram.append(display_text(label), style="bold")
         diagram.append("  " + phase.replace("_", " "), style=color)
     return diagram or Text("Waiting for activity…", style="dim")
 
@@ -275,7 +370,7 @@ class XinApp(App):
     TITLE = "Xin Agent"
     drawer_fraction = reactive(0.0)
     BINDINGS = [("f4", "activity", "Activity"), ("f6", "manage", "Workflows"), ("ctrl+n", "new_session", "New session"), ("ctrl+r", "reload", "Refresh"),
-                ("ctrl+q", "quit", "Quit")]
+                ("f2", "session_settings", "Session"), ("ctrl+a", "archives", "Archives"), ("ctrl+q", "quit", "Quit")]
     CSS = """
     Screen { background: $surface; }
     #setup { padding: 1 2; align-horizontal: center; }
@@ -297,6 +392,7 @@ class XinApp(App):
     #flow-scroll { height: 1fr; margin-top: 1; }
     #usage { height: auto; color: $text-muted; margin: 1 0; }
     #output { height: 1fr; border: round $primary; padding: 0 1; }
+    #execution-tree { height: 14; max-height: 50vh; }
     #events { height: 1fr; min-height: 2; color: $text-muted; }
     .actions { height: auto; }
     .actions Button { min-width: 8; margin-right: 1; }
@@ -322,6 +418,9 @@ class XinApp(App):
         self.pending_submit = None
         self.decision = None
         self.operator_answer = None
+        self.archived = False
+        self.reconnect_at = 0
+        self.reconnect_delay = 1
         self.endpoint = ""
         self.authorizing_entry = False
         self.admin_ws = None
@@ -334,10 +433,10 @@ class XinApp(App):
         with VerticalScroll(id="setup"):
             with Vertical(id="form"):
                 yield Label("Connect to Xin Agent", classes="title")
-                yield Label("Use the port and runner token from the same service instance.", classes="muted")
+                yield Label("Connect to your local service, or enter a remote wss:// address and runner token.", classes="muted")
                 yield Label("WebSocket endpoint")
                 yield Input(installed_url(), id="url")
-                yield Label("Runner token")
+                yield Label("Runner token · optional for the local installation")
                 yield Input(os.getenv("XIN_RUNNER_TOKEN", ""), password=True, id="token")
                 with Horizontal(classes="actions"):
                     yield Button("Connect", variant="primary", id="connect")
@@ -381,7 +480,9 @@ class XinApp(App):
                 with VerticalScroll(id="flow-scroll"):
                     yield Static("Select a run to see its activity.", id="flow", markup=False)
                 yield Log(max_lines=160, id="events")
+                yield Button("Child executions and usage", id="children", classes="compact")
                 yield Button("Block outputs",id="inspect-blocks",classes="compact")
+                yield Button("Full journal", id="journal", classes="compact")
                 yield Button("Show event log", id="view-events", classes="compact")
         yield Static("", id="status", markup=False)
         yield Footer()
@@ -407,6 +508,8 @@ class XinApp(App):
             drawer.display = True
             self.watch_drawer_fraction(self.drawer_fraction)
             self.query_one("#close-activity").focus()
+            if self.run_id:
+                self.call_later(self.guarded, lambda: self.show_run(self.run_id))
             self.query_one("#flow-scroll", VerticalScroll).scroll_end(animate=False)
         else:
             self.query_one("#activity").focus()
@@ -422,7 +525,7 @@ class XinApp(App):
         flow.update(workflow_path(self.recent_events) if self.run_id else "Select a run to see its activity.")
 
     def status(self, text):
-        self.query_one("#status", Static).update(text)
+        self.query_one("#status", Static).update(display_text(text))
 
     async def rpc(self, method, **params):
         if self.preview:
@@ -493,12 +596,17 @@ class XinApp(App):
         try:
             await action()
         except websocket.WebSocketBadStatusException as exc:
+            self.reconnect_at = 0
             self.status(f"Connection refused (HTTP {exc.status_code}). Check the service port and token.")
         except (OSError, websocket.WebSocketException, ConnectionError):
             if not self.is_running:
                 return
+            established = self.ws is not None or self.reconnect_at != 0
             await self.disconnect()
-            self.status("Connection lost or unavailable. Check the service address and reconnect.")
+            if established:
+                self.reconnect_at = time.monotonic() + self.reconnect_delay
+                self.reconnect_delay = min(30, self.reconnect_delay * 2)
+            self.status("Connection lost. Reconnecting…" if established else "Service unavailable. Check xin-agent status locally, or verify the remote address.")
         except ValueError as exc:
             self.status(str(exc))
 
@@ -513,6 +621,8 @@ class XinApp(App):
             self.run_id = self.session_id = None
             self.pending_submit = None
         self.endpoint = url
+        self.reconnect_at = 0
+        self.reconnect_delay = 1
         self.workflows = await self.rpc("workflow/list")
         self.has_transcript = not self.workflows or any("modelProfiles" in w for w in self.workflows)
         self.query_one("#setup").display = False
@@ -524,12 +634,12 @@ class XinApp(App):
     @staticmethod
     def populate(widget, entries, selected):
         widget.clear_options()
-        widget.add_options([Option(Text(label), id=ident) for ident, label in entries])
+        widget.add_options([Option(Text(display_text(label)), id=ident) for ident, label in entries])
         if selected:
             widget.highlighted = widget.get_option_index(selected)
 
     async def refresh_sessions(self, preferred=None):
-        sessions = await self.rpc("session/list")
+        sessions = await self.rpc("session/list", **({"archived": True} if self.archived else {}))
         if self.preview: sessions=[s for s in sessions if s["sessionId"]==self.preview]
         self.runs = await self.rpc("run/list")
         self.sessions = {s["sessionId"]: s for s in sessions}
@@ -537,8 +647,15 @@ class XinApp(App):
         selected = preferred or self.session_id
         if selected not in ids:
             selected = sessions[0]["sessionId"] if sessions else None
+        recent = {}
+        for run in self.runs:
+            recent.setdefault(run["sessionId"], run)
+        def label(session):
+            run = recent.get(session["sessionId"], {})
+            date = run.get("createdAt", "")[:16].replace("T", " ")
+            return display_text((session.get("title") or session["workflow"]) + ("  ·  " + date if date else "  ·  New"))
         self.populate(self.query_one("#sessions", OptionList),
-                      [(s["sessionId"], f"{s['workflow']}  {s['sessionId'][:8]}") for s in sessions], selected)
+                      [(s["sessionId"], label(s)) for s in sessions], selected)
         await self.show_session(selected)
 
     async def show_session(self, sid):
@@ -560,7 +677,7 @@ class XinApp(App):
         if items and not selected:
             selected = items[0]["runId"]
         self.populate(self.query_one("#runs", OptionList),
-                      [(r["runId"], f"{r['state']}  {r['runId'][:8]}") for r in items], selected)
+                      [(r["runId"], f"{r['state']}  {r.get('createdAt', '')[11:19]}") for r in items], selected)
         await self.show_run(selected)
 
     def render_history(self, rid):
@@ -575,7 +692,7 @@ class XinApp(App):
             if turn["runId"] == rid:
                 break
             lines.append("Agent  ·  " + (turn["result"] or turn["state"]))
-        self.query_one("#history", Static).update("\n\n".join(lines))
+        self.query_one("#history", Static).update(display_text("\n\n".join(lines)))
 
     async def show_run(self, rid):
         if rid != self.run_id or not rid:
@@ -593,11 +710,11 @@ class XinApp(App):
             self.update_flow()
             self.set_decision(None)
             self.query_one("#cancel").display = False
-            self.query_one("#heading", Static).update(f"Session {self.session_id[:8]}{model}" if self.session_id else "Sessions")
-            self.query_one("#result", Static).update((self.entry["text"] or self.entry["title"]) if self.entry else "Send the first message." if self.session_id else "Create a session to choose a workflow and send a message.")
+            self.query_one("#heading", Static).update(display_text((self.sessions.get(self.session_id, {}).get("title") or self.sessions.get(self.session_id, {}).get("workflow", "Session")) + model) if self.session_id else "Sessions")
+            self.query_one("#result", Static).update(display_text(self.entry["text"] or self.entry["title"]) if self.entry else "Send the first message." if self.session_id else "Create a session to choose a workflow and send a message.")
             return
         run = await self.rpc("run/get", runId=rid)
-        self.query_one("#heading", Static).update(f"{run['workflow']}  ·  {run['state']}  ·  {rid[:8]}{model}")
+        self.query_one("#heading", Static).update(f"{run['workflow']}  ·  {run['state']}{model}")
         result = run.get("result") or run.get("reason") or ""
         if run["state"] in ("suspended", "running"):
             pending = await self.rpc("interaction/list", runId=rid)
@@ -605,15 +722,13 @@ class XinApp(App):
             decision=next((i for i in questions if i["authority"]!="operator" or self.local_operator() or self.admin_ws),questions[0] if questions else None)
             self.set_decision(decision)
             if decision:
-                result = "\n".join(filter(None, [f"{len(questions)} pending requests" if len(questions)>1 else "", f"{decision['title']}  ({decision['authority']})",
-                                                  decision["description"], decision.get("operation")]))
+                requesting = run if decision["runId"] == rid else await self.rpc("run/get", runId=decision["runId"])
+                result = "\n".join(filter(None, [f"Waiting for input · {requesting['workflow']}", f"{len(questions)} pending requests" if len(questions)>1 else "", f"{decision['title']}  ({decision['authority']})",
+                                                  decision["description"], decision.get("operation"), "Expires " + decision["expiresAt"] if decision.get("expiresAt") else ""]))
         else:
             self.set_decision(None)
         running = run["state"] in {"queued", "running", "resuming", "suspended", "cancelling"}
         self.query_one("#cancel").display = running
-        if profile:
-            usage = await self.rpc("usage/get", runId=rid)
-            self.query_one("#usage", Static).update(f"{run['workflow']}  ·  {run['state']}\n{usage['calls']} model call{'s' if usage['calls'] != 1 else ''}  ·  {usage['reportedInput']} in / {usage['reportedOutput']} out tokens")
         hints = {
             "provider_access_denied": "Check the server credential and its project permissions.",
             "provider_model_unavailable": "Check the model ID and project access.",
@@ -633,13 +748,33 @@ class XinApp(App):
         if run.get("reason") in hints:
             result += "\n" + hints[run["reason"]]
         empty = "Waiting for the workflow result…" if running else f"Run {run['state']} with no result."
-        self.query_one("#result", Static).update(result or empty)
+        rendered = display_text(result or empty)
+        if run["state"] == "completed" and result:
+            if result.lstrip().startswith(("{", "[")):
+                try:
+                    rendered = display_text(json.dumps(json.loads(result), indent=2, ensure_ascii=False))
+                except (ValueError, RecursionError):
+                    pass
+            elif any(line.startswith(("```", "# ", "## ")) for line in result.splitlines()):
+                rendered = Markdown(rendered, hyperlinks=False)
+        self.query_one("#result", Static).update(rendered)
         events = await self.rpc("execution/trace", runId=rid, afterSequence=self.cursor)
         for event in events:
             self.recent_events.append(event)
             detail = (event.get("payload") or {}).get("tool") or event.get("activityId") or ""
-            self.query_one("#events", Log).write_line(f"{event['sequence']:>3}  {event['type']}  {detail}")
+            self.query_one("#events", Log).write_line(display_text(f"{event['sequence']:>3}  {event['type']}  {detail}"))
             self.cursor = event["sequence"]
+        if profile or self.drawer_open:
+            usage = await self.rpc("usage/get", runId=rid)
+            terminal = next((e for e in reversed(self.recent_events) if e["type"] == "execution." + run["state"]), None)
+            duration = ""
+            if terminal and not running and run.get("createdAt") and terminal.get("occurredAt"):
+                start = datetime.fromisoformat(run["createdAt"].replace("Z", "+00:00"))
+                end = datetime.fromisoformat(terminal["occurredAt"].replace("Z", "+00:00"))
+                duration = f" · {(end - start).total_seconds():.1f} s"
+            self.query_one("#usage", Static).update(
+                f"{run['workflow']} · {run['state']}{duration}\n{usage['calls']} model call{'s' if usage['calls'] != 1 else ''} including children"
+                f" · {usage['reportedInput']} in / {usage['reportedOutput']} out tokens")
         if events:
             graph = self.query_one("#flow-scroll", VerticalScroll)
             follow = graph.scroll_y >= graph.max_scroll_y
@@ -651,12 +786,44 @@ class XinApp(App):
                 self.render_history(rid)
             self.query_one("#output", VerticalScroll).scroll_end(animate=False)
         self.active_run = running or len(events) == 64
-        self.query_one("#runs", OptionList).replace_option_prompt(rid, Text(f"{run['state']}  {rid[:8]}"))
+        self.query_one("#runs", OptionList).replace_option_prompt(rid, Text(f"{run['state']}  {run.get('createdAt', '')[11:19]}"))
         for r in self.runs:
             if r["runId"] == rid:
                 r["state"] = run["state"]
 
+    async def action_session_settings(self):
+        if not self.session_id or len(self.screen_stack) != 1:
+            return
+        session = self.sessions[self.session_id]
+        fields = [dict(name="title", label="Conversation title", type="String", minimum=1, maximum=96),
+                  dict(name="archived", label="Archive this session", type="Boolean")]
+        async def apply(result):
+            if result is None:
+                return
+            async def update():
+                if result["title"] != (session.get("title") or session["workflow"]):
+                    await self.rpc("session/rename", sessionId=session["sessionId"], title=result["title"])
+                if result["archived"] != session.get("archived", False):
+                    await self.rpc("session/archive", sessionId=session["sessionId"], archived=result["archived"])
+                await self.refresh_sessions()
+            await self.guarded(update)
+        self.push_screen(Properties("Session settings", fields, {"title": session.get("title") or session["workflow"],
+                                                                 "archived": session.get("archived", False)}), apply)
+
+    async def action_archives(self):
+        if self.ws and not self.preview and len(self.screen_stack) == 1:
+            self.archived = not self.archived
+            await self.guarded(self.refresh_sessions)
+            self.status("Archived sessions · Ctrl+A returns to active sessions" if self.archived else "Active sessions")
+
     def schedule_tick(self):
+        if self.reconnect_at and time.monotonic() >= self.reconnect_at and not self.ws and len(self.screen_stack) == 1:
+            if self.query_one("#url", Input).value.strip() != self.endpoint:
+                self.reconnect_at = 0
+            else:
+                self.reconnect_at = float("inf")
+                self.call_later(self.guarded, self.connect)
+                return
         if self.is_running and self.ws and self.active_run and len(self.screen_stack)==1 and not getattr(self,"tick_queued",False):
             self.tick_queued=self.call_later(self.tick)
 
@@ -746,7 +913,7 @@ class XinApp(App):
         self.query_one("#operator", Input).value = ""
         self.query_one("#answer", Input).value = ""
         choices = decision["options"] if decision else []
-        self.query_one("#choice", Select).set_options([(Text(v), v) for v in choices])
+        self.query_one("#choice", Select).set_options([(Text(display_text(v)), v) for v in choices])
         if decision: self.show_composer("choice" if choices else "answer")
         else: self.launch_composer()
 
@@ -757,7 +924,7 @@ class XinApp(App):
         widget=self.query_one("#entry-choice",Select)
         signature=(self.session_id,entry.get("title"),tuple(o["label"] for o in entry.get("options",[])))
         if signature!=self.entry_signature:
-            widget.set_options([(Text(label),label) for label in signature[-1]])
+            widget.set_options([(Text(display_text(label)),label) for label in signature[-1]])
             self.entry_signature=signature
         self.query_one("#prompt",Input).placeholder=entry.get("text") or "Message this session"
         self.query_one("#send",Button).label="Send" if control=="prompt" else "Start"
@@ -811,8 +978,11 @@ class XinApp(App):
                 self.notify("Enter the operator token to respond.")
                 return
             field.value = ""
+        identity = (self.endpoint, decision["interactionId"], decision["revision"], answer)
+        if not getattr(self, "pending_response", None) or self.pending_response[0] != identity:
+            self.pending_response = (identity, uuid.uuid4().hex)
         params = dict(interactionId=decision["interactionId"], expectedRevision=decision["revision"],
-                      response=answer, idempotencyKey=uuid.uuid4().hex)
+                      response=answer, idempotencyKey=self.pending_response[1])
 
         async def respond():
             if decision["authority"]=="operator" and self.admin_ws:
@@ -828,8 +998,9 @@ class XinApp(App):
                 await asyncio.to_thread(as_operator)
             else:
                 await self.rpc("interaction/respond", **params)
+            self.pending_response = None
             self.status("Response recorded.")
-            await self.show_run(decision["runId"])
+            await self.show_run(self.run_id)
         await self.guarded(respond)
 
     async def action_reload(self):
@@ -852,6 +1023,10 @@ class XinApp(App):
                 text="\n\n".join(f"{v['title']} · [{v['block']}] · visit {v['number']}\n{v['output'] if v['output'] is not None else 'No output recorded'}" for v in visits)
                 self.push_screen(Review("Block outputs",text or "No authored block visits in this run."))
             await self.guarded(inspect)
+        elif event.button.id == "journal" and self.run_id:
+            self.push_screen(Journal(self.rpc, self.run_id))
+        elif event.button.id == "children" and self.run_id:
+            self.push_screen(ExecutionTree(self.rpc, self.run_id))
         elif event.button.id == "view-events":
             self.raw_events = not self.raw_events
             self.query_one("#events").display = self.raw_events

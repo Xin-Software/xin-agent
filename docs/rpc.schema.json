@@ -39,6 +39,8 @@
             "session/start",
             "session/get",
             "session/list",
+            "session/rename",
+            "session/archive",
             "run/submit",
             "run/get",
             "run/list",
@@ -136,7 +138,11 @@
             "properties": {
               "params": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "archived": {
+                    "type": "boolean"
+                  }
+                },
                 "additionalProperties": false
               }
             }
@@ -249,6 +255,73 @@
                 "additionalProperties": false,
                 "required": [
                   "sessionId"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "session/archive"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "archived": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "sessionId",
+                  "archived"
+                ]
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "session/rename"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "sessionId": {
+                    "type": "string",
+                    "maxLength": 64
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 96
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "sessionId",
+                  "title"
                 ]
               }
             },

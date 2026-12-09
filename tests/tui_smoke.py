@@ -11,10 +11,11 @@ import sys
 import tempfile
 from unittest.mock import patch
 
-from textual.widgets import Input, Select, Static
+from textual.widgets import Button, Checkbox, Input, Select, Static
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
-from xin_tui import XinApp
+from xin_tui import ExecutionTree, Journal, XinApp, display_text
+from workflow_authoring import row, route
 
 
 async def until(pilot, condition):
@@ -102,6 +103,59 @@ async def exercise():
             await pilot.press("enter")
             await until(pilot, lambda: "cancelled" in str(second.query_one("#heading", Static).content))
             assert prompt.display and not credential.value
+        await second.unlock_editor(second.fixture.operator_token)
+        async def publish(graph):
+            draft = await second.manage_rpc("save", id=graph["id"], revision=0, design=graph)
+            return await second.manage_rpc("publish", id=graph["id"], published=None, revision=draft["revision"])
+        entry = row("entry", "Text input", "Enter request", [route("done", "Done", "review")])
+        question = row("review", "Text input", "Review the request", [route("done", "Done", "$finish")])
+        child = await publish(dict(id="ui-child", title="Child review", start="entry", rows=[entry, question],
+                                   callable=dict(description="Ask the reviewer", input={"type":"string"}, output={"type":"string"}, grants=[])))
+        invoke = dict(row("review", "Call workflow", "{{input}}", [route("done", "Done", "$finish")]),
+                      tools=["workflow:ui-child@" + child["basis"]])
+        await publish(dict(id="ui-parent", title="Parent", start="entry", rows=[entry, invoke]))
+        await second.create_session({"workflow":"ui-parent"})
+        second.query_one("#prompt", Input).value = "Review this"
+        await second.send()
+        await until(pilot, lambda: second.decision)
+        parent_id = second.run_id
+        child_id = second.decision["runId"]
+        assert parent_id != child_id
+        inspector = ExecutionTree(second.rpc, parent_id)
+        await second.push_screen(inspector)
+        await until(pilot, lambda: parent_id in inspector.loaded)
+        child_node, = [n for n in inspector.query_one("#execution-tree").root.children if n.data == child_id]
+        child_node.expand()
+        await until(pilot, lambda: child_id in inspector.loaded)
+        assert "suspended" in child_node.label.plain
+        await pilot.press("escape")
+        second.query_one("#answer", Input).value = "Reviewed"
+        await second.submit_reply()
+        await until(pilot, lambda: second.run_id == parent_id and "completed" in str(second.query_one("#heading").content))
+        assert "Reviewed" in str(second.query_one("#result").content)
+        journal = Journal(second.rpc, parent_id)
+        await second.push_screen(journal)
+        await until(pilot, lambda: "execution.completed" in str(journal.query_one("#journal-page").content))
+        await pilot.press("escape")
+        current = second.session_id
+        tree = ExecutionTree(second.rpc, second.run_id)
+        await second.push_screen(tree)
+        await until(pilot, lambda: second.run_id in tree.loaded)
+        await pilot.press("escape")
+        await pilot.press("f2")
+        second.screen.query_one("#property-0", Input).value = "Review notes"
+        second.screen.query_one("#property-1", Checkbox).value = True
+        second.screen.query_one("#apply-form", Button).press()
+        await until(pilot, lambda: current not in second.sessions)
+        await second.action_archives()
+        assert second.sessions[current]["title"] == "Review notes"
+        assert (await second.rpc("session/get", sessionId=current))["archived"]
+        await second.action_archives()
+        seen = second.session_id
+        second.ws.shutdown()
+        await second.guarded(second.refresh_sessions)
+        await until(pilot, lambda: second.ws and second.session_id == seen)
+        assert "�" in display_text("[bold]ok\x1b[31m\u202e")
         await pilot.click("#connection")
         second.query_one("#token", Input).value = "wrong-token"
         await pilot.click("#connect")

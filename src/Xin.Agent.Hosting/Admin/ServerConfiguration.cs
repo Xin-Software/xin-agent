@@ -54,6 +54,20 @@ internal static class ServerConfiguration
         ["invocation.max_batch"] = new("Invocation:Batch", "integer", "Parallel call limit"),
     };
 
+    internal static Dictionary<string, ModuleSetting> Schema(IReadOnlyList<IXinModule> modules)
+    {
+        var schema = new Dictionary<string, ModuleSetting>(Fields);
+        foreach (var module in modules.OfType<IConfigurableModule>())
+        {
+            schema.Add($"modules.{module.Section}.enabled", new($"Modules:{module.Section}:Enabled", "boolean", "Enable installed module"));
+            foreach (var (name, field) in module.Settings)
+            {
+                schema.Add($"modules.{module.Section}.{name}", field);
+            }
+        }
+        return schema;
+    }
+
     internal static Dictionary<string, string?> Load(InstallPaths paths, IReadOnlyList<IXinModule> modules, ICredentialStore credentials, string? file = null)
     {
         file ??= paths.Config;
@@ -71,16 +85,9 @@ internal static class ServerConfiguration
             ["XIN_RUNNER_TOKEN"] = credentials.Find("server.runner"),
             ["XIN_OPERATOR_TOKEN"] = credentials.Find("server.operator")
         };
-        var schema = new Dictionary<string, ModuleSetting>(Fields);
-        foreach (var module in modules.OfType<IConfigurableModule>())
-        {
-            schema.Add($"modules.{module.Section}.enabled", new($"Modules:{module.Section}:Enabled", "boolean", "Enable installed module"));
-            foreach (var (name, field) in module.Settings)
-            {
-                schema.Add($"modules.{module.Section}.{name}", field);
-                if (field.DefaultValue != null) settings[field.Key] = field.DefaultValue;
-            }
-        }
+        var schema = Schema(modules);
+        foreach (var rule in schema.Values)
+            if (rule.DefaultValue != null) settings[rule.Key] = rule.DefaultValue;
         void Bind(TomlTable table, string prefix)
         {
             foreach (var (name, value) in table)
@@ -129,7 +136,9 @@ internal static class ServerConfiguration
                     settings[rule.Key] = rule.Type == "credential"
                         ? WorkflowDesign.Identifier((string)value) ? credentials.Find("resource." + value) ?? throw new InvalidDataException($"Missing credential for {field}.") : throw new InvalidDataException($"Invalid credential reference at {field}.")
                         : value.ToString();
-                else throw new InvalidDataException($"Unknown or invalid field {field}.");
+                else throw new InvalidDataException(schema.TryGetValue(field, out var expected)
+                    ? $"Invalid {field}. Expected {expected.Type}{(expected.Choices == null ? "" : " (" + string.Join(", ", expected.Choices) + ")")}."
+                    : $"Unknown field {field}. See xin-agent config reference.");
             }
         }
         Bind(root, "");

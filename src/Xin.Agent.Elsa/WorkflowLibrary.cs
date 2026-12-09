@@ -320,6 +320,7 @@ public sealed class WorkflowLibrary(
                     providers = catalog.Discover(owner).Where(r => r.Type == "provider" && r.Capabilities != null),
                     models = catalog.Models,
                     tools = catalog.ActiveToolGrants.Where(t => !catalog.TryCallable(t, out var target) || catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version),
+                    callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Output, c.Grants }),
                     callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output.Schema()),
                     resources = catalog.Discover(owner).Select(r => r.Type + "/" + r.Id),
                 };

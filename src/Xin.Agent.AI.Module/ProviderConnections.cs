@@ -131,7 +131,7 @@ internal sealed class ProviderConnections : IModelDiscovery, IDisposable
             return result;
         }
         catch (HttpRequestException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-        { return new { provider = name, status = "authentication_required", models = Array.Empty<object>() }; }
+        { return new { provider = name, status = "authentication_rejected", models = Array.Empty<object>() }; }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException or KeyNotFoundException)
         { return new { provider = name, status = "unavailable", models = Array.Empty<object>() }; }
     }

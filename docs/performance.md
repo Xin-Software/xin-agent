@@ -114,3 +114,19 @@ One native Linux x64 first-run sample per profile, fresh private data and no con
 | AI | 0.92 → 0.95 s | 115.8 → 119.0 MiB | 126.0 → 129.3 MiB |
 
 A separate run of `scripts/measure-memory.py BINARY OUTPUT --seconds 60 --no-counters` against the AI release, using the same legacy fixture workload on both versions, measured readiness at 1.25 → 1.32 s and 60-second RSS at 133.8 → 134.3 MiB. These single samples are directional. Process scheduling and shared page residency vary. Native Raspberry Pi memory and startup measurements remain outstanding.
+
+
+## Terminal UX candidate measurements
+
+Linux x64, self-contained Release publishes, fresh temporary state, workstation GC and the standard fixture workload. The existing benchmark sampled each process at readiness and after 60 idle seconds before submitting workflows. Baseline revision `d05c3a2` had one sample per profile. The UX candidate had two. Idle CPU is process CPU time divided by the 60-second interval on one logical core. Other qualification jobs shared the machine. The CLI and editor ran in separate processes. [Raw benchmark results](benchmarks/terminal-ux-x64.json)
+
+| Host and build | Ready RSS (MiB) | 60 s RSS (MiB) | Startup (s) | Idle CPU (%) |
+|---|---:|---:|---:|---:|
+| Service v0.2.0 | 122.3 | 133.1 | 0.96 | 0.70 |
+| Service candidate-1 | 123.0 | 133.1 | 0.99 | 0.72 |
+| Service candidate-2 | 122.1 | 133.0 | 1.00 | 0.73 |
+| AI v0.2.0 | 127.1 | 135.3 | 1.20 | 0.68 |
+| AI candidate-1 | 127.5 | 135.6 | 1.20 | 0.67 |
+| AI candidate-2 | 126.9 | 135.3 | 1.21 | 0.70 |
+
+Settled RSS differed from baseline by at most 0.3 MiB. These samples support a small observed difference on this workstation. Native ARM64 startup, working set and idle CPU remain unmeasured.

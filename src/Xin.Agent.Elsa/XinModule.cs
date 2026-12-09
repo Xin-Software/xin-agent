@@ -20,7 +20,12 @@ public interface IConfigurableModule
     void ValidateConfiguration(IConfiguration configuration) { }
 }
 
+public sealed record ProviderSetup(string Type, Uri Endpoint, bool UsesApiKey);
+
 public interface IProviderConfiguration
 {
+    IEnumerable<ProviderSetup> DescribeProviders(IConfiguration configuration) => [];
+    Task<object> TestConnection(IConfiguration configuration, string name, ProtectedValues secrets) =>
+        Task.FromResult<object>(new { provider = name, status = "unsupported", models = Array.Empty<object>() });
     void ValidateConnections(IConfiguration configuration);
 }

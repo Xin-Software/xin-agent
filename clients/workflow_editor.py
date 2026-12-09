@@ -6,12 +6,14 @@ from copy import deepcopy
 from difflib import unified_diff
 import uuid
 
+from workflow_forms import Contract, Properties, ResultFields, TemplateModel, display_text
 from rich.text import Text
 from textual.app import ComposeResult
-from textual.containers import Horizontal, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button,
+    Collapsible,
     Input,
     Label,
     OptionList,
@@ -37,6 +39,29 @@ def exits(descriptor):
         )
         for name in descriptor["exits"]
     ]
+
+
+TEMPLATES = {
+    "Blank": [],
+    "Conversational agent": [("Text input", "Message", "What would you like to do?"), ("Agent", "Assistant", "{{input}}")],
+    "Single inference": [("Text input", "Request", "What should the model process?"), ("Inference", "Generate response", "{{input}}")],
+    "Human approval": [("Text input", "Request", "What needs approval?"), ("Confirmation", "Review request", "Approve {{input}}?")],
+    "Independent review": [("Text input", "Request", "What should be reviewed?"), ("Inference", "Generate", "{{input}}"), ("Inference", "Review", "Review this response: {{input}}")],
+    "Callable workflow": [("Text input", "Message", "Enter text to return")],
+}
+
+
+def template(name, descriptors):
+    rows = []
+    for kind, title, prompt in TEMPLATES[name]:
+        row = dict(id=ident(), kind=kind, title=title, text=prompt, routes=exits(descriptors[kind]), history=kind == "Agent")
+        if rows:
+            rows[-1]["routes"][0]["to"] = row["id"]
+        rows.append(row)
+    draft = {"start": rows[0]["id"] if rows else "", "rows": rows}
+    if name == "Callable workflow":
+        draft["callable"] = dict(description="Return the supplied text", input={"type": "string"}, output={"type": "string"}, grants=[])
+    return draft
 
 
 def describe(design):
@@ -70,7 +95,7 @@ class Review(ModalScreen):
     def compose(self):
         with VerticalScroll(id="dialog"):
             yield Label(self.heading, classes="title")
-            yield Static(self.body, markup=False)
+            yield Static(display_text(self.body), markup=False)
             with Horizontal(classes="actions"):
                 yield Button("Back", id="back")
                 if self.action:
@@ -88,6 +113,7 @@ class WorkflowEditor(ModalScreen):
     #edit-list { width: 37%; min-width: 23; padding: 0 1; border-right: solid $primary; }
     #edit-fields { width: 1fr; padding: 0 1; }
     #edit-rows { height: auto; min-height: 4; max-height: 14; }
+    #block-settings { height: auto; }
     #edit-text { height: 5; }
     #edit-tools { height: auto; max-height: 8; }
     #edit-state { height: auto; max-height: 5; color: $accent; }
@@ -114,78 +140,99 @@ class WorkflowEditor(ModalScreen):
                 )
                 yield Button("Unlock", id="unlock")
                 yield Select([], prompt="Open workflow", id="edit-catalog")
-                yield Input(placeholder="New workflow ID", id="edit-id", max_length=64)
-                with Horizontal(classes="buttons"):
-                    yield Button("Create", id="edit-create")
-                    yield Button("Duplicate", id="edit-copy")
+                with Collapsible(title="Create or duplicate workflow", id="create-section", collapsed=False):
+                    yield Input(placeholder="New workflow ID", id="edit-id", max_length=64)
+                    yield Select([], prompt="Starting template", id="edit-template")
+                    with Horizontal(classes="buttons"):
+                        yield Button("Create", id="edit-create")
+                        yield Button("Duplicate", id="edit-copy")
+                yield Label("Workflow structure")
                 yield OptionList(id="edit-rows")
                 yield Select([], prompt="Block type", id="edit-kind")
                 with Horizontal(classes="buttons"):
-                    for key, label in [
-                        ("append", "Add block"),
-                        ("insert", "Insert on exit"),
-                        ("delete", "Remove block"),
-                        ("up", "Move up"),
-                        ("down", "Move down"),
-                        ("entry", "Set as start"),
-                        ("convert", "Convert legacy agent"),
-                        ("compare", "Compare"),
-                        ("check", "Check"),
-                        ("try", "Try draft"),
-                        ("publish", "Publish"),
-                        ("unpublish", "Unpublish"),
-                        ("reload", "Reload draft"),
-                        ("discard", "Discard draft"),
-                    ]:
-                        yield Button(label, id="edit-" + key)
+                    yield Button("Add block", id="edit-append")
+                    yield Button("Insert on exit", id="edit-insert")
+                with Collapsible(title="Arrange blocks"):
+                    yield Static("Routes determine execution order. Row order only changes this list.")
+                    with Horizontal(classes="buttons"):
+                        for key, label in [("entry", "Set as start"), ("duplicate", "Duplicate block"), ("up", "Row up"),
+                                           ("down", "Row down"), ("delete", "Remove block")]:
+                            yield Button(label, id="edit-" + key)
                 yield Select([], prompt="Draft test model", id="edit-test-model")
-                yield Select([], prompt="Published history", id="edit-history")
-                yield Button("Restore as draft", id="edit-restore")
-            with VerticalScroll(id="edit-fields"):
-                yield Input(placeholder="Workflow title", id="edit-title")
-                yield Input(placeholder="Callable contract (JSON, optional)", id="edit-callable")
-                yield Label("Block title")
-                yield Input(id="edit-block-title")
-                yield Label("Question, prompt, or value")
-                yield TextArea(id="edit-text")
-                yield Label("", id="config-schema")
-                yield Input(placeholder="Activity configuration (JSON object)", id="edit-configuration")
-                yield Select([], prompt="Insert input value", id="edit-binding")
-                yield Select([], prompt="Provider connection", id="edit-provider-choice")
-                yield Input(placeholder="Provider name or {{binding}}", id="edit-provider")
-                yield Input(placeholder="Model identifier or {{binding}}", id="edit-model-id")
-                yield Select([], prompt="Discovered models", id="edit-discovered")
-                yield Button("Discover models", id="edit-discover")
-                yield Input(placeholder='Inference settings as JSON (optional)', id="edit-inference")
-                yield Select([], prompt="Legacy model profile", id="edit-model")
-                yield Label("Agent tools", id="tools-heading")
-                yield SelectionList(id="edit-tools")
-                yield Input(
-                    placeholder="Result fields, e.g. findings:string, count:number",
-                    id="edit-schema",
-                )
-                yield Select(
-                    [("Include conversation", "yes"), ("Current inputs only", "no")],
-                    prompt="History",
-                    id="edit-memory",
-                )
-                yield Input(placeholder="Variable name", id="edit-variable")
-                yield Select([], prompt="Operation", id="edit-op")
-                yield Input(placeholder="Compare against", id="edit-operand")
-                yield Label("Outgoing routes")
-                yield Select([], prompt="Choose exit", id="edit-route")
-                yield Input(placeholder="Exit label", id="edit-label")
-                yield Select([], prompt="Destination block", id="edit-target")
-                yield Static("", id="edit-target-inputs", markup=False)
-                yield Input(
-                    placeholder="Value to pass or return (defaults to block output)",
-                    id="edit-value",
-                )
-                yield Input(placeholder="Allowed resources on this route (comma-separated, * to inherit)", id="edit-grants")
-                yield Select([], prompt="Finish behavior", id="edit-finish")
                 with Horizontal(classes="buttons"):
-                    yield Button("Add exit", id="edit-add-exit")
-                    yield Button("Remove exit", id="edit-del-exit")
+                    for key, label in [("check", "Validate"), ("try", "Test draft"), ("publish", "Publish")]:
+                        yield Button(label, id="edit-" + key)
+                with Collapsible(title="Revisions and recovery"):
+                    yield Select([], prompt="Published history", id="edit-history")
+                    with Horizontal(classes="buttons"):
+                        for key, label in [("inspect", "Inspect revision"), ("restore", "Restore draft"), ("compare", "Compare"),
+                                           ("unpublish", "Unpublish"), ("reload", "Reload draft"), ("discard", "Discard draft"),
+                                           ("convert", "Convert legacy agent")]:
+                            yield Button(label, id="edit-" + key)
+            with VerticalScroll(id="edit-fields"):
+                with Collapsible(title="Workflow details"):
+                    yield Input(placeholder="Workflow title", id="edit-title")
+                yield Button("Reusable workflow settings", id="edit-contract")
+                with Collapsible(title="Advanced · contract JSON"):
+                    yield Input(placeholder="Callable contract (JSON, optional)", id="edit-callable")
+                with Vertical(id="block-settings"):
+                    yield Label("Block title")
+                    yield Input(id="edit-block-title")
+                    yield Label("Question, prompt, or value")
+                    yield TextArea(id="edit-text")
+                    yield Button("Block properties", id="edit-properties")
+                    with Collapsible(title="Advanced · module settings", id="module-advanced"):
+                        yield Label("", id="config-schema")
+                        yield Input(placeholder="Activity configuration (JSON object)", id="edit-configuration")
+                    with Collapsible(title="Use a workflow value"):
+                        yield Select([], prompt="Property to bind", id="edit-bind-to")
+                        yield Select([], prompt="Insert input value", id="edit-binding")
+                    yield Select([], prompt="Provider connection", id="edit-provider-choice")
+                    yield Input(placeholder="Provider name or {{binding}}", id="edit-provider")
+                    yield Input(placeholder="Model identifier or {{binding}}", id="edit-model-id")
+                    yield Select([], prompt="Discovered models", id="edit-discovered")
+                    yield Button("Discover models", id="edit-discover")
+                    yield Static("", id="model-capabilities", markup=False)
+                    yield Button("Inference settings", id="edit-settings")
+                    with Collapsible(title="Advanced · inference options", id="inference-advanced"):
+                        yield Input(placeholder="Inference settings as JSON (optional)", id="edit-inference")
+                    yield Select([], prompt="Legacy model profile", id="edit-model")
+                    yield Label("Agent tools", id="tools-heading")
+                    yield SelectionList(id="edit-tools")
+                    yield Static("", markup=False, id="tool-details")
+                    yield Label("Skills", id="skills-heading")
+                    yield SelectionList(id="edit-skills")
+                    yield Button("Structured result fields", id="edit-result-fields")
+                    with Collapsible(title="Advanced · result field shorthand", id="schema-advanced"):
+                        yield Input(
+                            placeholder="Result fields, e.g. findings:string, count:number",
+                        id="edit-schema",
+                    )
+                    yield Select(
+                        [("Include conversation", "yes"), ("Current inputs only", "no")],
+                        prompt="History",
+                        id="edit-memory",
+                    )
+                    yield Input(placeholder="Variable name", id="edit-variable")
+                    yield Select([], prompt="Operation", id="edit-op")
+                    yield Input(placeholder="Compare against", id="edit-operand")
+                    with Collapsible(title="Routing and access", collapsed=True):
+                        yield Select([], prompt="Choose exit", id="edit-route")
+                        yield Input(placeholder="Exit label", id="edit-label")
+                        yield Select([], prompt="Destination block", id="edit-target")
+                        yield Static("", id="edit-target-inputs", markup=False)
+                        yield Input(
+                            placeholder="Value to pass or return (defaults to block output)",
+                            id="edit-value",
+                        )
+                        yield Select([("Inherit available resources", "inherit"), ("Restrict to selection", "restrict")], prompt="Route access", id="edit-access")
+                        yield SelectionList(id="edit-resources")
+                        with Collapsible(title="Advanced · resource identifiers", id="grants-advanced"):
+                            yield Input(placeholder="Allowed resources on this route (comma-separated, * to inherit)", id="edit-grants")
+                        yield Select([], prompt="Finish behavior", id="edit-finish")
+                        with Horizontal(classes="buttons"):
+                            yield Button("Add exit", id="edit-add-exit")
+                            yield Button("Remove exit", id="edit-del-exit")
         yield Static("", id="edit-state", markup=False)
         yield Button("Close editor", id="edit-close")
 
@@ -194,7 +241,7 @@ class WorkflowEditor(ModalScreen):
             self.query_one("#unlock").display = self.query_one(
                 "#edit-token"
             ).display = True
-        self.query_one("#edit-state", Static).update(text)
+        self.query_one("#edit-state", Static).update(display_text(text))
 
     async def on_mount(self):
         if self.authorized:
@@ -214,7 +261,9 @@ class WorkflowEditor(ModalScreen):
             [(i, i) for i in self.catalog["workflows"]],
             self.design and self.design["id"],
         )
+        self.model_details = {}
         self.descriptors = {b["kind"]: b for b in self.catalog["blocks"]}
+        self.select("template", [(name, name) for name, rows in TEMPLATES.items() if all(kind in self.descriptors for kind, *_ in rows)], "Blank")
         self.select("kind", [(i, i) for i in self.descriptors], "Text input")
         self.state(
             "\n".join(self.catalog["diagnostics"].values())
@@ -224,7 +273,7 @@ class WorkflowEditor(ModalScreen):
     def select(self, key, options, selected):
         widget = self.query_one("#edit-" + key, Select)
         with widget.prevent(Select.Changed):
-            widget.set_options([(Text(str(label)), value) for label, value in options])
+            widget.set_options([(Text(display_text(label)), value) for label, value in options])
             widget.value = (
                 selected if selected in [v for _, v in options] else Select.NULL
             )
@@ -246,6 +295,7 @@ class WorkflowEditor(ModalScreen):
         )
         self.row = self.route = None
         self.select("history", [(v[:18], v) for v in self.record["history"]], None)
+        self.query_one("#create-section", Collapsible).collapsed = True
         self.draw()
         self.state(
             "Saved draft"
@@ -285,6 +335,7 @@ class WorkflowEditor(ModalScreen):
         self.field("callable", json.dumps(contract) if contract else "")
         self.query_one("#edit-callable").remove_class("invalid-config")
         self.query_one("#edit-fields").display = self.design is not None
+        self.query_one("#block-settings").display = self.row is not None
         if not self.row:
             return
         self.draw_fields()
@@ -295,18 +346,18 @@ class WorkflowEditor(ModalScreen):
         listing.clear_options()
         for r in rows:
             start = "▶ " if r["id"] == self.design["start"] else ""
-            text = f"{start}[{r['id']}] {r['kind']} · {r['title']}"
+            text = f"{start}{r['title']} · {r['kind']}"
             for link in r["routes"]:
                 dest = link.get("to")
                 target = (
-                    f"[{dest}] {titles[dest]}"
+                    titles[dest]
                     if dest in titles
                     else "Finish"
                     if dest == "$finish"
                     else "Choose destination"
                 )
                 text += f"\n  {link['label']} → {target}"
-            listing.add_option(Option(Text(text), id=r["id"]))
+            listing.add_option(Option(Text(display_text(text)), id=r["id"]))
         if self.row in rows:
             listing.highlighted = listing.get_option_index(self.row["id"])
 
@@ -323,6 +374,7 @@ class WorkflowEditor(ModalScreen):
         config = self.query_one("#edit-configuration", Input)
         config.display = label.display = bool(schema)
         config.remove_class("invalid-config")
+        self.query_one("#edit-properties").display = self.query_one("#module-advanced").display = bool(schema)
         if schema:
             label.update(", ".join(
                 f"{f['name']} ({f['type']}" + (f", {f['minimum']}–{f['maximum']})" if f.get("minimum") is not None else ")")
@@ -344,8 +396,11 @@ class WorkflowEditor(ModalScreen):
         named = "model" in fields and bool(providers or r.get("provider"))
         for key in ("provider-choice", "provider", "model-id", "discover", "discovered", "inference"):
             self.query_one("#edit-" + key).display = named
+        self.query_one("#edit-settings").display = self.query_one("#inference-advanced").display = named
         self.query_one("#edit-model").display = "model" in fields and bool(self.record.get("models")) and not r.get("provider")
+        self.query_one("#edit-result-fields").display = self.query_one("#schema-advanced").display = "schema" in fields
         self.select("provider-choice", [(p["id"] + ("" if p["capabilities"]["authenticated"] else " (authentication required)"), p["id"]) for p in providers], r.get("provider"))
+        self.model_summary()
         self.field("provider", r.get("provider"))
         self.field("model-id", r.get("model") if r.get("provider") else "")
         self.select("discovered", [], None)
@@ -368,8 +423,15 @@ class WorkflowEditor(ModalScreen):
         available = [t for t in self.catalog["tools"] if r["kind"] not in ("Call workflow", "Inference") or t.startswith("workflow:")]
         with tools.prevent(SelectionList.SelectedChanged):
             tools.clear_options().add_options(
-                [(t, t, t in (r.get("tools") or [])) for t in dict.fromkeys(available + (r.get("tools") or []))]
+                [(Text(("Workflow · " + t.split(":", 1)[1].partition("@")[0]) if t.startswith("workflow:") else t),
+                  t, t in (r.get("tools") or [])) for t in dict.fromkeys(available + (r.get("tools") or []))]
             )
+        self.tool_details()
+        skills = self.query_one("#edit-skills", SelectionList)
+        options = sorted({g[6:] for g in self.catalog.get("resources", []) if g.startswith("skill/")} | set(r.get("skills") or []))
+        self.query_one("#skills-heading").display = skills.display = named and bool(options)
+        with skills.prevent(SelectionList.SelectedChanged):
+            skills.clear_options().add_options([(Text(skill), skill, skill in (r.get("skills") or [])) for skill in options])
         self.field(
             "schema", ", ".join(f"{k}:{v}" for k, v in (r.get("schema") or {}).items())
         )
@@ -399,8 +461,32 @@ class WorkflowEditor(ModalScreen):
                         "{{vars." + source["variable"] + "}}",
                     )
                 )
+        destinations = [("Prompt or value", "text")]
+        if "model" in fields:
+            destinations.extend([("Provider connection", "provider"), ("Model identifier", "model"), ("Reasoning effort", "reasoningEffort")])
+        self.select("bind-to", destinations, "text")
         self.select("binding", refs, None)
         self.draw_routes()
+
+    def model_summary(self):
+        r = self.row
+        widget = self.query_one("#model-capabilities", Static)
+        widget.display = bool(r.get("provider"))
+        info = self.model_details.get((r.get("provider"), r.get("model")), {})
+        widget.update(f"Tools: {info.get('toolCalling', 'unknown')} · Structured output: {info.get('structuredOutput', 'unknown')} · Reasoning: {info.get('reasoning', 'unknown')}")
+
+    def tool_details(self):
+        details = []
+        for binding in self.row.get("tools") or []:
+            contract = self.catalog.get("callables", {}).get(binding)
+            if contract:
+                def summary(schema):
+                    fields = schema.get("properties") or {}
+                    return schema["type"] + (" (" + ", ".join(fields) + ")" if fields else "")
+                details.append(f"{contract['name']} · {contract['description']}\nInput: {summary(contract['input'])} → Output: {summary(contract['output'])}\nRevision: {contract['version']}\nResources: {', '.join(contract['grants']) or 'none'}")
+        widget = self.query_one("#tool-details", Static)
+        widget.display = bool(details)
+        widget.update(display_text("\n\n".join(details)))
 
     def draw_routes(self):
         routes = self.row["routes"]
@@ -417,6 +503,13 @@ class WorkflowEditor(ModalScreen):
         self.query_one("#edit-finish").display = bool(finishing)
         self.query_one("#edit-grants").display = bool(self.route and not finishing)
         grants = self.route and self.route.get("grants")
+        visible = bool(self.route and not finishing)
+        self.query_one("#edit-access").display = self.query_one("#grants-advanced").display = visible
+        self.select("access", [("Inherit available resources", "inherit"), ("Restrict to selection", "restrict")], "inherit" if grants is None else "restrict")
+        resources = self.query_one("#edit-resources", SelectionList)
+        resources.display = visible and grants is not None
+        with resources.prevent(SelectionList.SelectedChanged):
+            resources.clear_options().add_options([(Text(g), g, g in (grants or [])) for g in sorted(set(self.catalog.get("resources", [])) | set(grants or []))])
         self.field("grants", "*" if grants is None else ", ".join(grants))
         self.select(
             "finish",
@@ -470,7 +563,7 @@ class WorkflowEditor(ModalScreen):
             self.draw_listing(self.design["rows"])
             self.record["draft"] = saved
             self.dirty = self.design != snapshot
-            self.state("Saving…" if self.dirty else "Saved")
+            self.state("Saving…" if self.dirty else "Draft saved · unpublished changes" if self.design != self.record.get("design") else "Saved · matches published revision")
             return True
 
     def on_input_changed(self, event):
@@ -505,6 +598,7 @@ class WorkflowEditor(ModalScreen):
             ] = event.value
         elif key in {"edit-provider", "edit-model-id"}:
             self.row["provider" if key == "edit-provider" else "model"] = event.value
+            self.model_summary()
             self.select("discovered", [], None)
         elif key == "edit-inference":
             keys = {"reasoningEffort", "maxOutputTokens", "contextBytes", "temperature", "skills", "providerOptions"}
@@ -567,12 +661,21 @@ class WorkflowEditor(ModalScreen):
         self.changed()
 
     def on_selection_list_selected_changed(self, event):
+        if event.selection_list.id == "edit-skills" and self.row:
+            self.row["skills"] = list(event.selection_list.selected)
+            self.changed()
+            return
+        if event.selection_list.id == "edit-resources" and self.route:
+            self.route["grants"] = list(event.selection_list.selected)
+            self.changed()
+            return
         if (
             event.selection_list.id == "edit-tools"
             and self.row
             and "tools" in self.descriptors[self.row["kind"]]["fields"]
         ):
             self.row["tools"] = list(event.selection_list.selected)
+            self.tool_details()
             self.changed()
 
     def on_text_area_changed(self, event):
@@ -594,7 +697,13 @@ class WorkflowEditor(ModalScreen):
             self.route = next(r for r in self.row["routes"] if r["id"] == value)
             self.draw_routes()
             return
-        if key == "edit-target" and self.route:
+        if key == "edit-access" and self.route:
+            if value == "inherit":
+                self.route.pop("grants", None)
+            else:
+                self.route.setdefault("grants", [])
+            self.draw_routes()
+        elif key == "edit-target" and self.route:
             self.route["to"] = value
             self.draw_routes()
         elif key == "edit-finish" and self.route:
@@ -603,14 +712,22 @@ class WorkflowEditor(ModalScreen):
             )
             self.draw_routes()
         elif key == "edit-binding":
-            self.query_one("#edit-text", TextArea).insert(value)
+            target = self.query_one("#edit-bind-to", Select).value
+            if target in ("provider", "model", "reasoningEffort"):
+                self.row[target] = value
+                self.changed()
+                self.draw_fields()
+            else:
+                self.query_one("#edit-text", TextArea).insert(value)
             return
         elif key == "edit-provider-choice":
             self.row["provider"] = value
+            self.model_summary()
             self.field("provider", value)
             self.select("discovered", [], None)
         elif key == "edit-discovered":
             self.row["model"] = value
+            self.model_summary()
             self.field("model-id", value)
         elif key == "edit-memory":
             self.row["history"] = value == "yes"
@@ -640,7 +757,62 @@ class WorkflowEditor(ModalScreen):
         except (OSError, ValueError) as e:
             self.state(str(e))
 
-    async def button(self, key):
+    async def button(self, key, *, confirmed=False):
+        if not confirmed and key in ("edit-delete", "edit-restore"):
+            async def proceed(ok):
+                if ok:
+                    await self.button(key, confirmed=True)
+            body = "Remove this block and disconnect incoming routes?" if key == "edit-delete" else "Replace the draft with this revision? Existing executions keep their pinned definitions."
+            self.app.push_screen(Review("Remove block" if key == "edit-delete" else "Restore draft", body, "Confirm"), proceed)
+            return
+        if key == "edit-result-fields" and self.row:
+            def apply_fields(fields):
+                if fields is not None:
+                    self.row["schema"] = fields
+                    self.changed()
+                    self.draw()
+            self.app.push_screen(ResultFields(self.row.get("schema")), apply_fields)
+            return
+        if key == "edit-contract" and self.design:
+            def apply_contract(result):
+                if result is None:
+                    return
+                if result:
+                    self.design["callable"] = result
+                else:
+                    self.design.pop("callable", None)
+                self.changed()
+                self.draw()
+            self.app.push_screen(Contract(self.design.get("callable"), self.catalog.get("resources", [])), apply_contract)
+            return
+        if key in {"edit-settings", "edit-properties"} and self.row:
+            row = self.row
+            if key == "edit-settings":
+                schema = [
+                    dict(name="maxOutputTokens", label="Maximum output tokens", type="Int32", minimum=1, maximum=16384, optional=True),
+                    dict(name="contextBytes", label="Context budget (bytes)", type="Int32", minimum=256, maximum=16128, optional=True),
+                    dict(name="temperature", label="Temperature (when supported)", type="Float", minimum=0, maximum=2, optional=True),
+                ]
+                capability = next((p["capabilities"] for p in self.catalog.get("providers", []) if p["id"] == row.get("provider")), {})
+                if capability.get("supportsReasoning", True) or row.get("reasoningEffort"):
+                    schema.append(dict(name="reasoningEffort", label="Reasoning effort or workflow binding", type="String", optional=True))
+                values = {f["name"]: row[f["name"]] for f in schema if f["name"] in row}
+            else:
+                schema = self.descriptors[row["kind"]]["configuration"]
+                values = row.get("configuration") or {}
+            def apply_properties(result):
+                if result is None:
+                    return
+                if key == "edit-properties":
+                    row["configuration"] = result
+                else:
+                    for f in schema:
+                        row.pop(f["name"], None)
+                    row.update(result)
+                self.changed()
+                self.draw()
+            self.app.push_screen(Properties(row["title"], schema, values), apply_properties)
+            return
         if key == "edit-discover":
             row = self.row
             provider = row.get("provider")
@@ -649,6 +821,8 @@ class WorkflowEditor(ModalScreen):
                 return
             result = await self.rpc("models", provider=provider)
             if self.row is row and row.get("provider") == provider:
+                self.model_details = {(provider, m["id"]): m.get("capabilities", {}) for m in result["models"]}
+                self.model_summary()
                 self.select("discovered", [(m["id"], m["id"]) for m in result["models"]], row.get("model"))
                 self.state(result["status"] + " · Manual model IDs are accepted. Model capabilities may be unknown.")
             return
@@ -686,13 +860,28 @@ class WorkflowEditor(ModalScreen):
             design = (
                 deepcopy(self.design)
                 if key == "edit-copy"
-                else {"start": "", "rows": []}
+                else template(self.query_one("#edit-template", Select).value, self.descriptors)
             )
             design.update(id=name, title=name)
             await self.rpc("save", id=name, revision=0, design=design)
             await self.load_catalog()
             await self.open_design(name)
             self.select("catalog", [(i, i) for i in self.catalog["workflows"]], name)
+            model_row = next((r for r in design["rows"] if r["kind"] in ("Agent", "Inference")), None)
+            if key == "edit-create" and model_row:
+                self.row = next(r for r in self.design["rows"] if r["id"] == model_row["id"])
+                self.draw()
+                if self.catalog.get("providers"):
+                    def bind(choice):
+                        if choice:
+                            for r in self.design["rows"]:
+                                if r["kind"] in ("Inference", "Agent"):
+                                    r["provider"], r["model"] = choice
+                            self.changed()
+                            self.draw()
+                    self.app.push_screen(TemplateModel(self.catalog["providers"], self.rpc), bind)
+                else:
+                    self.state("Configure a connection with xin-agent provider add, then restart the service.")
             return
         if key == "edit-convert" and self.record.get("conversion") and not self.design:
             self.design = deepcopy(self.record["conversion"])
@@ -700,11 +889,14 @@ class WorkflowEditor(ModalScreen):
             if await self.flush():
                 self.draw()
             return
-        if key == "edit-restore":
+        if key in ("edit-restore", "edit-inspect"):
             revision = self.query_one("#edit-history", Select).value
             if not isinstance(revision, str):
                 return
             version = await self.rpc("revision", id=self.record["id"], version=revision)
+            if key == "edit-inspect":
+                self.app.push_screen(Review("Published revision", "\n".join(describe(version.get("design"))) or version.get("native") or "Native workflow revision: " + revision))
+                return
             if not version["design"]:
                 self.state(
                     "This legacy revision is available to inspect as native Elsa JSON."
@@ -758,6 +950,10 @@ class WorkflowEditor(ModalScreen):
                     r["routes"][0]["to"] = item["id"]
                 rows.append(item)
             self.row = item
+        elif key == "edit-duplicate" and r:
+            self.row = deepcopy(r)
+            self.row.update(id=ident(), title=r["title"] + " copy")
+            rows.insert(rows.index(r) + 1, self.row)
         elif key == "edit-entry" and r:
             self.design["start"] = r["id"]
         elif key == "edit-delete" and r:
@@ -786,6 +982,15 @@ class WorkflowEditor(ModalScreen):
             r["routes"].remove(self.route)
         elif key == "edit-check":
             errors = (await self.rpc("check", **params))["errors"]
+            by_id = {row["id"]: row for row in rows}
+            if errors and errors[0].split(" · ")[0] in by_id:
+                self.row = by_id[errors[0].split(" · ")[0]]
+                self.route = None
+                self.draw()
+            for i, message in enumerate(errors):
+                block_id, sep, detail = message.partition(" · ")
+                if sep and block_id in by_id:
+                    errors[i] = by_id[block_id]["title"] + ": " + detail
             self.state("\n".join(errors) or "Valid workflow")
             return
         elif key in {
@@ -814,6 +1019,8 @@ class WorkflowEditor(ModalScreen):
                     "Real model calls and tool actions run with the configured permissions.\n\n"
                     + "\n".join(after)
                 )
+            if action == "publish":
+                body = "Publish an immutable revision? Existing sessions keep their pinned revision.\n\n" + body
             if action == "discard":
                 body = (
                     "Discard the server draft and return to the published definition?"

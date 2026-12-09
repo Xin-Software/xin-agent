@@ -12,6 +12,15 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
     private IInferenceProvider[] Providers(ProtectedValues secrets, IConfiguration config) =>
         [new FixtureProvider(), new OpenAIProvider(secrets, config), new OllamaProvider(config), .. additionalProviders];
 
+    public IEnumerable<ProviderSetup> DescribeProviders(IConfiguration configuration) =>
+        Providers(new(), configuration).OfType<INamedInferenceProvider>().Select(p => new ProviderSetup(p.Id, p.DefaultEndpoint, p.UsesApiKey));
+
+    public async Task<object> TestConnection(IConfiguration configuration, string name, ProtectedValues secrets)
+    {
+        using var connections = new ProviderConnections(configuration, Providers(secrets, configuration), secrets);
+        return await connections.List(name, true, CancellationToken.None);
+    }
+
     public void ValidateConnections(IConfiguration configuration)
     {
         using var connections = new ProviderConnections(configuration, Providers(new(), configuration), new());
