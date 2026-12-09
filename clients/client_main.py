@@ -22,7 +22,6 @@ def main():
     commands = parser.add_subparsers(dest="command")
     for name, help_text in (
         ("chat", "Conversations and sessions"),
-        ("workflows", "Workflow authoring"),
         ("activity", "Execution activity"),
         ("pending", "Inspect pending human requests"),
         ("servers", "Manage saved servers"),

@@ -52,17 +52,9 @@ Click **Activity** or press **F4** to slide open the right-hand panel. The timel
 
 When the selected run requests input, the message field becomes a response selector or an answer field. Choose or type your answer and use **Reply**. The message field returns when the request clears. Confirmation, choice, text and structured answers use the interaction's current revision. Operator-only gates prompt for the service's operator token. In the offline demo, the TUI holds the operator credential and waits for your explicit selection.
 
-### Create a workflow in the TUI
+### Author and publish a workflow
 
-Connect to the service and press **F6** (or **Workflows**). Launch with `xin --operator workflows` to administer the local installation. For a remote host, unlock management with its operator token. Expand **Create or duplicate workflow**, enter an ID, select a template and choose **Create**. The editor autosaves incomplete drafts on the server. All operator clients share the draft; conflicting saves preserve the local edit and report the conflict. **Reload draft** explicitly replaces the local form with the server version.
-
-The shipped approval workflow runs without a provider.
-
-For a chat workflow, add **Text input** and enter the opening question. Add **Agent** and give it the incoming value `{{input}}` as its prompt. Appending to a block whose only exit is Finish connects that exit to the new row. Select a provider connection, discover or enter a model ID, and select any permitted tools. **Validate** shows validation errors by block. **Test draft** starts an operator test session with a pinned revision and real tool and model permissions. Use **End draft test** to return to runner mode.
-
-For a revision loop, add a Choice after the Agent. Name its exits Accept and Revise. Send Accept to Finish and use the review Agent’s output as its returned value. Send Revise to a Text input, and point that block’s Done exit back to the Agent. Use **Insert input value** to refer to named outputs. A route can carry a value into the target’s `{{input}}`; named outputs bind by stable block ID. Variables use `{{vars.name}}`. A Condition compares two values. A Set variable block sets or adds to a variable. Parallel follows all its named exits. A join with multiple required values names the upstream outputs in its input. A finishing branch can return a value or finish silently.
-
-**Publish** reviews the saved draft against the current published definition, then writes it atomically. New runner sessions can immediately select the workflow. Sessions already open stay pinned across service restarts. **Unpublish** removes the definition from the runner catalog and keeps its draft. **Restore draft** retrieves a published revision for editing. **Discard draft** leaves the published definition intact. Filesystem edits use the same validation; see the editor catalog for diagnostics. An invalid replacement retains the last valid revision. Duplicate workflow IDs report the conflicting paths.
+Launch `xin-web`, connect to your server, unlock operator access and open **Workflows**. After publication, choose **New session** in either client to run it. Existing sessions keep their pinned revision. [Workflow authoring walkthrough](../clients/web/README.md#build-your-first-workflow)
 
 ## Invoke a workflow
 

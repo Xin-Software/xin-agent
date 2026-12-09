@@ -13,7 +13,7 @@ dependencies = ["textual==8.2.8", "websocket-client==1.9.0", "certifi>=2025.1.31
 xin = "client_main:main"
 
 [tool.setuptools]
-py-modules = ["client_main", "connections", "connection_view", "xin_transport", "xin_tui", "workflow_editor", "workflow_forms"]
+py-modules = ["client_main", "connections", "connection_view", "xin_transport", "xin_tui", "terminal_forms"]
 
 [dependency-groups]
 build = ["pyinstaller>=6.16,<7"]

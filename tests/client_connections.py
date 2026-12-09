@@ -296,7 +296,7 @@ async def journey(store, root, first, previous, client):
         app = XinApp(store=store, profile=key)
         async with app.run_test(size=(100, 35)) as pilot:
             await until(pilot, lambda: app.ws and app.query_one("#workspace").display)
-            assert app.admin_ws is None and not app.local_operator()
+            assert not app.local_operator()
             await app.create_session({"workflow": "confirm"})
             sid = app.session_id
             app.query_one("#prompt", Input).value = "Approval requested"
@@ -324,10 +324,10 @@ async def journey(store, root, first, previous, client):
                 [client, "doctor"], text=True
             )
             measure(client, "chat", b"Sessions")
-        previous_app = XinApp(store=store, profile=key_b, view="workflows")
+        previous_app = XinApp(store=store, profile=key_b, view="pending")
         async with previous_app.run_test(size=(80, 24)) as pilot:
             await until(pilot, lambda: len(previous_app.screen_stack) == 2)
-            assert previous_app.ws and not previous_app.admin_ws
+            assert previous_app.ws and not previous_app.local_operator()
             assert (
                 not previous_app.session_id
                 and not previous_app.run_id
@@ -336,16 +336,11 @@ async def journey(store, root, first, previous, client):
             assert not previous_app.recent_events and not previous_app.pending_submit
             assert not request(previous_app.ws, "session/list", {})
         if client:
-            measure(client, "workflows", b"Manage workflows")
+            measure(client, "pending", b"Pending requests")
         again = XinApp(store=store, profile=key)
         async with again.run_test() as pilot:
             await until(pilot, lambda: again.session_id == sid and again.decision)
             assert again.run_id == rid
-            again.ws.capabilities["features"].remove("workflow-authoring")
-            await again.action_manage()
-            assert len(again.screen_stack) == 1 and "unavailable" in str(
-                again.query_one("#status", Static).content
-            )
 
 
 if __name__ == "__main__":

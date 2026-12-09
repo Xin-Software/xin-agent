@@ -44,8 +44,8 @@ def measure(binary, view="servers", expected=b"Server connections"):
             if l.startswith("VmRSS:")
         )
         print(f"{view} visible in {elapsed:.3f}s; {rss}")
-        if view == "workflows":
-            os.write(master, b"\x1b")  # Close editor before quitting the workspace.
+        if view == "pending":
+            os.write(master, b"\x1b")  # Close request list before quitting the workspace.
             read_until(b"Sessions")
         os.write(master, b"\x11")  # Ctrl+Q
         deadline = time.monotonic() + 5

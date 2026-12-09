@@ -59,7 +59,7 @@ Create a **Callable workflow**, edit its **Contract**, then publish. In a parent
 
 ## Terminal client
 
-The independently installable Textual client, `xin`, remains available. Feature development is suspended. Existing source, release packaging and qualification are retained. The server installer's `--with-client` option installs this terminal interface. [Terminal client guide](docs/client.md)
+The independently installable Textual client, `xin`, remains available. Use it for published workflows, conversations, human requests and execution inspection. Workflow authoring is available in `xin-web`. The server installer's `--with-client` option installs this terminal interface. [Terminal client guide](docs/client.md)
 
 ## Next steps
 

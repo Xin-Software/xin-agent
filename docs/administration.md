@@ -32,7 +32,7 @@ Unset XDG variables default to `~/.config`, `~/.local/share` and `~/.local/state
 
 ## Terminal client
 
-Install the independent client on each workstation. Run `xin` for ordinary runner access and `xin --operator workflows` for explicit local operator access. The compatibility command `xin-agent editor` launches the installed client. [Client installation and connections](client.md)
+Launch `xin-web` on your workstation to author workflows. The server CLI’s `xin-agent editor` shortcut opens the independently installed web client. The optional `xin` terminal client runs published workflows. [Web client guide](../clients/web/README.md) · [Terminal client guide](client.md)
 
 ## Server configuration
 

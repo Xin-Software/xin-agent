@@ -1,8 +1,7 @@
 # /// script
-# dependencies = ["textual==8.2.8", "websocket-client==1.9.0"]
+# dependencies = ["websocket-client==1.9.0"]
 # ///
-"""Qualify a module via the production editor, draft RPC, native importer and worker."""
-import asyncio
+"""Qualify a module via descriptor discovery, draft RPC, native importer and worker."""
 from contextlib import closing, contextmanager
 import json
 import os
@@ -15,13 +14,10 @@ import sys
 import tempfile
 import time
 
-from textual.app import App
-from textual.widgets import Checkbox, Button, Input, Select, TextArea
 
 here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parents[2] / "clients"))
-from workflow_editor import WorkflowEditor
-from xin_tui import open_service
+from connections import open_service
 from xin import request
 
 kind = "Qualification.CheckManifest"
@@ -61,45 +57,22 @@ def serve(state, *args):
         process.wait(timeout=15)
 
 
-async def edit(call):
-    async def rpc(action, **params):
-        return call("workflow/manage/" + action, **params)
-    app = App()
-    app.admin_ws = True
-    async with app.run_test(size=(120, 44)) as pilot:
-        editor = WorkflowEditor(rpc, True)
-        await app.push_screen(editor)
-        editor.query_one("#edit-id", Input).value = "probe"
-        await editor.button("edit-create")
-        for block in ("Text input", kind, "Set variable"):
-            editor.query_one("#edit-kind", Select).value = block
-            await editor.button("edit-append")
-            if block == kind:
-                editor.query_one("#edit-text", TextArea).text = "{{input}}"
-                editor.query_one("#edit-configuration", Input).value = '{"maximumBytes":19,"allowEmpty":true}'
-                await pilot.pause()
-                assert await editor.flush()
-                await editor.button("edit-properties")
-                await pilot.pause()
-                for index, field in enumerate(editor.descriptors[kind]["configuration"]):
-                    widget = app.screen.query_one(f"#property-{index}")
-                    if field["name"] == "maximumBytes":
-                        assert isinstance(widget, Input) and widget.type == "integer" and widget.value == "19"
-                        widget.value = "20"
-                    else:
-                        assert isinstance(widget, Checkbox) and widget.value is True
-                app.screen.query_one("#apply-form", Button).press()
-                await pilot.pause()
-                assert editor.row["configuration"]["maximumBytes"] == 20
-                assert await editor.flush()
-        graph = editor.design
-        first, check, reject = graph["rows"]
-        check["routes"][1]["to"] = reject["id"]
-        reject.update(variable="error", text="Rejected: {{input}}")
-        editor.changed()
-        assert await editor.flush()
-        assert not (await rpc("check", id="probe", revision=editor.revision))["errors"]
-        return editor.revision
+def create_draft(call):
+    descriptors = {d["kind"]: d for d in call("workflow/manage/list")["blocks"]}
+    fields = {f["name"]: f["type"] for f in descriptors[kind]["configuration"]}
+    assert fields == {"maximumBytes": "Int32", "allowEmpty": "Boolean"}
+    def block(key, activity, text, **settings):
+        routes = [dict(id=outcome, label=outcome, to="$finish") for outcome in descriptors[activity]["exits"]]
+        return dict(id=key, title=key, kind=activity, text=text, routes=routes, **settings)
+    entry = block("entry", "Text input", "Manifest")
+    check = block("check", kind, "{{input}}", configuration={"maximumBytes": 20, "allowEmpty": True})
+    reject = block("reject", "Set variable", "Rejected: {{input}}", op="set", variable="error")
+    entry["routes"][0]["to"] = "check"
+    next(r for r in check["routes"] if r["label"] == "Rejected")["to"] = "reject"
+    design = dict(id="probe", title="probe", start="entry", rows=[entry, check, reject])
+    saved = call("workflow/manage/save", id="probe", revision=0, design=design)
+    assert not call("workflow/manage/check", id="probe", revision=saved["revision"])["errors"]
+    return saved["revision"]
 
 
 def execute(call, sid, size, expected, state="completed"):
@@ -118,7 +91,7 @@ with tempfile.TemporaryDirectory() as state:
     with serve(state, "--omit") as call:
         assert kind not in [b["kind"] for b in call("workflow/manage/list")["blocks"]]
     with serve(state, "--grant") as call:
-        revision = asyncio.run(edit(call))
+        revision = create_draft(call)
     with serve(state) as call:
         errors = call("workflow/manage/check", id="probe", revision=revision)["errors"]
         assert any("grant unavailable" in e for e in errors), errors
@@ -161,4 +134,4 @@ with tempfile.TemporaryDirectory() as state:
             assert "workflow_version_unavailable" in str(error)
         else:
             raise AssertionError("A pinned revision used an unavailable activity")
-    print("Module discovery, editor configuration, restart, grant denial, draft test and published routing passed.")
+    print("Module discovery, typed configuration, restart, grant denial, draft test and published routing passed.")

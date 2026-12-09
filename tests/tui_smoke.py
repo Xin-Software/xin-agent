@@ -15,6 +15,8 @@ from textual.widgets import Button, Checkbox, Input, Select, Static
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
 from xin_tui import ExecutionTree, Journal, display_text
+from connections import open_service
+from xin_transport import request
 from client_fixture import XinApp
 from workflow_authoring import row, route
 
@@ -104,17 +106,21 @@ async def exercise():
             await pilot.press("enter")
             await until(pilot, lambda: "cancelled" in str(second.query_one("#heading", Static).content))
             assert prompt.display and not credential.value
-        await second.unlock_editor(second.fixture.operator_token)
-        async def publish(graph):
-            draft = await second.manage_rpc("save", id=graph["id"], revision=0, design=graph)
-            return await second.manage_rpc("publish", id=graph["id"], published=None, revision=draft["revision"])
+        # Prepare published fixtures independently of the terminal runner.
+        def publish(graph):
+            ws = open_service(second.endpoint, second.fixture.operator_token)
+            try:
+                draft = request(ws, "workflow/manage/save", dict(id=graph["id"], revision=0, design=graph))
+                return request(ws, "workflow/manage/publish", dict(id=graph["id"], published=None, revision=draft["revision"]))
+            finally:
+                ws.close()
         entry = row("entry", "Text input", "Enter request", [route("done", "Done", "review")])
         question = row("review", "Text input", "Review the request", [route("done", "Done", "$finish")])
-        child = await publish(dict(id="ui-child", title="Child review", start="entry", rows=[entry, question],
+        child = publish(dict(id="ui-child", title="Child review", start="entry", rows=[entry, question],
                                    callable=dict(description="Ask the reviewer", input={"type":"string"}, output={"type":"string"}, grants=[])))
         invoke = dict(row("review", "Call workflow", "{{input}}", [route("done", "Done", "$finish")]),
                       tools=["workflow:ui-child@" + child["basis"]])
-        await publish(dict(id="ui-parent", title="Parent", start="entry", rows=[entry, invoke]))
+        publish(dict(id="ui-parent", title="Parent", start="entry", rows=[entry, invoke]))
         await second.create_session({"workflow":"ui-parent"})
         second.query_one("#prompt", Input).value = "Review this"
         await second.send()

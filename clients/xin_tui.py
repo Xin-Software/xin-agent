@@ -21,8 +21,7 @@ from textual.widgets.option_list import Option
 
 from xin_transport import request
 from rich.markdown import Markdown
-from workflow_forms import Properties, display_text
-from workflow_editor import WorkflowEditor, Review
+from terminal_forms import Properties, Review, display_text
 
 
 from connections import Profiles, installed_url, local_credential, open_service, connection_error
@@ -253,7 +252,7 @@ def workflow_path(events):
 class XinApp(App):
     TITLE = "Xin Agent"
     drawer_fraction = reactive(0.0)
-    BINDINGS = [("f7", "pending", "Requests"), ("f8", "servers", "Servers"), ("f4", "activity", "Activity"), ("f6", "manage", "Workflows"), ("ctrl+n", "new_session", "New session"), ("ctrl+r", "reload", "Refresh"),
+    BINDINGS = [("f7", "pending", "Requests"), ("f8", "servers", "Servers"), ("f4", "activity", "Activity"), ("ctrl+n", "new_session", "New session"), ("ctrl+r", "reload", "Refresh"),
                 ("f2", "session_settings", "Session"), ("ctrl+a", "archives", "Archives"), ("ctrl+q", "quit", "Quit")]
     CSS = """
     Screen { background: $surface; }
@@ -309,10 +308,7 @@ class XinApp(App):
         self.reconnect_delay = 1
         self.endpoint = ""
         self.authorizing_entry = False
-        self.admin_ws = None
-        self.preview = None
         self.entry_signature = None
-        self.admin_lock = asyncio.Lock()
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -348,7 +344,6 @@ class XinApp(App):
             with Vertical(id="detail"):
                 with Horizontal(id="run-bar"):
                     yield Static("Choose a session", markup=False, id="heading", classes="section")
-                    yield Button("Workflows", id="manage", classes="compact")
                     yield Button("Activity ›", id="activity", classes="compact")
                 with VerticalScroll(id="output"):
                     yield Static("", markup=False, id="history")
@@ -439,66 +434,20 @@ class XinApp(App):
         self.query_one("#status", Static).update(display_text(text))
 
     async def rpc(self, method, **params):
-        if self.preview:
-            async with self.admin_lock:
-                return await asyncio.to_thread(request,self.admin_ws,method,params)
         async with self.rpc_lock:
             return await asyncio.to_thread(request, self.ws, method, params)
 
-    async def unlock_editor(self,token):
-        if self.admin_ws: return
-        try:
-            socket = await asyncio.to_thread(open_service,self.endpoint,token)
-        except websocket.WebSocketException as e:
-            raise ValueError("Operator authentication failed. Check the credential for this service.") from e
-        try: await asyncio.to_thread(request,socket,"workflow/manage/list",{})
-        except Exception:
-            socket.close()
-            raise
-        self.admin_ws=socket
-
-    async def manage_rpc(self,action,**params):
-        async with self.admin_lock:
-            if not self.admin_ws: raise ValueError("Enter the operator credential first.")
+    async def operator_request(self, token, method, params):
+        def call():
+            ws = open_service(self.endpoint, token)
             try:
-                return await asyncio.to_thread(request,self.admin_ws,("models/list" if action == "models" else "workflow/manage/"+action),params)
-            except (websocket.WebSocketException,OSError) as e:
-                self.admin_ws.close()
-                self.admin_ws=None
-                raise ValueError("Operator connection closed. Reconnect to continue editing.") from e
-
-    async def action_manage(self):
-        if not self.ws or len(self.screen_stack)!=1: return
-        if "workflow-authoring" not in self.ws.capabilities.get("features", []):
-            self.status("Workflow authoring is unavailable on this server.")
-            return
-        if self.preview:
-            self.preview=None
-            self.run_id=self.session_id=None
-            self.query_one("#manage",Button).label="Workflows"
-            await self.refresh_sessions()
-            return
-        if not self.admin_ws and self.local_operator():
-            await self.unlock_editor(self.local_operator())
-        self.push_screen(WorkflowEditor(self.manage_rpc,bool(self.admin_ws)),self.finish_management)
-
-    async def finish_management(self,session):
-        if session:
-            self.preview=session["sessionId"]
-            self.run_id=self.session_id=None
-            self.query_one("#manage",Button).label="End draft test"
-            await self.refresh_sessions(self.preview)
-            self.status("Draft run · real model and tool permissions")
-        else:
-            self.workflows=await self.rpc("workflow/list")
-
+                return request(ws, method, params)
+            finally:
+                ws.close()
+        return await asyncio.to_thread(call)
 
     async def disconnect(self):
         self.set_decision(None)
-        self.preview=None
-        if self.admin_ws:
-            self.admin_ws.close()
-            self.admin_ws=None
         if self.ws:
             await asyncio.to_thread(self.ws.close)
             self.ws = None
@@ -564,7 +513,6 @@ class XinApp(App):
         self.has_transcript = not self.workflows or any("modelProfiles" in w for w in self.workflows)
         self.query_one("#setup").display = False
         self.query_one("#workspace").display = True
-        self.query_one("#manage").disabled = "workflow-authoring" not in self.ws.capabilities.get("features", [])
         self.status(f"Connected to {url} · protocol 1")
         await self.refresh_sessions()
         self.query_one("#sessions" if self.session_id else "#new").focus()
@@ -573,8 +521,6 @@ class XinApp(App):
             self.action_activity()
         elif view == "pending":
             await self.action_pending()
-        elif view == "workflows":
-            await self.action_manage()
 
     @staticmethod
     def populate(widget, entries, selected):
@@ -585,7 +531,6 @@ class XinApp(App):
 
     async def refresh_sessions(self, preferred=None):
         sessions = await self.rpc("session/list", **({"archived": True} if self.archived else {}))
-        if self.preview: sessions=[s for s in sessions if s["sessionId"]==self.preview]
         self.runs = await self.rpc("run/list")
         self.sessions = {s["sessionId"]: s for s in sessions}
         ids = set(self.sessions)
@@ -604,7 +549,7 @@ class XinApp(App):
         await self.show_session(selected)
 
     async def show_session(self, sid):
-        if self.store and self.session_id != sid and sid and not self.preview:
+        if self.store and self.session_id != sid and sid:
             self.store.remember(self.profile, self.connected_profile, sid)
         if self.session_id != sid:
             self.authorizing_entry=False
@@ -666,7 +611,7 @@ class XinApp(App):
         if run["state"] in ("suspended", "running"):
             pending = await self.rpc("interaction/list", runId=rid)
             questions=[i for i in pending if i["state"]=="pending"]
-            decision=next((i for i in questions if i["authority"]!="operator" or self.local_operator() or self.admin_ws),questions[0] if questions else None)
+            decision=next((i for i in questions if i["authority"]!="operator" or self.local_operator()),questions[0] if questions else None)
             self.set_decision(decision)
             if decision:
                 requesting = run if decision["runId"] == rid else await self.rpc("run/get", runId=decision["runId"])
@@ -758,7 +703,7 @@ class XinApp(App):
                                                                  "archived": session.get("archived", False)}), apply)
 
     async def action_archives(self):
-        if self.ws and not self.preview and len(self.screen_stack) == 1:
+        if self.ws and len(self.screen_stack) == 1:
             self.archived = not self.archived
             await self.guarded(self.refresh_sessions)
             self.status("Archived sessions · Ctrl+A returns to active sessions" if self.archived else "Active sessions")
@@ -784,7 +729,7 @@ class XinApp(App):
                 if self.is_running:
                     raise
 
-    async def send(self):
+    async def send(self, operator_token=None):
         field = self.query_one("#prompt", Input)
         prompt = field.value
         entry=getattr(self,"entry",None)
@@ -800,15 +745,16 @@ class XinApp(App):
             self.pending_submit = (identity, uuid.uuid4().hex)
         params=dict(sessionId=self.session_id,idempotencyKey=self.pending_submit[1])
         if not start: params["input"]={"prompt":prompt}
-        if kind=="Confirmation" and not self.preview:
-            if not self.admin_ws and self.local_operator(): await self.unlock_editor(self.local_operator())
-            if not self.admin_ws:
+        if kind=="Confirmation":
+            token = operator_token or self.local_operator()
+            if not token:
                 self.authorizing_entry=True
                 self.show_composer("operator")
                 self.status("Enter the operator token to authorize the selected response.")
                 return
-            async with self.admin_lock:
-                run=await asyncio.to_thread(request,self.admin_ws,"run/authorize-entry",params)
+            run = await self.operator_request(token, "run/authorize-entry", params)
+            self.authorizing_entry = False
+            self.launch_composer()
         else: run=await self.rpc("run/submit",**params)
         self.pending_submit = None
         field.value = ""
@@ -819,10 +765,10 @@ class XinApp(App):
         self.status(f"Submitted run {run['runId'][:8]}")
 
     async def action_new_session(self):
-        if self.ws and not self.preview and len(self.screen_stack) == 1:
+        if self.ws and len(self.screen_stack) == 1:
             self.workflows=await self.rpc("workflow/list")
             if not self.workflows:
-                self.status("No published workflows. Open Workflows (F6) to create and publish one.")
+                self.status("No published workflows. Create and publish one in xin-web.")
                 return
             self.push_screen(NewSession(self.workflows), self.create_session)
 
@@ -848,8 +794,7 @@ class XinApp(App):
             await self.guarded(upload)
 
     def local_operator(self):
-        if ((self.operator_access and self.store and self.connected_profile["credential"] == "local")
-            or (not self.store and os.getenv("XIN_LOCAL_EDITOR") == "1")) and self.endpoint == installed_url():
+        if self.operator_access and self.store and self.connected_profile["credential"] == "local" and self.endpoint == installed_url():
             return local_credential(self.endpoint, operator=True)
         return next((host.operator_token for host in (self.fixture, self.configured_host) if host and host.url == self.endpoint), "")
 
@@ -896,12 +841,7 @@ class XinApp(App):
             field=self.query_one("#operator",Input)
             token=field.value
             field.value=""
-            async def authorize():
-                await self.unlock_editor(token)
-                self.authorizing_entry=False
-                self.launch_composer()
-                await self.send()
-            await self.guarded(authorize)
+            await self.guarded(lambda: self.send(token))
             return
         if not decision:
             return
@@ -913,7 +853,7 @@ class XinApp(App):
                 self.notify("Enter or select a response.")
                 return
             answer = {"answer": value} if decision["kind"] == "structured" else value
-            if decision["authority"] == "operator" and not token and not self.admin_ws:
+            if decision["authority"] == "operator" and not token:
                 self.operator_answer = answer
                 self.show_composer("operator")
                 self.status(f"Authorizing ‘{value}’. Enter the service operator token.")
@@ -933,17 +873,8 @@ class XinApp(App):
                       response=answer, idempotencyKey=self.pending_response[1])
 
         async def respond():
-            if decision["authority"]=="operator" and self.admin_ws:
-                async with self.admin_lock:
-                    await asyncio.to_thread(request,self.admin_ws,"interaction/respond",params)
-            elif decision["authority"] == "operator":
-                def as_operator():
-                    ws = open_service(self.endpoint, token)
-                    try:
-                        return request(ws, "interaction/respond", params)
-                    finally:
-                        ws.close()
-                await asyncio.to_thread(as_operator)
+            if decision["authority"] == "operator":
+                await self.operator_request(token, "interaction/respond", params)
             else:
                 await self.rpc("interaction/respond", **params)
             self.pending_response = None
@@ -991,8 +922,6 @@ class XinApp(App):
                 self.query_one("#token", Input).value = token
                 await self.connect()
             await self.guarded(launch)
-        elif event.button.id == "manage":
-            await self.guarded(self.action_manage)
         elif event.button.id == "new":
             await self.action_new_session()
         elif event.button.id == "send":
@@ -1022,7 +951,6 @@ class XinApp(App):
             await self.guarded(self.connect)
 
     def on_unmount(self):
-        if self.admin_ws: self.admin_ws.close()
         if self.ws:
             self.ws.close()
         if self.fixture: self.fixture.stop()

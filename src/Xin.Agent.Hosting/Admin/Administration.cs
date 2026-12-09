@@ -45,7 +45,7 @@ internal static partial class Administration
                 var runner = store.Find("server.runner")!;
                 if (!PrivateFiles.Check(client) || File.ReadAllText(client) != runner)
                     PrivateFiles.Write(client, Encoding.UTF8.GetBytes(runner));
-                Console.WriteLine($"Configuration ready in {paths.ConfigDir}. Run xin-agent start (or xin-agent run in the foreground). On your workstation, run xin for sessions or xin workflows for authoring.");
+                Console.WriteLine($"Configuration ready in {paths.ConfigDir}. Run xin-agent start (or xin-agent run in the foreground). On your workstation, run xin for sessions or xin-web for authoring.");
                 if (args.Length == 1 && !Console.IsInputRedirected && modules.Any(m => m is IProviderConfiguration))
                 {
                     var cfg = new ConfigurationBuilder().AddInMemoryCollection(ServerConfiguration.Load(paths, modules, store)).Build();

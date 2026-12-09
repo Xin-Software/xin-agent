@@ -241,8 +241,15 @@ def main():
         expect(
             page.locator("#inspect summary").filter(has_text="done → Check request")
         ).to_be_visible()
-        page.get_by_role("button", name="Save draft").click()
+        # Hold the save request until Validate has been clicked, even on a fast host.
+        pending_saves = []
+        page.route("**/editor/save", lambda route: pending_saves.append(route))
+        with page.expect_request("**/editor/save"):
+            page.get_by_role("button", name="Save draft").click()
         page.get_by_role("button", name="Validate", exact=True).click()
+        assert len(pending_saves) == 1
+        pending_saves[0].continue_()
+        page.unroute("**/editor/save")
         expect(page.locator("#feedback")).to_contain_text("Validated")
         # Canvas movement is presentation-only; saving again keeps revision 2.
         node = page.locator(".drawflow-node").first.bounding_box()

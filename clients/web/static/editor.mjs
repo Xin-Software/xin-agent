@@ -216,7 +216,7 @@ export async function editor(root, base) {
     generation = 0,
     df,
     positions = {},
-    saving = false;
+    saving = null;
   const id = root.dataset.id;
   const load = async () => {
     record = await rpc(base, "get", { id });
@@ -386,24 +386,27 @@ export async function editor(root, base) {
       throw Error("Correct the highlighted property before saving.");
     }
     if (!dirty && revision) return;
-    if (saving) throw Error("Save in progress");
-    saving = true;
-    const submitted = generation;
+    if (saving) return saving;
+    saving = persistDraft();
     try {
-      const saved = await rpc(base, "save", {
-        ...arg(),
-        design: graph.document,
-      });
-      revision = saved.revision;
-      dirty = generation !== submitted;
-      feedback(
-        dirty
-          ? "Earlier edits saved · newer changes are unsaved"
-          : "Draft saved · revision " + revision,
-      );
+      await saving;
     } finally {
-      saving = false;
+      saving = null;
     }
+  }
+  async function persistDraft() {
+    const submitted = generation;
+    const saved = await rpc(base, "save", {
+      ...arg(),
+      design: graph.document,
+    });
+    revision = saved.revision;
+    dirty = generation !== submitted;
+    feedback(
+      dirty
+        ? "Earlier edits saved · newer changes are unsaved"
+        : "Draft saved · revision " + revision,
+    );
   }
   async function review(action) {
     await save();
@@ -510,6 +513,7 @@ export async function editor(root, base) {
             details.append(
               button("Restore as draft", async () => {
                 if (confirm("Replace the editable draft with this revision?")) {
+                  if (saving) await saving;
                   graph = new Graph(snap.design, descriptors);
                   selected = null;
                   changed();
