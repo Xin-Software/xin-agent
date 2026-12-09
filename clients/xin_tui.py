@@ -1,25 +1,13 @@
-#!/usr/bin/env -S uv run --script
-# /// script
-# requires-python = ">=3.10"
-# dependencies = ["textual==8.2.8", "websocket-client==1.9.0"]
-# ///
 """Interactive terminal client for Xin Agent's JSON-RPC service."""
 
 import asyncio
 from collections import deque
 from datetime import datetime
 import json
-import stat
-import ipaddress
 import os
 from pathlib import Path
-import platform
-import secrets
-import socket
-import subprocess
 import time
 import uuid
-from urllib.parse import urlsplit
 
 import websocket
 from rich.text import Text
@@ -31,117 +19,13 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Footer, Header, Input, Label, Log, OptionList, Select, Static, Tree
 from textual.widgets.option_list import Option
 
-from xin import request
+from xin_transport import request
 from rich.markdown import Markdown
 from workflow_forms import Properties, display_text
 from workflow_editor import WorkflowEditor, Review
 
 
-def installed_url():
-    return os.getenv("XIN_LOCAL_URL", f"http://127.0.0.1:{os.getenv('XIN_PORT', '7331')}").replace("http://", "ws://", 1) + "/v1/ws"
-
-
-def local_credential(url, operator=False):
-    if url != installed_url() or urlsplit(url).hostname != "127.0.0.1":
-        return ""
-    directory = Path(os.getenv("XDG_CONFIG_HOME", Path.home() / ".config")) / "xin-agent"
-    path = directory / ("auth.json" if operator else "runner.token")
-    try:
-        if directory.resolve() != directory or directory.stat().st_uid != os.getuid() or stat.S_IMODE(directory.stat().st_mode) != 0o700:
-            return ""
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as handle:
-            info = os.fstat(handle.fileno())
-            if info.st_uid != os.getuid() or info.st_mode != stat.S_IFREG | 0o600 or info.st_nlink != 1:
-                return ""
-            return json.load(handle)["credentials"]["server.operator"] if operator else handle.read(257)
-    except (OSError, ValueError, KeyError):
-        return ""
-
-
-def open_service(url, token):
-    parts = urlsplit(url)
-    if not parts.hostname or parts.username or parts.password or parts.fragment or parts.query:
-        raise ValueError("Enter a WebSocket endpoint, for example ws://127.0.0.1:7331/v1/ws.")
-    try:
-        local = ipaddress.ip_address(parts.hostname).is_loopback
-    except ValueError:
-        local = parts.hostname == "localhost"
-    if parts.scheme != "wss" and not (parts.scheme == "ws" and local):
-        raise ValueError("Use wss:// for a remote service or ws:// for localhost.")
-    if not token or any(ord(c) < 32 or ord(c) == 127 for c in token):
-        raise ValueError("Enter the bearer token configured for this service.")
-    ws = websocket.create_connection(url, timeout=5, suppress_origin=True, redirect_limit=0,
-                                     header=["Authorization: Bearer " + token])
-    try:
-        if ws.getstatus() != 101 or request(ws, "initialize", {}).get("protocolVersion") != 1:
-            raise ValueError("The endpoint did not negotiate Xin protocol version 1.")
-        return ws
-    except Exception:
-        ws.close()
-        raise
-
-
-class LocalHost:
-    def __init__(self, configured=False):
-        self.configured = configured
-        root = Path(__file__).resolve().parent.parent
-        rid = {"x86_64": "linux-x64", "aarch64": "linux-arm64"}.get(platform.machine())
-        candidates = [root / "bin/Xin.Agent.AI"]
-        if rid:
-            candidates.append(root / f"src/Xin.Agent.AI/bin/Release/net10.0/{rid}/publish/Xin.Agent.AI")
-        self.binary = next((path for path in candidates if os.access(path, os.X_OK)), None)
-        self.state = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "xin-agent" / ("tui-configured" if configured else "tui-fixture")
-        self.process = None
-        self.url = self.token = self.operator_token = ""
-
-    def start(self):
-        if self.process and self.process.poll() is None:
-            return self.url, self.token
-        self.state.mkdir(parents=True, exist_ok=True, mode=0o700)
-        if self.state.stat().st_mode & 0o077:
-            raise ValueError(f"Demo state must be private (0700): {self.state}")
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            port = listener.getsockname()[1]
-        self.token = secrets.token_hex(32)
-        self.operator_token = secrets.token_hex(32)
-        self.url = f"ws://127.0.0.1:{port}/v1/ws"
-        env = {k: os.environ[k] for k in ("PATH", "HOME", "LANG", "DOTNET_ROOT") if k in os.environ}
-        env.update(XIN_EXAMPLE_WORKFLOWS="1", XIN_STATE=str(self.state), XIN_PORT=str(port), XIN_RUNNER_TOKEN=self.token,
-                   XIN_OPERATOR_TOKEN=self.operator_token, XIN_PROVIDER="fixture")
-        if self.configured:
-            # The launched host resolves operator-configured secret references in its own environment.
-            env = os.environ.copy() | dict(XIN_EXAMPLE_WORKFLOWS=os.getenv("XIN_EXAMPLE_WORKFLOWS", "0"), XIN_STATE=str(self.state), XIN_PORT=str(port),
-                    XIN_RUNNER_TOKEN=self.token, XIN_OPERATOR_TOKEN=self.operator_token,
-                    XIN_WORKSPACE_TOOLS="read", XIN_PROVIDER=os.getenv("XIN_PROVIDER") or
-                    ("fixture" if os.getenv("XIN_MODEL_PROFILES") else "openai"))
-            for name in ("XIN_MODEL_PROFILES", "XIN_LIMITS", "XIN_WORKFLOWS", "XIN_SKILLS",
-                         "XIN_COMMANDS", "XIN_EXTERNAL_CONTRACT", "XIN_PROFILES"):
-                if env.get(name):
-                    env[name] = str(Path(env[name]).expanduser().resolve())
-        with (self.state / "service.log").open("w") as log:
-            self.process = subprocess.Popen([self.binary], cwd=self.state, env=env,
-                                            stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-        for _ in range(120):
-            if self.process.poll() is not None:
-                raise ValueError(f"Service failed to start. See {self.state / 'service.log'}")
-            try:
-                probe = open_service(self.url, self.token)
-                probe.close()
-                return self.url, self.token
-            except (OSError, websocket.WebSocketException):
-                time.sleep(.1)
-        self.stop()
-        raise ValueError(f"Service startup timed out. See {self.state / 'service.log'}")
-
-    def stop(self):
-        if self.process and self.process.poll() is None:
-            self.process.terminate()
-            try:
-                self.process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
+from connections import Profiles, installed_url, local_credential, open_service, connection_error
 
 
 class NewSession(ModalScreen):
@@ -369,7 +253,7 @@ def workflow_path(events):
 class XinApp(App):
     TITLE = "Xin Agent"
     drawer_fraction = reactive(0.0)
-    BINDINGS = [("f4", "activity", "Activity"), ("f6", "manage", "Workflows"), ("ctrl+n", "new_session", "New session"), ("ctrl+r", "reload", "Refresh"),
+    BINDINGS = [("f7", "pending", "Requests"), ("f8", "servers", "Servers"), ("f4", "activity", "Activity"), ("f6", "manage", "Workflows"), ("ctrl+n", "new_session", "New session"), ("ctrl+r", "reload", "Refresh"),
                 ("f2", "session_settings", "Session"), ("ctrl+a", "archives", "Archives"), ("ctrl+q", "quit", "Quit")]
     CSS = """
     Screen { background: $surface; }
@@ -402,10 +286,12 @@ class XinApp(App):
     NewSession { align: center middle; }
     #dialog { max-height: 95%; }
     """
-    def __init__(self):
+    def __init__(self, store=None, profile=None, view="chat", operator=False, fixture=None, configured_host=None):
         super().__init__()
-        self.fixture = LocalHost()
-        self.configured_host = LocalHost(configured=True)
+        self.store = store if store or fixture else Profiles()
+        self.profile, self.entry_view = profile, view
+        self.operator_access = operator
+        self.fixture, self.configured_host = fixture, configured_host
         self.rpc_lock = asyncio.Lock()
         self.ws = None
         self.workflows = []
@@ -431,21 +317,25 @@ class XinApp(App):
     def compose(self) -> ComposeResult:
         yield Header()
         with VerticalScroll(id="setup"):
-            with Vertical(id="form"):
-                yield Label("Connect to Xin Agent", classes="title")
-                yield Label("Connect to your local service, or enter a remote wss:// address and runner token.", classes="muted")
-                yield Label("WebSocket endpoint")
-                yield Input(installed_url(), id="url")
-                yield Label("Runner token · optional for the local installation")
-                yield Input(os.getenv("XIN_RUNNER_TOKEN", ""), password=True, id="token")
-                with Horizontal(classes="actions"):
-                    yield Button("Connect", variant="primary", id="connect")
-                    if self.fixture.binary:
-                        yield Button("Start offline demo", id="demo")
-                if self.configured_host.binary and (os.getenv("XIN_MODEL_PROFILES") or os.getenv("XIN_MODEL")):
-                    yield Button("Start configured host", id="configured")
-                if self.fixture.binary:
-                    yield Label("The demo runs locally and remembers your sessions.", classes="muted")
+            if self.store:
+                from connection_view import ServerManager
+                yield ServerManager(self.store)
+            else:
+                with Vertical(id="form"):
+                    yield Label("Connect to Xin Agent", classes="title")
+                    yield Label("Connect to your local service, or enter a remote wss:// address and runner token.", classes="muted")
+                    yield Label("WebSocket endpoint")
+                    yield Input(installed_url(), id="url")
+                    yield Label("Runner token · optional for the local installation")
+                    yield Input(os.getenv("XIN_RUNNER_TOKEN", ""), password=True, id="token")
+                    with Horizontal(classes="actions"):
+                        yield Button("Connect", variant="primary", id="connect")
+                        if self.fixture and self.fixture.binary:
+                            yield Button("Start offline demo", id="demo")
+                    if self.configured_host and self.configured_host.binary and (os.getenv("XIN_MODEL_PROFILES") or os.getenv("XIN_MODEL")):
+                        yield Button("Start configured host", id="configured")
+                    if self.fixture and self.fixture.binary:
+                        yield Label("The demo runs locally and remembers your sessions.", classes="muted")
         with Horizontal(id="workspace"):
             with Vertical(id="sidebar"):
                 yield Label("Sessions", classes="section")
@@ -492,7 +382,28 @@ class XinApp(App):
         self.query_one("#workspace").display = False
         self.query_one("#cancel").display = False
         self.set_interval(1, self.schedule_tick)
-        self.query_one("#connect" if self.query_one("#token", Input).value else "#token").focus()
+        if self.store:
+            if self.profile and self.entry_view != "servers":
+                self.call_later(self.guarded, self.connect)
+        else:
+            self.query_one("#connect" if self.query_one("#token", Input).value else "#token").focus()
+
+    async def action_pending(self):
+        if not self.ws or len(self.screen_stack) != 1:
+            return
+        async def inspect():
+            requests = await self.rpc("interaction/list")
+            lines = []
+            for item in requests:
+                if item["state"] == "pending":
+                    run = await self.rpc("run/get", runId=item["runId"])
+                    lines.append(f"{run['workflow']} · {item['title']} ({item['authority']})")
+            self.push_screen(Review("Pending requests", display_text("\n".join(lines)) or "No pending requests."))
+        await self.guarded(inspect)
+
+    def action_servers(self):
+        if self.store and len(self.screen_stack) == 1:
+            self.exit(("servers", self.profile))
 
     def watch_drawer_fraction(self, fraction):
         if self.is_mounted:
@@ -558,6 +469,9 @@ class XinApp(App):
 
     async def action_manage(self):
         if not self.ws or len(self.screen_stack)!=1: return
+        if "workflow-authoring" not in self.ws.capabilities.get("features", []):
+            self.status("Workflow authoring is unavailable on this server.")
+            return
         if self.preview:
             self.preview=None
             self.run_id=self.session_id=None
@@ -590,15 +504,20 @@ class XinApp(App):
             self.ws = None
         self.query_one("#workspace").display = False
         self.query_one("#setup").display = True
-        self.query_one("#connect").focus()
+        self.query_one("#use-server" if self.store else "#connect").focus()
 
     async def guarded(self, action):
         try:
             await action()
         except websocket.WebSocketBadStatusException as exc:
-            self.reconnect_at = 0
-            self.status(f"Connection refused (HTTP {exc.status_code}). Check the service port and token.")
-        except (OSError, websocket.WebSocketException, ConnectionError):
+            if self.reconnect_at and exc.status_code in (502, 503, 504):
+                self.reconnect_at = time.monotonic() + self.reconnect_delay
+                self.reconnect_delay = min(30, self.reconnect_delay * 2)
+                self.status("Server is restarting. Reconnecting…")
+            else:
+                self.reconnect_at = 0
+                self.status(connection_error(exc))
+        except (OSError, websocket.WebSocketException, ConnectionError) as exc:
             if not self.is_running:
                 return
             established = self.ws is not None or self.reconnect_at != 0
@@ -606,13 +525,25 @@ class XinApp(App):
             if established:
                 self.reconnect_at = time.monotonic() + self.reconnect_delay
                 self.reconnect_delay = min(30, self.reconnect_delay * 2)
-            self.status("Connection lost. Reconnecting…" if established else "Service unavailable. Check xin-agent status locally, or verify the remote address.")
+            self.status("Connection lost. Reconnecting…" if established else connection_error(exc))
         except ValueError as exc:
+            self.reconnect_at = 0
             self.status(str(exc))
 
     async def connect(self):
-        url = self.query_one("#url", Input).value.strip()
-        token = self.query_one("#token", Input).value.strip() or local_credential(url)
+        if self.store:
+            saved = self.store.config()["connections"].get(self.profile)
+            if not saved:
+                raise ValueError("Connection was removed. Select another server.")
+            if self.endpoint and any(
+                saved.get(k) != self.connected_profile.get(k) for k in ("endpoint", "credential")
+            ):
+                self.reconnect_at = 0
+                raise ValueError("Connection settings changed. Choose Connect to open a new connection.")
+            url, token = saved["endpoint"], self.store.token(saved)
+        else:
+            url = self.query_one("#url", Input).value.strip()
+            token = self.query_one("#token", Input).value.strip() or local_credential(url)
         self.status("Connecting…")
         if self.ws:
             return
@@ -620,6 +551,12 @@ class XinApp(App):
         if url != self.endpoint:
             self.run_id = self.session_id = None
             self.pending_submit = None
+        if self.store:
+            if not self.endpoint:
+                self.session_id = saved.get("session")
+            self.connected_profile = saved
+            self.store.remember(self.profile, saved)
+            self.sub_title = display_text(saved["name"])
         self.endpoint = url
         self.reconnect_at = 0
         self.reconnect_delay = 1
@@ -627,9 +564,17 @@ class XinApp(App):
         self.has_transcript = not self.workflows or any("modelProfiles" in w for w in self.workflows)
         self.query_one("#setup").display = False
         self.query_one("#workspace").display = True
-        self.status(f"Connected to {url}")
+        self.query_one("#manage").disabled = "workflow-authoring" not in self.ws.capabilities.get("features", [])
+        self.status(f"Connected to {url} · protocol 1")
         await self.refresh_sessions()
         self.query_one("#sessions" if self.session_id else "#new").focus()
+        view, self.entry_view = self.entry_view, "chat"
+        if view == "activity":
+            self.action_activity()
+        elif view == "pending":
+            await self.action_pending()
+        elif view == "workflows":
+            await self.action_manage()
 
     @staticmethod
     def populate(widget, entries, selected):
@@ -659,6 +604,8 @@ class XinApp(App):
         await self.show_session(selected)
 
     async def show_session(self, sid):
+        if self.store and self.session_id != sid and sid and not self.preview:
+            self.store.remember(self.profile, self.connected_profile, sid)
         if self.session_id != sid:
             self.authorizing_entry=False
             self.query_one("#operator",Input).value=""
@@ -818,7 +765,7 @@ class XinApp(App):
 
     def schedule_tick(self):
         if self.reconnect_at and time.monotonic() >= self.reconnect_at and not self.ws and len(self.screen_stack) == 1:
-            if self.query_one("#url", Input).value.strip() != self.endpoint:
+            if not self.store and self.query_one("#url", Input).value.strip() != self.endpoint:
                 self.reconnect_at = 0
             else:
                 self.reconnect_at = float("inf")
@@ -901,9 +848,10 @@ class XinApp(App):
             await self.guarded(upload)
 
     def local_operator(self):
-        if os.getenv("XIN_LOCAL_EDITOR") == "1" and self.endpoint == installed_url():
+        if ((self.operator_access and self.store and self.connected_profile["credential"] == "local")
+            or (not self.store and os.getenv("XIN_LOCAL_EDITOR") == "1")) and self.endpoint == installed_url():
             return local_credential(self.endpoint, operator=True)
-        return next((host.operator_token for host in (self.fixture, self.configured_host) if host.url == self.endpoint), "")
+        return next((host.operator_token for host in (self.fixture, self.configured_host) if host and host.url == self.endpoint), "")
 
     def set_decision(self, decision):
         if self.decision == decision:
@@ -1059,6 +1007,9 @@ class XinApp(App):
         elif event.button.id == "reply" and (self.decision or self.authorizing_entry):
             await self.submit_reply()
         elif event.button.id == "connection":
+            if self.store:
+                self.exit(("servers", self.profile))
+                return
             await self.disconnect()
             self.status("Choose a service endpoint and its matching token.")
 
@@ -1074,9 +1025,10 @@ class XinApp(App):
         if self.admin_ws: self.admin_ws.close()
         if self.ws:
             self.ws.close()
-        self.fixture.stop()
-        self.configured_host.stop()
+        if self.fixture: self.fixture.stop()
+        if self.configured_host: self.configured_host.stop()
 
 
 if __name__ == "__main__":
-    XinApp().run()
+    from client_main import main
+    main()

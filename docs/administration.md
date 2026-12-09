@@ -32,7 +32,7 @@ Unset XDG variables default to `~/.config`, `~/.local/share` and `~/.local/state
 
 ## Terminal client
 
-Run `xin-agent editor` to connect using the local runner credential. Use `xin-agent editor --operator` to unlock local workflow management and operator-only decisions. For a remote service, enter its WSS endpoint and runner credential. F6 prompts separately for operator access. The client can use [uv](https://docs.astral.sh/uv/getting-started/installation/) to resolve its pinned dependencies. Alternatively, activate a Python 3.10+ environment containing `textual==8.2.8` and `websocket-client==1.9.0`. Installing and running the service requires neither option.
+Install the independent client on each workstation. Run `xin` for ordinary runner access and `xin --operator workflows` for explicit local operator access. The compatibility command `xin-agent editor` launches the installed client. [Client installation and connections](client.md)
 
 ## Server configuration
 

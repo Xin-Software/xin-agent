@@ -19,7 +19,8 @@ from unittest.mock import patch
 from textual.widgets import Input, Select, Static
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
-from xin_tui import LocalHost, XinApp, open_service
+from xin_tui import open_service
+from client_fixture import LocalHost, XinApp
 from websocket import WebSocketBadStatusException
 from xin import request
 

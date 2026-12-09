@@ -14,7 +14,8 @@ from unittest.mock import patch
 from textual.widgets import Button, Checkbox, Input, Select, Static
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
-from xin_tui import ExecutionTree, Journal, XinApp, display_text
+from xin_tui import ExecutionTree, Journal, display_text
+from client_fixture import XinApp
 from workflow_authoring import row, route
 
 

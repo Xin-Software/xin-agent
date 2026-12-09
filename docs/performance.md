@@ -130,3 +130,7 @@ Linux x64, self-contained Release publishes, fresh temporary state, workstation 
 | AI candidate-2 | 126.9 | 135.3 | 1.21 | 0.70 |
 
 Settled RSS differed from baseline by at most 0.3 MiB. These samples support a small observed difference on this workstation. Native ARM64 startup, working set and idle CPU remain unmeasured.
+
+## Independent terminal client
+
+The 0.3.0 x64 standalone connection manager reached its first visible frame in 0.44–0.47 seconds with about 47 MiB resident. The client runs only on demand. At 60 seconds the headless core and AI servers used 133.1 and 135.0 MiB RSS respectively, versus roughly 133 and 135 MiB before the client split. Readiness took 0.97 and 1.23 seconds in the sequential run. Native ARM64 measurements remain open. [Benchmark data](benchmarks/standalone-client-x64.json)

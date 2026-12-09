@@ -17,4 +17,6 @@ Production code lives in `src/`, clients in `clients/`, application tests in `te
 
 ## Release archives
 
-After publishing, run `./scripts/package-release.sh` to assemble core and AI archives for Linux x64 and ARM64. Verify them with `sha256sum -c SHA256SUMS` from the release directory. Each archive includes a self-contained executable under `bin/`, the Python JSON-RPC client, configuration examples, the systemd unit and operations documentation.
+After publishing, run `./scripts/package-release.sh` to assemble core and AI archives for Linux x64 and ARM64. Verify them with `sha256sum -c SHA256SUMS` from the release directory. Each archive includes a self-contained executable under `bin/`, the administrative CLI, configuration examples, the systemd unit and operations documentation.
+
+Build the independent client with `scripts/package-client.sh` on the target architecture using uv. The script locks the runtime and build dependencies in `clients/uv.lock` and checks the bundled version. Run `tests/client-install.sh` to exercise the native binary, integrity checks, updates and uninstallation. Run `clients/.venv/bin/python tests/client_connections.py CURRENT_BINARY PREVIOUS_BINARY` to qualify the protocol and named-server journeys with isolated server state. CI uses the v0.2.1 source revision for the previous binary and runs separate x64 and ARM64 jobs before publishing a common checksum manifest. A source Python installation is also available with `pip install ./clients`.

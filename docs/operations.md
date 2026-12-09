@@ -13,7 +13,7 @@ python3 clients/xin.py --operator interaction/respond '{"interactionId":"ID","ex
 python3 clients/xin.py follow '{"runId":"RUN_ID"}'
 ```
 
-The Python client requires websocket-client 1.9.0. Use session/start, then pass sessionId on each run/submit. workflow/default with a workflow field persists a principal's preference. An empty object clears it. The agent checkpoint is versioned and tied to its provider and model binding. A session accepts one unfinished run at a time. REST requires an explicit or default workflow. RPC returns the choices if one must be selected.
+The low-level Python examples above use the source checkout and websocket-client 1.9.0. The installed client provides these interactions through `xin`. Use session/start, then pass sessionId on each run/submit. workflow/default with a workflow field persists a principal's preference. An empty object clears it. The agent checkpoint is versioned and tied to its provider and model binding. A session accepts one unfinished run at a time. REST requires an explicit or default workflow. RPC returns the choices if one must be selected.
 
 ### Deployment and recovery
 
@@ -46,7 +46,7 @@ The operator's input, completion, call, activity, tool and total-age limits part
 
 ### Terminal interface
 
-Run `xin-agent editor` and choose **Connect**. For remote access enter the server’s WSS address and runner credential. Open a session or choose **New session**. Ctrl+R refreshes the list. F2 names or archives the current session. Ctrl+A switches to the archive, where F2 can restore a session. Archiving keeps its journal and checkpoints.
+Run `xin` and choose **Connect**. For remote access enter the server’s hostname and runner credential. Open a session or choose **New session**. Ctrl+R refreshes the list. F2 names or archives the current session. Ctrl+A switches to the archive, where F2 can restore a session. Archiving keeps its journal and checkpoints.
 
 Click **Activity** or press **F4** to slide open the right-hand panel. The timeline follows the selected run and shows workflow steps, model calls, tools and approvals with their outcomes. **Child executions and usage** opens the expandable execution tree. Each node separates direct model calls from calls including descendants. **Show event log** shows recent events. **Full journal** pages through the evidence from the first event, including payloads and timestamps. Press **F4** again or click **Close** to return to the full conversation.
 
@@ -54,7 +54,7 @@ When the selected run requests input, the message field becomes a response selec
 
 ### Create a workflow in the TUI
 
-Connect to the service and press **F6** (or **Workflows**). Launch with `xin-agent editor --operator` to administer the local installation. For a remote host, unlock management with its operator token. Expand **Create or duplicate workflow**, enter an ID, select a template and choose **Create**. The editor autosaves incomplete drafts on the server. All operator clients share the draft; conflicting saves preserve the local edit and report the conflict. **Reload draft** explicitly replaces the local form with the server version.
+Connect to the service and press **F6** (or **Workflows**). Launch with `xin --operator workflows` to administer the local installation. For a remote host, unlock management with its operator token. Expand **Create or duplicate workflow**, enter an ID, select a template and choose **Create**. The editor autosaves incomplete drafts on the server. All operator clients share the draft; conflicting saves preserve the local edit and report the conflict. **Reload draft** explicitly replaces the local form with the server version.
 
 The shipped approval workflow runs without a provider.
 

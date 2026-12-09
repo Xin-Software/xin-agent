@@ -4,13 +4,15 @@ umask 077
 die() { echo "xin-agent installer: $*" >&2; exit 1; }
 version=latest
 profile=
+with_client=false
 check=false
 while (($#)); do
     case "$1" in
+        --with-client) with_client=true; shift ;;
         --check) check=true; shift ;;
         --version) version=${2:?Specify a version}; shift 2 ;;
         --profile) profile=${2:?Specify ai or core}; shift 2 ;;
-        --help) echo 'Usage: install.sh [--version vX.Y.Z] [--profile ai|core] [--check]'; exit 0 ;;
+        --help) echo 'Usage: install.sh [--version vX.Y.Z] [--profile ai|core] [--check] [--with-client]'; exit 0 ;;
         *) die "Unknown option $1" ;;
     esac
 done
@@ -72,10 +74,17 @@ fi
 version=v${version#v}
 [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die 'Expected a stable release vX.Y.Z.'
 echo "Selected release: $version ($profile)"
+install_client() {
+    if $with_client; then
+        local script="$library/current/install-client.sh"
+        [[ -f "$script" ]] || die 'This server release predates joint installation. Use the independent client installer.'
+        bash "$script" --version "$version"
+    fi
+}
 if [[ -f "$library/current/VERSION" ]]; then
     prior=$(<"$library/current/VERSION")
     echo "Installed version: $prior"
-    if [[ $version == "$prior" && ! -f "$metadata/activation-pending" ]]; then echo "$version ($profile) is installed."; exit 0; fi
+    if [[ $version == "$prior" && ! -f "$metadata/activation-pending" ]]; then echo "$version ($profile) is installed."; if ! $check; then install_client; fi; exit 0; fi
     [[ $(printf '%s\n' "$prior" "$version" | sort -V | tail -1) == "$version" ]] || die 'Downgrade requires an explicit database restore.'
 fi
 if $check; then echo "Installation available. Run xin-agent update to install."; exit 0; fi
@@ -183,3 +192,5 @@ fi
 echo "Installed Xin Agent $version ($profile)."
 if [[ -f "$conf/config.toml" ]]; then echo "Run xin-agent status to inspect the service."; else echo "Next: xin-agent setup"; fi
 case ":$PATH:" in *":$bindir:"*) ;; *) echo "Add $bindir to PATH.";; esac
+
+install_client

@@ -50,15 +50,10 @@ case ${1:---help} in
     editor)
         shift
         [[ $# == 0 || ( $# == 1 && $1 == --operator ) ]] || { help >&2; exit 2; }
-        export XIN_LOCAL_EDITOR=0
-        if [[ $# == 1 ]]; then export XIN_LOCAL_EDITOR=1; fi
-        XIN_LOCAL_URL=$("$binary" --admin address)
-        export XIN_LOCAL_URL
-        if command -v uv >/dev/null; then exec uv run --script "$root/clients/xin_tui.py"; fi
-        if command -v python3 >/dev/null && python3 -I -c 'from importlib.metadata import version; import sys; sys.exit(version("textual") != "8.2.8" or version("websocket-client") != "1.9.0")' 2>/dev/null; then
-            exec python3 -E -s "$root/clients/xin_tui.py"
-        fi
-        echo "The optional editor needs uv or a Python environment with textual==8.2.8 and websocket-client==1.9.0. Install uv from https://docs.astral.sh/uv/getting-started/installation/ and retry xin-agent editor. The server runs independently." >&2
+        if command -v xin >/dev/null; then exec xin "$@"; fi
+        echo 'Install the terminal client and run xin:
+  curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install-client.sh | bash
+For a private release, download install-client.sh with authenticated gh release download.' >&2
         exit 1 ;;
     version) cat "$root/VERSION"; echo "$profile" ;;
     start|stop|restart|enable|disable)
@@ -104,7 +99,6 @@ case ${1:---help} in
         else echo 'WARN  User systemd unavailable. Use xin-agent run.'; fi
         [[ -x "$binary" && -s "$root/VERSION" && -s "$root/ARCHIVE-SHA256" ]] && echo 'PASS  Release files present' || echo 'WARN  Incomplete release; reinstall from the verified archive.'
         case $(uname -sm) in "Linux x86_64"|"Linux aarch64"|"Linux arm64") echo 'PASS  Supported Linux platform';; *) echo 'WARN  Unsupported platform';; esac
-        if command -v uv >/dev/null || python3 -I -c 'from importlib.metadata import version; import sys; sys.exit(version("textual") != "8.2.8" or version("websocket-client") != "1.9.0")' 2>/dev/null; then echo 'PASS  Optional editor launcher installed'; else echo 'WARN  Optional editor requires uv'; fi
         exec "$binary" --admin doctor ;;
     setup)
         "$binary" --admin "$@"

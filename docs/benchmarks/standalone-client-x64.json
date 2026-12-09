@@ -1,0 +1,130 @@
+{
+  "platform": "Linux-7.3.6-300.fc45.x86_64-x86_64-with-glibc2.44",
+  "version": "0.3.0",
+  "method": "Sequential native Release hosts. scripts/measure-memory.py --seconds 60 --no-counters; fresh state; fixture AI. Client PTY 80x24, warm filesystem, time to first visible frame.",
+  "hosts": {
+    "Service": {
+      "startup": 0.9658424400258809,
+      "ready": {
+        "rss": 125324,
+        "pss": 103799,
+        "peak": 125324,
+        "cpu": 1.13
+      },
+      "latency": {
+        "echo": 0.29563060897635296,
+        "confirm": 0.0718643679865636
+      },
+      "workload": {
+        "echo": {
+          "rss": 140216,
+          "pss": 118378,
+          "peak": 140216,
+          "cpu": 1.86
+        },
+        "confirm": {
+          "rss": 140660,
+          "pss": 118766,
+          "peak": 140660,
+          "cpu": 1.95
+        }
+      },
+      "bytes": 137531254,
+      "60": {
+        "rss": 136340,
+        "pss": 114573,
+        "peak": 136340,
+        "cpu": 1.56
+      },
+      "suspended": {
+        "rss": 144552,
+        "pss": 122194,
+        "peak": 144552,
+        "cpu": 2.77
+      }
+    },
+    "AI": {
+      "startup": 1.2295040800236166,
+      "ready": {
+        "rss": 130160,
+        "pss": 108651,
+        "peak": 130160,
+        "cpu": 1.39
+      },
+      "latency": {
+        "echo": 0.27553195698419586,
+        "inference": 0.10227869002847001,
+        "agent": 0.17421752796508372,
+        "chain": 0.12685412098653615,
+        "confirm": 0.04570715798763558
+      },
+      "workload": {
+        "echo": {
+          "rss": 140764,
+          "pss": 118894,
+          "peak": 140764,
+          "cpu": 2.1
+        },
+        "inference": {
+          "rss": 141824,
+          "pss": 119962,
+          "peak": 141824,
+          "cpu": 2.21
+        },
+        "agent": {
+          "rss": 146024,
+          "pss": 124082,
+          "peak": 146024,
+          "cpu": 2.4
+        },
+        "chain": {
+          "rss": 147072,
+          "pss": 125058,
+          "peak": 147072,
+          "cpu": 2.54
+        },
+        "confirm": {
+          "rss": 147524,
+          "pss": 125518,
+          "peak": 147524,
+          "cpu": 2.59
+        }
+      },
+      "bytes": 147456417,
+      "60": {
+        "rss": 138276,
+        "pss": 116413,
+        "peak": 138276,
+        "cpu": 1.8
+      },
+      "suspended": {
+        "rss": 155156,
+        "pss": 132745,
+        "peak": 155156,
+        "cpu": 3.66
+      }
+    }
+  },
+  "client": {
+    "archive_bytes": 17598581,
+    "directory_first_frame_seconds": [
+      0.464,
+      0.441,
+      0.458
+    ],
+    "directory_first_frame_rss_kib": [
+      48260,
+      48188,
+      48188
+    ],
+    "onefile_first_frame_seconds": [
+      0.524,
+      0.531,
+      0.533
+    ],
+    "chat_seconds": 0.515,
+    "chat_rss_kib": 51252,
+    "workflow_editor_seconds": 0.992,
+    "workflow_editor_rss_kib": 58880
+  }
+}

@@ -8,3 +8,6 @@ artifacts/
 App_Data/
 
 .venv/
+*.egg-info/
+
+clients/build/
