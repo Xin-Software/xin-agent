@@ -20,6 +20,7 @@ The service binds to loopback on port 7331. Run it as a dedicated non-root ident
 | XIN_RUNNER_TOKEN, XIN_OPERATOR_TOKEN | Two distinct random secrets of 32–256 characters |
 | XIN_DEFAULT_WORKFLOW | Optional operator default. A user's saved default takes precedence |
 | XIN_WORKFLOWS | Server directory for published native Elsa definitions. Defaults to $XIN_STATE/workflows and is rescanned every second |
+| XIN_WORKFLOW_CACHE_ENTRIES | Validated native workflow revisions retained per host. Default 16, range 1–256. Smaller values trade memory for additional SQLite reads and parsing |
 | XIN_EXAMPLE_WORKFLOWS | Set to 1 to expose the bundled legacy examples. The offline TUI demo enables them automatically |
 | XIN_SKILLS | Protected directory containing one NAME/SKILL.md per registered skill. Startup snapshots the bounded files. API discovery returns metadata |
 | XIN_COMMANDS | Opt in to workspace file tools and named Bubblewrap commands with fixed arguments |
@@ -33,6 +34,8 @@ The service binds to loopback on port 7331. Run it as a dedicated non-root ident
 | XIN_QUALIFIED_MODELS, XIN_REVIEW_MODEL | Explicit comma-separated model identifiers with operator-qualified completion caps and usage reporting, plus optional review alias target |
 | XIN_OLLAMA_PORT | Port of the local Ollama server on 127.0.0.1. Defaults to 11434 |
 | XIN_PROVIDER | AI executable only. Defaults to the offline fixture. Ollama mode uses a locally installed chat model named by XIN_MODEL. OpenAI mode uses OPENAI_API_KEY and XIN_MODEL |
+
+Both executables default to workstation GC with memory conservation level 5. On the supported .NET 10 runtime, set `DOTNET_GCConserveMemory=0` in the service environment to restore the runtime’s standard conservation setting. `DOTNET_gcServer=1` selects server GC on a multi-core machine. Dynamic profile-guided optimisation defaults to off on both hosts. Set `DOTNET_TieredPGO=1` to enable it for a sustained high-throughput workload. Tiered compilation stays enabled. Restart after changing runtime settings. [Runtime compilation options](https://learn.microsoft.com/en-us/dotnet/core/runtime-config/compilation#profile-guided-optimization). [Memory measurements](performance.md)
 
 For the AI host publish src/Xin.Agent.AI and launch Xin.Agent.AI. Start with the fixture. Live provider calls incur cost and require separate authorization. Never mount credentials or the state directory into command sandboxes.
 

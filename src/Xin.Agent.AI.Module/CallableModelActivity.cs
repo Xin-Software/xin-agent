@@ -51,7 +51,7 @@ public abstract class CallableModelActivity : ModuleActivity
         var tools = new List<AITool>();
         foreach (var grant in row.Tools!)
         {
-            if (catalog.Callables.TryGetValue(grant, out var target))
+            if (catalog.TryCallable(grant, out var target))
             {
                 resources.DemandResource(run, "workflow", target.Name);
                 targets.Add(target.Name, target);
@@ -178,9 +178,8 @@ public abstract class CallableModelActivity : ModuleActivity
                     (AIContent)
                         new FunctionResultContent(
                             ProviderCallId(r),
-                            r.State == "failed" ? new { error = "child_failed" } : c.GetRequiredService<Catalog>()
-                                .Callables[r.Binding]
-                                .Output.Decode(r.Output!)
+                            r.State == "failed" ? new { error = "child_failed" } : c.GetRequiredService<Catalog>().TryCallable(r.Binding, out var target)
+                                ? target.Output.Decode(r.Output!) : throw new InvalidDataException("callable_unavailable")
                         )
                 )
                 .ToList();

@@ -153,6 +153,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         {
             if (run.State == "cancelling") { store.Observe(run, store.CancellationOutcome(run.RunId)); return; }
             if (run.State != "running" || calls.HasCalls(run.RunId) || store.HasAttempts(run.RunId) || store.LocalUncertain(run.RunId) || store.HasExternalIntent(run.RunId)) { store.Observe(run, "uncertain"); return; }
+            await scope.ServiceProvider.GetRequiredService<WorkflowLibrary>().EnsureImported(run.WorkflowVersion, ct);
             await client.CreateAndRunInstanceAsync(new CreateAndRunWorkflowInstanceRequest
             {
                 WorkflowDefinitionHandle = WorkflowDefinitionHandle.ByDefinitionVersionId(run.WorkflowVersion),

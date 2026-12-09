@@ -59,7 +59,7 @@ public sealed partial class RunStore : IWorkflowInvocations
             run
         );
         return bindings.All(b =>
-            Catalog.Callables.TryGetValue(b.Binding, out var target)
+            Catalog.TryCallable(b.Binding, out var target)
             && Catalog.Available(target)
             && b.Revision == target.Revision
             && Catalog.Permits(b.Owner, "workflow/" + target.Name)
@@ -109,7 +109,7 @@ public sealed partial class RunStore : IWorkflowInvocations
                 if (
                     string.IsNullOrEmpty(call.Key)
                     || call.Key.Length > 256
-                    || !Catalog.Callables.TryGetValue(call.Binding, out var target)
+                    || !Catalog.TryCallable(call.Binding, out var target)
                     || !Catalog.Available(target)
                 )
                     throw new InvalidOperationException("callable_unavailable");
@@ -346,7 +346,7 @@ public sealed partial class RunStore : IWorkflowInvocations
             return true;
         try
         {
-            if (result == null || !Catalog.Callables.TryGetValue(key, out var target))
+            if (result == null || !Catalog.TryCallable(key, out var target))
                 return false;
             target.Output.Validate(result);
             return true;

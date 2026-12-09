@@ -1,7 +1,6 @@
 using Xin.Agent.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -54,21 +53,10 @@ public sealed class WorkflowLibrary(
         await AuthoringExtensions.LoadDescriptors(scope.ServiceProvider, catalog);
         Directory.CreateDirectory(location.Directory);
         Skills.CheckPath(location.Directory);
-        foreach (var id in store.DraftIds()) foreach (var version in store.HistoryVersions(id)) catalog.Published(version);
-        var revisions = store.Revisions();
-        foreach (var rev in revisions)
-            try { IndexCallable(rev.Id, rev.Version, rev.Body); } catch (Exception e) when (DefinitionError(e)) { }
-        foreach (var rev in revisions)
-        {
-            try
-            {
-                await Prepare(rev.Body, rev.Version);
-            }
-            catch (Exception e) when (DefinitionError(e))
-            {
-                continue;
-            }
-        }
+        catalog.LoadRevision = LoadRevision;
+        catalog.ReadContract = LoadContract;
+        catalog.CallableRevisions = store.CallableRevisions;
+        catalog.IsPublished = store.IsPublished;
         foreach (var file in store.Files())
             if (Path.GetDirectoryName(file.Path) != Path.TrimEndingDirectorySeparator(location.Directory)) store.RemoveFile(file.Id);
             else if (catalog.Known(file.Version)) catalog.Active[file.Id] = file.Version;
@@ -100,37 +88,94 @@ public sealed class WorkflowLibrary(
         }
     }
 
-    private void IndexCallable(string id, string version, string body)
+    private readonly Dictionary<string, (Catalog.LoadedWorkflow Value, bool Imported)> cached = new(StringComparer.Ordinal);
+    private readonly Queue<string> order = new();
+
+    private CallableWorkflow? LoadContract(string version)
     {
-        using var doc = JsonDocument.Parse(body);
-        if (Hash(body) == version && WorkflowDesign.ReadContract(doc.RootElement) is { } contract)
-            catalog.IndexCallable(id, version, contract);
+        lock (cached)
+            if (cached.TryGetValue(version, out var hit)) return hit.Value.Contract;
+        if (store.RevisionBody(version) is not { } body || Hash(body) != version) return null;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return Contract(document.RootElement, version);
+        }
+        catch (Exception e) when (DefinitionError(e)) { return null; }
     }
 
-    private async Task Prepare(string body, string version)
+    private CallableWorkflow? Contract(JsonElement definition, string version)
+    {
+        if (WorkflowDesign.ReadContract(definition) is not { } contract) return null;
+        var id = Fields.Text(definition, "definitionId", 64)!;
+        var item = new CallableWorkflow(id, id, version, contract.Description, contract.Input, contract.Output, contract.Grants);
+        catalog.ValidateCallable(item);
+        return item;
+    }
+
+    private Catalog.LoadedWorkflow? LoadRevision(string version)
+    {
+        lock (cached)
+            if (cached.TryGetValue(version, out var hit)) return hit.Value;
+        // Never acquire the ledger writer while holding the cache lock. Admission may already own the writer.
+        var body = store.RevisionBody(version);
+        if (body == null) return null;
+        try { return Remember(version, Parse(body, version)); }
+        catch (Exception e) when (DefinitionError(e)) { return null; }
+    }
+
+    private Catalog.LoadedWorkflow Remember(string version, Catalog.LoadedWorkflow value, bool imported = false)
+    {
+        lock (cached)
+        {
+            if (cached.TryAdd(version, (value, imported)))
+            {
+                order.Enqueue(version);
+                if (order.Count > location.CacheEntries) cached.Remove(order.Dequeue());
+            }
+            else if (imported) cached[version] = (value, true);
+            return cached[version].Value;
+        }
+    }
+
+    private Catalog.LoadedWorkflow Parse(string body, string version)
     {
         if (version != Hash(body)) throw new InvalidDataException("Workflow version fingerprint mismatch.");
-        if (catalog.Known(version)) return;
         using var doc = JsonDocument.Parse(body);
         var def = doc.RootElement;
         var id = Fields.Text(def, "definitionId", 64);
-        if (!WorkflowDesign.Identifier(id))
-            throw new InvalidDataException("Invalid workflow ID.");
-        WorkflowDesign? graph = null;
-        if (def.GetProperty("root").GetProperty("type").GetString() == "Elsa.Flowchart")
-        {
-            graph = WorkflowDesign.Read(def, catalog);
-            var errors = graph.Check(catalog);
-            if (errors.Length > 0)
-                throw new InvalidDataException(string.Join("\n", errors));
-        }
-        else
-        {
-            catalog.Legacy.ValidateLegacy(def, version);
-        }
-        if (graph?.Callable != null) catalog.IndexCallable(id!, version, graph.Callable);
+        if (!WorkflowDesign.Identifier(id)) throw new InvalidDataException("Invalid workflow ID.");
+        var root = def.GetProperty("root");
+        if (root.GetProperty("type").GetString() != "Elsa.Flowchart")
+            return new(id!, body, null, catalog.UsesSessionModel(root), catalog.Legacy.ValidateLegacy(def), null);
+        var graph = WorkflowDesign.Read(def, catalog);
+        var errors = graph.Check(catalog);
+        if (errors.Length > 0) throw new InvalidDataException(string.Join("\n", errors));
+        return new(id!, body, graph, false, null, Contract(def, version));
+    }
+
+    private async Task<Catalog.LoadedWorkflow> Prepare(string body, string version)
+    {
+        var loaded = Parse(body, version);
         await Import(body, version);
-        catalog.Versions[version] = new(id!, body, graph, graph == null && catalog.UsesSessionModel(def.GetProperty("root")));
+        return loaded;
+    }
+
+    internal async Task EnsureImported(string version, CancellationToken cancellationToken)
+    {
+        if (!version.StartsWith("local-", StringComparison.Ordinal)) return;
+        lock (cached)
+            if (cached.TryGetValue(version, out var hit) && hit.Imported) return;
+        await changes.WaitAsync(cancellationToken);
+        try
+        {
+            lock (cached)
+                if (cached.TryGetValue(version, out var hit) && hit.Imported) return;
+            var loaded = catalog.Revision(version) ?? throw new InvalidDataException("Pinned workflow unavailable.");
+            await Import(loaded.Body, version);
+            Remember(version, loaded, imported: true);
+        }
+        finally { changes.Release(); }
     }
 
     private async Task Import(string body, string version)
@@ -172,7 +217,7 @@ public sealed class WorkflowLibrary(
         Directory.CreateDirectory(location.Directory);
         Skills.CheckPath(location.Directory);
         var entries = new Dictionary<string, List<DefinitionFile>>();
-        var paths = Directory.GetFiles(location.Directory, "*.json").Order().ToArray();
+        var paths = Directory.EnumerateFiles(location.Directory, "*.json").Take(257).Order().ToArray();
         var errors = new Dictionary<string, string>();
         if (paths.Length > 256)
             throw new InvalidDataException("Too many workflow files.");
@@ -194,52 +239,66 @@ public sealed class WorkflowLibrary(
                 errors[path] = e.Message;
             }
         }
+        var candidates = new Dictionary<string, CallableWorkflow>();
         foreach (var list in entries.Values.Where(l => l.Count == 1 && scanned.GetValueOrDefault(l[0].Path) != l[0].Version))
-            try { IndexCallable(list[0].Id, list[0].Version, list[0].Body); } catch (Exception e) when (DefinitionError(e)) { }
-        var files = store.Files();
-        foreach (var (id, list) in entries)
-        {
-            if (list.Count > 1)
-            {
-                foreach (var conflict in list)
-                    errors[conflict.Path] =
-                        $"Duplicate workflow {id}: {string.Join(", ", list.Select(f => Path.GetFileName(f.Path)))}";
-                continue;
-            }
-            var file = list[0];
-            if (
-                scanned.GetValueOrDefault(file.Path) == file.Version
-                && catalog.Active.GetValueOrDefault(id) == file.Version
-            )
-                continue;
             try
             {
-                await Prepare(file.Body, file.Version);
-                if (!files.Contains(file))
+                using var document = JsonDocument.Parse(list[0].Body);
+                if (Contract(document.RootElement, list[0].Version) is { } contract)
+                    candidates[list[0].Version] = contract;
+            }
+            catch (Exception e) when (DefinitionError(e)) { errors[list[0].Path] = e.Message; }
+        catalog.PendingContracts = candidates;
+        try
+        {
+            var files = store.Files();
+            foreach (var (id, list) in entries)
+            {
+                if (list.Count > 1)
                 {
-                    var previous = files.SingleOrDefault(f => f.Id == id);
-                    var draft = store.Draft(id);
-                    if (draft != null && draft.Basis == previous?.Version && MatchesDraft(file, draft))
-                        store.PublishDraft(file, draft);
-                    else
-                        store.RecordDefinition(file, true);
+                    foreach (var conflict in list)
+                        errors[conflict.Path] =
+                            $"Duplicate workflow {id}: {string.Join(", ", list.Select(f => Path.GetFileName(f.Path)))}";
+                    continue;
                 }
-                catalog.Published(file.Version);
-                catalog.Active[id] = file.Version;
-                scanned[file.Path] = file.Version;
+                var file = list[0];
+                if (
+                    scanned.GetValueOrDefault(file.Path) == file.Version
+                    && catalog.Active.GetValueOrDefault(id) == file.Version
+                )
+                    continue;
+                try
+                {
+                    if (errors.ContainsKey(file.Path)) continue;
+                    var loaded = await Prepare(file.Body, file.Version);
+                    if (!files.Contains(new WorkflowFileReference(file.Id, file.Version, file.Path)))
+                    {
+                        var previous = files.SingleOrDefault(f => f.Id == id);
+                        var draft = store.Draft(id);
+                        if (draft != null && draft.Basis == previous?.Version && MatchesDraft(file, draft))
+                            store.PublishDraft(file, draft);
+                        else
+                            store.RecordDefinition(file, true);
+                    }
+                    Remember(file.Version, loaded, imported: true);
+                    catalog.Active[id] = file.Version;
+                    scanned[file.Path] = file.Version;
+                }
+                catch (Exception e) when (DefinitionError(e))
+                {
+                    errors[file.Path] = e.Message;
+                }
             }
-            catch (Exception e) when (DefinitionError(e))
-            {
-                errors[file.Path] = e.Message;
-            }
+            foreach (var file in files)
+                if (!entries.ContainsKey(file.Id) && !errors.ContainsKey(file.Path))
+                {
+                    catalog.Active.TryRemove(file.Id, out _);
+                    scanned.Remove(file.Path);
+                    store.RemoveFile(file.Id);
+                }
         }
-        foreach (var file in files)
-            if (!entries.ContainsKey(file.Id) && !errors.ContainsKey(file.Path))
-            {
-                catalog.Active.TryRemove(file.Id, out _);
-                scanned.Remove(file.Path);
-                store.RemoveFile(file.Id);
-            }
+        finally { catalog.PendingContracts = new Dictionary<string, CallableWorkflow>(); }
+        foreach (var obsolete in scanned.Keys.Except(paths).ToArray()) scanned.Remove(obsolete);
         invalidIds = entries.Where(pair => pair.Value.Any(f => errors.ContainsKey(f.Path))).Select(pair => pair.Key).ToHashSet();
         diagnostics = errors;
     }
@@ -259,7 +318,7 @@ public sealed class WorkflowLibrary(
                     diagnostics,
                     blocks = BlockDescriptor.Available(catalog),
                     models = catalog.Models,
-                    tools = catalog.ToolGrants.Where(t => !catalog.Callables.TryGetValue(t, out var target) || catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version),
+                    tools = catalog.ActiveToolGrants.Where(t => !catalog.TryCallable(t, out var target) || catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version),
                     callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output.Schema()),
                     resources = catalog.Discover(owner).Select(r => r.Type + "/" + r.Id),
                 };
@@ -272,7 +331,7 @@ public sealed class WorkflowLibrary(
                     ? null
                     : Fields.Text(p, "published", 100);
             var legacyBody =
-                active != null && catalog.DesignFor(active) == null ? catalog.Versions[active].Body
+                active != null && catalog.DesignFor(active) == null ? catalog.Revision(active)?.Body
                 : active == null && catalog.ShowExamples && catalog.Supports(id)
                     ? File.ReadAllText(
                         Path.Combine(AppContext.BaseDirectory, "Definitions", id + ".json")
@@ -295,7 +354,7 @@ public sealed class WorkflowLibrary(
             if (action == "revision")
             {
                 var v = Fields.Text(p, "version", 100) ?? "";
-                if (!store.HistoryVersions(id).Contains(v))
+                if (!store.IsPublished(id, v))
                     throw new ApiError(404, "unknown_revision");
                 var native = store.PublishedBody(id, v);
                 var graph = catalog.DesignFor(v);
@@ -376,10 +435,11 @@ public sealed class WorkflowLibrary(
                 store.Files().SingleOrDefault(f => f.Id == id)?.Path
                 ?? Path.Combine(location.Directory, id + ".json");
             var stored = new DefinitionFile(id, version, body, path);
-            await Prepare(body, version);
+            var prepared = await Prepare(body, version);
             if (action == "try")
             {
                 store.RecordDefinition(stored, false);
+                Remember(version, prepared, imported: true);
                 return sessions.CreateSession(
                     owner,
                     id,
@@ -405,7 +465,7 @@ public sealed class WorkflowLibrary(
                 File.Delete(temp);
             }
             var published = store.PublishDraft(stored, draft);
-            catalog.Published(version);
+            Remember(version, prepared, imported: true);
             catalog.Active[id] = version;
             scanned[path] = version;
             return published;
@@ -421,4 +481,4 @@ public sealed class WorkflowLibrary(
     }
 }
 
-public sealed record WorkflowDirectory(string Directory);
+public sealed record WorkflowDirectory(string Directory, int CacheEntries = 16);

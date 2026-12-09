@@ -5,27 +5,33 @@ namespace Xin.Agent.Persistence.Sqlite;
 
 internal sealed class SqliteWorkflowDefinitions(SqliteWriteContext writer) : IWorkflowDefinitions
 {
-    public List<DefinitionFile> Files()
+    public List<WorkflowFileReference> Files()
     {
         lock (writer.Sync)
             return writer.Rows(
-                "SELECT f.id,f.version,r.body,f.path FROM workflow_files f JOIN workflow_revisions r USING(version)",
-                r => new DefinitionFile(
+                "SELECT id,version,path FROM workflow_files",
+                r => new WorkflowFileReference(
                     r.GetString(0),
                     r.GetString(1),
-                    r.GetString(2),
-                    r.GetString(3)
+                    r.GetString(2)
                 )
             );
     }
 
-    public List<(string Id, string Version, string Body)> Revisions()
+    public List<string> CallableRevisions()
     {
         lock (writer.Sync)
-            return writer.Rows(
-                "SELECT id,version,body FROM workflow_revisions",
-                r => (r.GetString(0), r.GetString(1), r.GetString(2))
-            );
+            return writer.Rows("SELECT version FROM workflow_revisions WHERE CASE WHEN json_valid(body) THEN json_type(body,'$.customProperties.xinCallable') END = 'object'", r => r.GetString(0));
+    }
+
+    public string? RevisionBody(string version)
+    {
+        lock (writer.Sync) return writer.Scalar("SELECT body FROM workflow_revisions WHERE version=$0", version) as string;
+    }
+
+    public bool IsPublished(string id, string version)
+    {
+        lock (writer.Sync) return writer.Scalar("SELECT 1 FROM workflow_history WHERE id=$0 AND version=$1", id, version) != null;
     }
 
     public void RecordDefinition(DefinitionFile file, bool published) =>

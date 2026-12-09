@@ -53,8 +53,10 @@ public interface IHumanInteractions
 
 public interface IWorkflowDefinitions
 {
-    List<DefinitionFile> Files();
-    List<(string Id, string Version, string Body)> Revisions();
+    List<WorkflowFileReference> Files();
+    List<string> CallableRevisions();
+    string? RevisionBody(string version);
+    bool IsPublished(string id, string version);
     List<string> DraftIds();
     WorkflowDraft PublishDraft(DefinitionFile file, WorkflowDraft draft);
     void RecordDefinition(DefinitionFile file, bool published);

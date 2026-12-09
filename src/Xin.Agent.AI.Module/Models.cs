@@ -1,8 +1,6 @@
 using Xin.Agent.Core;
 using Xin.Agent.Workflows;
 using Microsoft.Extensions.Configuration;
-using System.ClientModel;
-using System.ClientModel.Primitives;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,16 +8,15 @@ using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Microsoft.Extensions.AI;
-using OpenAI;
 
 namespace Xin.Agent.AI;
 
-internal sealed record Model(Resource Resource, IChatClient Client, int OutputCap, int InputCap, int ContextBytes)
+internal sealed record Model(Resource Resource, Lazy<IChatClient> Client, int OutputCap, int InputCap, int ContextBytes)
 {
     internal GuardedClient Open(string run, IResourceUse resources, IResourceAccounting accounting)
     {
         resources.RecordResource(run, Resource);
-        return new(Client, accounting, run, OutputCap, InputCap, ContextBytes);
+        return new(Client.Value, accounting, run, OutputCap, InputCap, ContextBytes);
     }
 }
 public sealed record ModelConfig(string Id, string Provider, string Model, string[] Workflows,
@@ -58,13 +55,13 @@ internal sealed class Models : IDisposable
                 p.ContextBytes < 256 || p.ContextBytes > p.InputCap - 256 || entries.ContainsKey(p.Id))
                 throw new InvalidDataException("Invalid model profile or limits");
             var provider = providers[p.Provider];
-            var (client, binding) = provider.Connect(p);
+            var (createClient, binding) = provider.Prepare(p);
             // Preserve existing checkpoint bindings for the original unmodified aliases.
             var identity = (p.Id is "default" or "review") ? $"{p.Provider}/{p.Model}/{p.OutputCap}/v1" : JsonSerializer.Serialize(p);
             identity += binding;
             var revision = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
             var resource = new Resource("model", p.Id, 1, revision, $"{p.Provider} model with {p.OutputCap} completion token limit") { Capabilities = provider.Describe(p.Model) };
-            entries.Add(p.Id, new(resource, client, p.OutputCap, p.InputCap, p.ContextBytes));
+            entries.Add(p.Id, new(resource, new Lazy<IChatClient>(createClient), p.OutputCap, p.InputCap, p.ContextBytes));
             if (!catalog.Resources.Any(r => r.Type == "provider" && r.Id == p.Provider))
                 catalog.AddResource(new Resource("provider", p.Provider, 1, "v1", "Configured inference adapter"));
             catalog.AddResource(resource);
@@ -73,7 +70,11 @@ internal sealed class Models : IDisposable
     }
 
     public Model Resolve(string alias) => entries.TryGetValue(alias, out var model) ? model : throw new InvalidOperationException("unknown_model");
-    public void Dispose() { foreach (var model in entries.Values) model.Client.Dispose(); }
+    public void Dispose()
+    {
+        foreach (var model in entries.Values)
+            if (model.Client.IsValueCreated) model.Client.Value.Dispose();
+    }
 }
 
 [Activity("Xin")]

@@ -18,6 +18,7 @@ async def exercise():
         await pilot.click("#demo")
         await until(pilot, lambda: app.ws and app.query_one("#workspace").display)
         await pilot.click("#manage")
+        await until(pilot, lambda: app.screen.query("#edit-id"))
         editor = app.screen
 
         def widget(key, typ=None):
@@ -112,6 +113,7 @@ async def exercise():
         await until(
             pilot, lambda: "completed" in str(app.query_one("#heading").content)
         )
+        await until(pilot, lambda: not app.active_run)
         assert "another-file.md" in str(app.query_one("#result").content)
 
 

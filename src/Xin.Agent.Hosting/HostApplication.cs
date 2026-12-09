@@ -24,7 +24,7 @@ public static class HostApplication
     {
 
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Xin Agent requires Linux");
-        var builder = WebApplication.CreateBuilder(args);
+        var builder = WebApplication.CreateSlimBuilder(args);
         var configuration = new ConfigurationBuilder().AddEnvironmentVariables();
         if (settings != null) configuration.AddInMemoryCollection(settings);
         var config = configuration.Build();
@@ -99,7 +99,9 @@ public static class HostApplication
         catalog.SealPolicy(catalog.Resources.SingleOrDefault(r => r.Type == "endpoint" && r.Id == "delegation")?.Revision, limits);
         var workflows = config["XIN_WORKFLOWS"];
         catalog.ShowExamples = config["XIN_EXAMPLE_WORKFLOWS"] == "1";
-        builder.Services.AddSingleton(new WorkflowDirectory(Path.GetFullPath(workflows ?? Path.Combine(directory, "workflows"))));
+        if (!int.TryParse(config["XIN_WORKFLOW_CACHE_ENTRIES"] ?? "16", out var capacity) || capacity is < 1 or > 256)
+            throw new InvalidDataException("Workflow cache capacity must be between 1 and 256");
+        builder.Services.AddSingleton(new WorkflowDirectory(Path.GetFullPath(workflows ?? Path.Combine(directory, "workflows")), capacity));
         builder.Services.AddSingleton<WorkflowLibrary>();
         var fallback = config["XIN_DEFAULT_WORKFLOW"];
 
@@ -115,20 +117,29 @@ public static class HostApplication
         telemetry.WithTracing(t => { t.AddSource(Observability.Name); if (export) t.AddOtlpExporter(); });
         telemetry.WithMetrics(m => { m.AddMeter(Observability.Name); if (export) m.AddOtlpExporter(); });
         builder.Services.AddSingleton<Elsa.Workflows.IActivityExecutionPipelineContributor, ActivityEvidence>();
-        builder.Services.AddElsa(elsa =>
-        {
-            elsa.AddActivity<Echo>();
-            elsa.AddActivity<WorkflowBlock>();
-            elsa.AddWorkflowActivities();
-            elsa.AddActivity<Inspect>();
-            elsa.AddActivity<InvokePinned>();
-            elsa.AddActivity<BudgetAvailable>();
-            elsa.AddActivity<ReadEvidence>();
-            foreach (var module in modules) module.RegisterActivities(elsa);
-            elsa.AddActivity<ReadSkill>();
-            elsa.UseWorkflowManagement(m => m.UseEntityFrameworkCore(s => s.UseSqlite(connection)));
-            elsa.UseWorkflowRuntime(m => m.UseEntityFrameworkCore(s => s.UseSqlite(connection)));
-        });
+        var elsa = builder.Services.CreateModule();
+        elsa.Configure<Elsa.Common.Features.MediatorFeature>();
+        elsa.Configure<Elsa.Workflows.Features.FlowchartFeature>();
+        elsa.Configure<Elsa.Workflows.Runtime.Features.DefaultWorkflowRuntimeFeature>();
+        elsa.UseWorkflows(w => w.WithDefaultWorkflowExecutionPipeline().WithDefaultActivityExecutionPipeline());
+        elsa.AddActivity<Elsa.Workflows.Activities.Workflow>();
+        elsa.AddActivity<Elsa.Workflows.Activities.Sequence>();
+        elsa.AddActivity<Elsa.Workflows.Activities.Parallel>();
+        elsa.AddActivity<Elsa.Workflows.Activities.If>();
+        elsa.AddActivity<Elsa.Workflows.Activities.Flowchart.Activities.Flowchart>();
+        elsa.AddActivity<Elsa.Workflows.Runtime.Activities.Event>();
+        elsa.AddActivity<Echo>();
+        elsa.AddActivity<WorkflowBlock>();
+        elsa.AddWorkflowActivities();
+        elsa.AddActivity<Inspect>();
+        elsa.AddActivity<InvokePinned>();
+        elsa.AddActivity<BudgetAvailable>();
+        elsa.AddActivity<ReadEvidence>();
+        foreach (var module in modules) module.RegisterActivities(elsa);
+        elsa.AddActivity<ReadSkill>();
+        elsa.UseWorkflowManagement(m => m.UseEntityFrameworkCore(s => s.UseSqlite(connection)));
+        elsa.UseWorkflowRuntime(m => m.UseEntityFrameworkCore(s => s.UseSqlite(connection)));
+        elsa.Apply();
         var databaseMiB = int.Parse(config["XIN_DATABASE_MIB"] ?? "512");
         builder.Services.AddSingleton<ActiveRunRegistry>();
         builder.Services.AddSingleton(sp => new RunStore(Path.Combine(directory, "xin.db"), limits, databaseMiB, catalog, sp.GetRequiredService<ActiveRunRegistry>()));

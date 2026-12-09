@@ -34,9 +34,9 @@ public sealed class InvokePinned : Activity
 
     private static CallableWorkflow Resolve(Catalog catalog, string value)
     {
-        if (catalog.Callables.TryGetValue(value, out var binding)) return binding;
+        if (catalog.TryCallable(value, out var binding)) return binding;
         if (catalog.LegacyCalls.TryGetValue(value, out var compatibility)) return compatibility;
-        var matches = catalog.Callables.Values.Where(c => c.Version == value).Take(2).ToArray();
+        var matches = catalog.MatchingContracts(value).Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : throw new InvalidDataException("expected_exact_callable_binding");
     }
 

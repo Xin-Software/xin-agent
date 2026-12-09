@@ -28,6 +28,10 @@ The automated provider checks use local fixtures and simulators. Native ARM64 re
 | L01 | User-verified live OpenAI smoke with `gpt-6-luna` in the `workspace-agent` workflow. The README turn completed with one file listing and one file read across three model calls (1,541 input tokens, 90 output). After closing and reopening the TUI, the user resumed the same session and asked which file had been summarized. The model answered `README.md` in one call (1,228 input tokens, 9 output) with zero tool calls. Counts are provider-reported usage for these two turns. Invoice cost was not measured. |
 | L02–L03 | Live external-service and representative constrained ARM64 qualification remain pending. |
 
+## Memory qualification
+
+In the matched x64 run without diagnostic attachment, five-minute RSS fell from 182.9 to 158.0 MiB for core and from 187.9 to 163.6 MiB for AI. Both remain above the initial 125 MiB objective. The x64 memory suite measures fresh readiness, 60- and 300-second idle residency, proportional memory, managed counters, workload peaks and durable suspension. Separate runs exercise 128 historical revisions and first use of a loopback HTTP model. A one-entry workflow cache test replaces a suspended child’s definition repeatedly, inspects the original revision and resumes across restart. A counting inference provider tests discovery, failure isolation, concurrent first use and host disposal. A 512-revision restart and a real SDK loopback latency comparison supplement the idle samples. Elsa EF SQLite remains the production provider. [Measurements and compatibility evidence](performance.md)
+
 ## Historical Linux x64 release measurements
 
 The sandbox-enabled suite used the published executable, temporary local storage, a loopback delegation fixture and two execution slots. Each RSS sample describes the service process. SQLite totals include WAL and shared-memory files. The resumed sample follows a restart and additional runs.
@@ -37,7 +41,7 @@ The sandbox-enabled suite used the published executable, temporary local storage
 | Core | 2.654 s | 152.8 MiB | 162.6 MiB | 2.00% | 0.105 s | 2.0 → 7.7 MiB |
 | AI with fixture | 2.948 s | 161.1 MiB | 170.4 MiB | 1.00% | 0.105 s | 2.6 → 9.2 MiB |
 
-Both first-ready RSS samples exceed the provisional 150 MiB idle target. A settled idle measurement and representative native ARM64 run remain necessary. The offline agent used two calls and the composed workflow used four. The fixture reports 24 input and 12 output tokens per call, including two cached input and one reasoning token. These counts verify accounting with deterministic data.
+Both first-ready RSS samples exceed the provisional 150 MiB idle target. The later five-minute x64 study is recorded above. A representative native ARM64 run remains outstanding. The offline agent used two calls and the composed workflow used four. The fixture reports 24 input and 12 output tokens per call, including two cached input and one reasoning token. These counts verify accounting with deterministic data.
 
 ## Independent review
 

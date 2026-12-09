@@ -5,7 +5,6 @@
   <ItemGroup>
     <ProjectReference Include="../Xin.Agent.Persistence.Sqlite/Xin.Agent.Persistence.Sqlite.csproj" />
     <ProjectReference Include="../Xin.Agent.Tools/Xin.Agent.Tools.csproj" />
-    <PackageReference Include="Elsa" Version="3.11.0" />
     <PackageReference Include="Elsa.Persistence.EFCore.Sqlite" Version="3.11.0" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />

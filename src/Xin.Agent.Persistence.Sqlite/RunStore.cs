@@ -145,7 +145,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         var id = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO runs VALUES($0,$1,$2,$3,$4,$5,'queued',$6,NULL,$7)", id, owner, input.Key,
             input.Workflow, input.Version, input.Prompt, Now(), input.SessionId);
-        if (Catalog.Legacy.Gate(input.Version) is { } gate)
+        if (Catalog.Revision(input.Version)?.Gate is { } gate)
             writer.Exec("INSERT INTO run_gates VALUES($0,$1,$2)", id, gate.Activity, gate.Kind);
         if (Catalog.SubjectGrants(owner) is { } grants) SaveScope(id, "", grants);
         writer.Exec("INSERT INTO admissions VALUES($0,$1)", id, input.Fingerprint);

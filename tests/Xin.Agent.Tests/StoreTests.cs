@@ -32,7 +32,21 @@ public sealed class StoreTests : IDisposable
         Assert.Empty(definitions.HistoryVersions("demo"));
         Assert.Equal(latest.Revision, definitions.Draft("demo")!.Revision);
         Assert.Equal(file.Version, definitions.PublishDraft(file, latest).Basis);
-        Assert.Equal(file, Assert.Single(definitions.Files()));
+        Assert.Equal(new WorkflowFileReference(file.Id, file.Version, file.Path), Assert.Single(definitions.Files()));
+        Assert.Equal(file.Body, definitions.RevisionBody(file.Version));
+    }
+
+    [Fact]
+    public void CallableRevisionIndexIncludesInactiveAndPreviewContracts()
+    {
+        var definitions = store.Definitions;
+        const string body = """{"customProperties":{"xinCallable":{}}}""";
+        definitions.RecordDefinition(new("demo", "v1", body, "demo.json"), true);
+        definitions.RecordDefinition(new("demo", "v2", "{}", "demo.json"), true);
+        definitions.RecordDefinition(new("demo", "preview", body, "demo.json"), false);
+        Assert.Equal(new[] { "preview", "v1" }, definitions.CallableRevisions().Order());
+        Assert.True(definitions.IsPublished("demo", "v1"));
+        Assert.False(definitions.IsPublished("demo", "preview"));
     }
 
     [Fact]

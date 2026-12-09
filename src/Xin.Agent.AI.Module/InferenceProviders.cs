@@ -17,7 +17,7 @@ public interface IInferenceProvider
     InferenceCapabilities Describe(string model) => new();
     string? DefaultCredential => null;
     string DefaultModel(string alias) => "";
-    (IChatClient Client, string RevisionSuffix) Connect(ModelConfig profile);
+    (Func<IChatClient> CreateClient, string RevisionSuffix) Prepare(ModelConfig profile);
 }
 
 internal sealed class FixtureProvider : IInferenceProvider
@@ -25,11 +25,11 @@ internal sealed class FixtureProvider : IInferenceProvider
     public string Id => "fixture";
     public InferenceCapabilities Describe(string model) => new("fixture", "fixture", "unsupported", "unsupported", UsageReporting: "synthetic");
     public string DefaultModel(string alias) => "fixture-" + alias;
-    public (IChatClient, string) Connect(ModelConfig profile)
+    public (Func<IChatClient>, string) Prepare(ModelConfig profile)
     {
         if (profile.CredentialEnvironment != null || profile.SimulatorPort != null)
             throw new InvalidDataException("Unexpected fixture credential or endpoint");
-        return (new FixtureClient(), "");
+        return (() => new FixtureClient(), "");
     }
 }
 
@@ -47,13 +47,13 @@ internal sealed class OllamaProvider(IConfiguration config) : ChatCompletionsPro
 {
     public string Id => "ollama";
     public InferenceCapabilities Describe(string model) => new(Streaming: "supported", UsageReporting: "reported");
-    public (IChatClient, string) Connect(ModelConfig profile)
+    public (Func<IChatClient>, string) Prepare(ModelConfig profile)
     {
         if (profile.CredentialEnvironment != null || profile.SimulatorPort != null)
             throw new InvalidDataException("Ollama requires a local endpoint without credentials");
         if (!int.TryParse(config["XIN_OLLAMA_PORT"] ?? "11434", out var port) || port is < 1 or > 65535)
             throw new InvalidDataException("Invalid XIN_OLLAMA_PORT");
-        return (Client(profile.Model, "ollama", new Uri($"http://127.0.0.1:{port}/v1/")), $"/loopback/{port}");
+        return (() => Client(profile.Model, "ollama", new Uri($"http://127.0.0.1:{port}/v1/")), $"/loopback/{port}");
     }
 }
 
@@ -62,7 +62,7 @@ internal sealed class OpenAIProvider(ProtectedValues secrets, IConfiguration con
     public string Id => "openai";
     public InferenceCapabilities Describe(string model) => new(Reasoning: model == "gpt-6-luna" ? "disabled-with-tools" : "model-dependent", Streaming: "supported", UsageReporting: "reported");
     public string DefaultCredential => "OPENAI_API_KEY";
-    public (IChatClient, string) Connect(ModelConfig profile)
+    public (Func<IChatClient>, string) Prepare(ModelConfig profile)
     {
         string key;
         Uri? endpoint = null;
@@ -82,12 +82,17 @@ internal sealed class OpenAIProvider(ProtectedValues secrets, IConfiguration con
             if (string.IsNullOrWhiteSpace(key)) throw new InvalidDataException("Missing OpenAI credential");
             secrets.Register(key);
         }
-        var client = Client(profile.Model, key, endpoint);
-        if (profile.Model == "gpt-6-luna")
-            client = client.AsBuilder().ConfigureOptions(options =>
-            {
-                if (options.Tools is { Count: > 0 }) options.Reasoning = new() { Effort = ReasoningEffort.None };
-            }).Build();
-        return (client, "");
+        return (CreateClient, "");
+
+        IChatClient CreateClient()
+        {
+            var client = Client(profile.Model, key, endpoint);
+            if (profile.Model == "gpt-6-luna")
+                client = client.AsBuilder().ConfigureOptions(options =>
+                {
+                    if (options.Tools is { Count: > 0 }) options.Reasoning = new() { Effort = ReasoningEffort.None };
+                }).Build();
+            return client;
+        }
     }
 }

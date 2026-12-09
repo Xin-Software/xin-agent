@@ -83,17 +83,6 @@
           "DistributedLock.Core": "[1.0.8, 1.1.0)"
         }
       },
-      "Elsa": {
-        "type": "Transitive",
-        "resolved": "3.11.0",
-        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
-        "dependencies": {
-          "Elsa.Api.Common": "3.11.0",
-          "Elsa.Workflows.Core": "3.11.0",
-          "Elsa.Workflows.Management": "3.11.0",
-          "Elsa.Workflows.Runtime": "3.11.0"
-        }
-      },
       "Elsa.Alterations": {
         "type": "Transitive",
         "resolved": "3.11.0",
@@ -913,7 +902,6 @@
       "xin.agent.hosting": {
         "type": "Project",
         "dependencies": {
-          "Elsa": "[3.11.0, )",
           "Elsa.Persistence.EFCore.Sqlite": "[3.11.0, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",

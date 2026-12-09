@@ -38,6 +38,7 @@ def host(state, ai, *, binary=None, args=(), crashed=False):
         XIN_RUNNER_TOKEN=secrets.token_hex(32),
         XIN_PROVIDER="fixture",
         XIN_EXECUTION_SLOTS="1",
+        XIN_WORKFLOW_CACHE_ENTRIES="1",
     )
     with (state / "service.log").open("a") as log:
         proc = subprocess.Popen([binary, *args], env=env, cwd=state, stdout=log, stderr=log)
@@ -194,6 +195,13 @@ def exercise(directory, kind, *, crash=False):
         graph["title"] = "New version"
         updated = publish(api, graph, saved["revision"])
         assert updated["basis"] != saved["basis"]
+        if kind == "Call workflow":
+            for revision_index in range(6):
+                graph["title"] = f"Review revision {revision_index}"
+                updated = publish(api, graph, updated["revision"])
+            historical = api("workflow/manage/revision", id=graph["id"], version=saved["basis"])
+            assert historical["design"]["title"] != graph["title"]
+
     if crash:
         probe = ROOT / "tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring"
         with host(directory, False, binary=probe, args=["--crash-delivery"], crashed=True) as api:

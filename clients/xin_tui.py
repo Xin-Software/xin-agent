@@ -22,6 +22,7 @@ import websocket
 from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.css.query import NoMatches
 from textual.reactive import reactive
 from textual.screen import ModalScreen
 from textual.widgets import Button, Footer, Header, Input, Label, Log, OptionList, Select, Static
@@ -471,6 +472,8 @@ class XinApp(App):
         except websocket.WebSocketBadStatusException as exc:
             self.status(f"Connection refused (HTTP {exc.status_code}). Check the service port and token.")
         except (OSError, websocket.WebSocketException, ConnectionError):
+            if not self.is_running:
+                return
             await self.disconnect()
             self.status("Connection lost or unavailable. Check the service address and reconnect.")
         except ValueError as exc:
@@ -631,13 +634,18 @@ class XinApp(App):
                 r["state"] = run["state"]
 
     def schedule_tick(self):
-        if self.ws and self.active_run and len(self.screen_stack)==1 and not getattr(self,"tick_queued",False):
+        if self.is_running and self.ws and self.active_run and len(self.screen_stack)==1 and not getattr(self,"tick_queued",False):
             self.tick_queued=self.call_later(self.tick)
 
     async def tick(self):
         self.tick_queued=False
-        if self.ws and self.active_run and len(self.screen_stack) == 1:
-            await self.guarded(lambda: self.show_run(self.run_id))
+        if self.is_running and self.ws and self.active_run and len(self.screen_stack) == 1:
+            try:
+                await self.guarded(lambda: self.show_run(self.run_id))
+            except NoMatches:
+                # Textual can unmount the screen while the final RPC reply is in flight.
+                if self.is_running:
+                    raise
 
     async def send(self):
         field = self.query_one("#prompt", Input)

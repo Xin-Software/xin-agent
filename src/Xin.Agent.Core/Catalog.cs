@@ -5,11 +5,15 @@ namespace Xin.Agent.Core;
 
 public sealed class Catalog
 {
-    internal sealed record LoadedWorkflow(string Id, string Body, WorkflowDesign? Design, bool UsesSessionModel);
-    internal ConcurrentDictionary<string, LoadedWorkflow> Versions { get; } = new();
-    internal bool Known(string version) => Versions.ContainsKey(version);
-    internal WorkflowDesign? DesignFor(string? version) =>
-        version == null ? null : Versions.GetValueOrDefault(version)?.Design;
+    internal sealed record LoadedWorkflow(string Id, string Body, WorkflowDesign? Design, bool UsesSessionModel, (string Activity, string Kind)? Gate, CallableWorkflow? Contract);
+    internal Func<string, LoadedWorkflow?> LoadRevision { get; set; } = _ => null;
+    internal Func<List<string>> CallableRevisions { get; set; } = () => [];
+    internal Func<string, CallableWorkflow?> ReadContract { get; set; } = _ => null;
+    internal Func<string, string, bool> IsPublished { get; set; } = (_, _) => false;
+    internal LoadedWorkflow? Revision(string? version) =>
+        version?.StartsWith("local-", StringComparison.Ordinal) == true ? LoadRevision(version) : null;
+    internal bool Known(string version) => Revision(version) != null;
+    internal WorkflowDesign? DesignFor(string? version) => Revision(version)?.Design;
 
     private readonly Dictionary<string, Func<JsonElement, bool>> sessionModelRules = new();
     private readonly Dictionary<string, Func<string, JsonElement, WorkflowDesign>> conversions = new();
@@ -90,10 +94,11 @@ public sealed class Catalog
 
     private HashSet<string> selectableModelWorkflows { get; } = [];
     public IEnumerable<ModelChoice> Choices(string workflow, string? version = null) => DesignFor(version ?? Active.GetValueOrDefault(workflow)) is { } graph
-        ? Models.Where(m => graph.Rows.Any(r => Activities.GetValueOrDefault(r.Kind)?.Fields.Contains("model") == true && r.Model == "session.model") && WorkflowDesign.ModelAllowed(m, workflow)) : selectableModelWorkflows.Contains(workflow) || Versions.GetValueOrDefault(version ?? Active.GetValueOrDefault(workflow) ?? "")?.UsesSessionModel == true
+        ? Models.Where(m => graph.Rows.Any(r => Activities.GetValueOrDefault(r.Kind)?.Fields.Contains("model") == true && r.Model == "session.model") && WorkflowDesign.ModelAllowed(m, workflow)) : selectableModelWorkflows.Contains(workflow) || Revision(version ?? Active.GetValueOrDefault(workflow))?.UsesSessionModel == true
         ? Models.Where(p => p.Workflows.Contains(workflow)) : [];
     private readonly HashSet<string> toolGrants = new(StringComparer.Ordinal);
-    public IEnumerable<string> ToolGrants => toolGrants.Concat(authoredCalls.Keys).Order(StringComparer.Ordinal);
+    public IEnumerable<string> ToolGrants => toolGrants.Concat(HistoricalContracts().Select(c => c.Binding)).Order(StringComparer.Ordinal);
+    internal IEnumerable<string> ActiveToolGrants => toolGrants.Concat(ActiveContracts().Select(c => c.Binding)).Order(StringComparer.Ordinal);
     public void RegisterTool(string grant)
     {
         EnsureConfigurable();
@@ -107,9 +112,32 @@ public sealed class Catalog
     }
 
     public InvocationLimits CallLimits { get; internal set; } = new();
-    public IReadOnlyDictionary<string, CallableWorkflow> Callables => callables;
+    public IReadOnlyDictionary<string, CallableWorkflow> Callables =>
+        callables.Values.Concat(HistoricalContracts()).DistinctBy(c => c.Binding).ToDictionary(c => c.Binding);
+    // A directory refresh can validate mutually referencing files before either is published.
+    internal volatile IReadOnlyDictionary<string, CallableWorkflow> PendingContracts = new Dictionary<string, CallableWorkflow>();
+    internal CallableWorkflow? ContractForVersion(string version) =>
+        PendingContracts.GetValueOrDefault(version) ?? (version.StartsWith("local-", StringComparison.Ordinal) ? ReadContract(version) : null);
+    public bool TryCallable(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CallableWorkflow? target)
+    {
+        if (callables.TryGetValue(key, out target)) return true;
+        var split = key.LastIndexOf('@');
+        if (split > 0 && key.StartsWith("workflow:", StringComparison.Ordinal) &&
+            ContractForVersion(key[(split + 1)..]) is { } candidate && candidate.Binding == key)
+        {
+            target = candidate;
+            return true;
+        }
+        return false;
+    }
+    internal bool HasTool(string key) => toolGrants.Contains(key) || TryCallable(key, out _);
+    internal IEnumerable<CallableWorkflow> MatchingContracts(string version) =>
+        callables.Values.Where(c => c.Version == version).Concat(ContractForVersion(version) is { } c ? [c] : []).DistinctBy(c => c.Binding);
+    private IEnumerable<CallableWorkflow> HistoricalContracts() =>
+        CallableRevisions().Select(ContractForVersion).OfType<CallableWorkflow>();
+    private IEnumerable<CallableWorkflow> ActiveContracts() =>
+        Active.Values.Select(ContractForVersion).OfType<CallableWorkflow>();
     private readonly ConcurrentDictionary<string, CallableWorkflow> callables = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, CallableWorkflow> authoredCalls = new(StringComparer.Ordinal);
     public IReadOnlyDictionary<string, CallableWorkflow> LegacyCalls => legacyCalls;
     private readonly Dictionary<string, CallableWorkflow> legacyCalls = new();
     public void RegisterLegacyCall(string workflow, string version, string[] grants)
@@ -129,7 +157,7 @@ public sealed class Catalog
         RegisterTool(item.Binding);
     }
 
-    internal static void ValidateCallable(CallableWorkflow item)
+    internal void ValidateCallable(CallableWorkflow item)
     {
         if (!WorkflowDesign.Identifier(item.Name) || !WorkflowDesign.Identifier(item.Workflow) ||
             string.IsNullOrEmpty(item.Version) || item.Version.Length > 128 || !item.Version.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
@@ -138,25 +166,17 @@ public sealed class Catalog
             throw new InvalidDataException("invalid_callable");
         item.Input.CheckSchema();
         item.Output.CheckSchema();
-
+        if (callables.TryGetValue(item.Binding, out var configured) && configured.Revision != item.Revision)
+            throw new InvalidDataException("callable_conflict");
     }
 
-    internal void IndexCallable(string id, string version, CallableContract contract)
+    internal bool Available(CallableWorkflow item)
     {
-        var item = new CallableWorkflow(id, id, version, contract.Description, contract.Input, contract.Output, contract.Grants);
-        ValidateCallable(item);
-        if (callables.GetOrAdd(item.Binding, item).Revision != item.Revision) throw new InvalidDataException("callable_conflict");
-        authoredCalls[item.Binding] = item;
+        if (ShowExamples && Builtins.GetValueOrDefault(item.Workflow) == item.Version) return true;
+        if (!Active.TryGetValue(item.Workflow, out var active) || !IsPublished(item.Workflow, item.Version) ||
+            Revision(item.Version)?.Id != item.Workflow) return false;
+        return ContractForVersion(item.Version)?.Binding != item.Binding || DesignFor(active)?.Callable != null;
     }
-
-    private readonly ConcurrentDictionary<string, byte> publishedVersions = new(StringComparer.Ordinal);
-    internal void Published(string version) => publishedVersions.TryAdd(version, 0);
-
-    internal bool Available(CallableWorkflow item) => (!authoredCalls.ContainsKey(item.Binding) ||
-        publishedVersions.ContainsKey(item.Version) && DesignFor(Active.GetValueOrDefault(item.Workflow))?.Callable != null) && RegisteredVersion(item);
-    private bool RegisteredVersion(CallableWorkflow item) =>
-        ShowExamples && Builtins.GetValueOrDefault(item.Workflow) == item.Version ||
-        Active.ContainsKey(item.Workflow) && publishedVersions.ContainsKey(item.Version) && Versions.TryGetValue(item.Version, out var loaded) && loaded.Id == item.Workflow;
 
     public string PolicyRevision { get; private set; } = "";
     internal void SealPolicy(string? endpoint, ExecutionLimits limits)
@@ -173,7 +193,7 @@ public sealed class Catalog
             throw new InvalidOperationException($"Resource registration failed: {resource.Type}/{resource.Id}");
     }
 
-    public IEnumerable<Resource> Discover(string owner) => Resources.Where(r => r.Capabilities is not CallableWorkflow callable || Available(callable)).Concat(authoredCalls.Values
+    public IEnumerable<Resource> Discover(string owner) => Resources.Where(r => r.Capabilities is not CallableWorkflow callable || Available(callable)).Concat(ActiveContracts()
         .Where(c => Active.GetValueOrDefault(c.Workflow) == c.Version && Available(c))
         .Select(c => new Resource("workflow", c.Name, 1, c.Revision, c.Description) { Capabilities = c })).Where(r => Permits(owner, r.Type + "/" + r.Id))
         .OrderByDescending(r => r.Type == "skill");

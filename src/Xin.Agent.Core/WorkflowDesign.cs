@@ -74,7 +74,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             return ["Give the workflow an ID, title and 1–64 blocks."];
         if (Callable != null)
         {
-            try { Catalog.ValidateCallable(new(Id, Id, "draft", Callable.Description, Callable.Input, Callable.Output, Callable.Grants)); }
+            try { catalog.ValidateCallable(new(Id, Id, "draft", Callable.Description, Callable.Input, Callable.Output, Callable.Grants)); }
             catch (InvalidDataException e) { errors.Add(e.Message); }
         }
         var ids = Rows.Select(r => r.Id).ToHashSet();
@@ -111,17 +111,17 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 )
                     Error("Model profile unavailable.");
             }
-            if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.Callables.ContainsKey(row.Tools[0])))
+            if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
                 Error("Select exactly one callable workflow.");
-            if (row.Kind == "Call workflow" && row.Tools is [var binding] && catalog.Callables.TryGetValue(binding, out var callable) && !Binding.IsMatch(row.Text))
+            if (row.Kind == "Call workflow" && row.Tools is [var binding] && catalog.TryCallable(binding, out var callable) && !Binding.IsMatch(row.Text))
             {
                 try { callable.Input.Validate(row.Text); }
                 catch (Exception e) when (e is InvalidDataException or JsonException) { Error("Literal input does not match the callable contract."); }
             }
-            if (row.Kind == "Inference" && row.Tools?.Any(t => !catalog.Callables.ContainsKey(t)) == true)
+            if (row.Kind == "Inference" && row.Tools?.Any(t => !catalog.TryCallable(t, out _)) == true)
                 Error("Inference tools must be callable workflows.");
             foreach (var tool in row.Tools ?? [])
-                if (!catalog.Activities[row.Kind].Fields.Contains("tools") || !catalog.ToolGrants.Contains(tool))
+                if (!catalog.Activities[row.Kind].Fields.Contains("tools") || !catalog.HasTool(tool))
                     Error($"Unavailable tool {tool}.");
             if (
                 row.Kind == "Set variable"

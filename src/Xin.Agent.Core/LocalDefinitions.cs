@@ -6,14 +6,12 @@ namespace Xin.Agent.Core;
 
 internal sealed class LocalDefinitions(Catalog catalog)
 {
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Activity, string Kind)> gates = new();
-    internal (string Activity, string Kind)? Gate(string version) => gates.TryGetValue(version, out var gate) ? gate : null;
-    internal void ValidateLegacy(JsonElement definition, string version)
+    internal (string Activity, string Kind)? ValidateLegacy(JsonElement definition)
     {
         Fields.Object(definition, "id", "definitionId", "name", "version", "root");
         var wait = new List<(string Activity, string Kind)>();
         Validate(definition.GetProperty("root"), [], 0, wait);
-        if (wait.Count == 1) gates[version] = wait[0];
+        return wait.Count == 1 ? wait[0] : null;
     }
 
     private void Validate(JsonElement node, HashSet<string> ids, int depth, List<(string Activity, string Kind)> waits)
