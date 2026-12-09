@@ -1,0 +1,12 @@
+{
+  "definitionId": "read-instructions",
+  "name": "Read the skill named in the input",
+  "version": 1,
+  "root": {
+    "id": "read-instructions",
+    "type": "Elsa.Sequence",
+    "activities": [
+      { "id": "load", "type": "Xin.ReadSkill", "version": 1 }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' Directory.Build.props)
+test -n "$version"
+dest="artifacts/v$version"
+mkdir -p "$dest"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+for rid in linux-x64 linux-arm64; do
+    for app in Service AI; do
+        binary="Xin.Agent.$app"
+        publish="src/$binary/bin/Release/net10.0/$rid/publish"
+        test -x "$publish/$binary"
+        name="xin-agent-${app,,}-$version-$rid"
+        root="$stage/$name"
+        mkdir -p "$root/bin" "$root/clients"
+        cp -a "$publish/." "$root/bin/"
+        cp -a docs examples deploy "$root/"
+        cp clients/xin.py clients/xin_tui.py clients/workflow_editor.py "$root/clients/"
+        tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$stage" -czf "$stage/$name.tar.gz" "$name"
+        mv "$stage/$name.tar.gz" "$dest/"
+        rm -r "$root"
+    done
+done
+(cd "$dest" && sha256sum xin-agent-*-"$version"-linux-*.tar.gz > SHA256SUMS)

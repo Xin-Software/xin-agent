@@ -1,0 +1,70 @@
+{
+  "id": "xin-classified-v1",
+  "definitionId": "classified",
+  "version": 1,
+  "root": {
+    "id": "root",
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "variables": [
+      {
+        "id": "available",
+        "name": "Available",
+        "typeName": "Boolean"
+      }
+    ],
+    "activities": [
+      {
+        "id": "check",
+        "type": "Xin.ChooseBundle",
+        "version": 1,
+        "result": {
+          "typeName": "Boolean",
+          "memoryReference": {
+            "id": "available"
+          }
+        }
+      },
+      {
+        "id": "branch",
+        "type": "Elsa.If",
+        "version": 1,
+        "condition": {
+          "typeName": "Boolean",
+          "expression": {
+            "type": "Variable",
+            "value": {
+              "id": "available",
+              "name": "Available",
+              "typeName": "Boolean"
+            }
+          }
+        },
+        "then": {
+          "id": "reviewer",
+          "version": 1,
+          "type": "Xin.Agent",
+          "modelAlias": {
+            "typeName": "String",
+            "expression": {
+              "type": "Literal",
+              "value": "review"
+            }
+          }
+        },
+        "else": {
+          "id": "primary",
+          "version": 1,
+          "type": "Xin.Agent",
+          "modelAlias": {
+            "typeName": "String",
+            "expression": {
+              "type": "Literal",
+              "value": "default"
+            }
+          }
+        }
+      }
+    ]
+  }
+}

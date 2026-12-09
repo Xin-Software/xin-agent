@@ -1,0 +1,12 @@
+{
+  "id": "parallel-v2",
+  "definitionId": "parallel",
+  "name": "parallel",
+  "version": 2,
+  "root": {
+    "id": "parallel-root",
+    "version": 1,
+    "type": "Elsa.Sequence",
+    "activities": []
+  }
+}

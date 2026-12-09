@@ -1,0 +1,8 @@
+bin/
+obj/
+
+xin-state/
+__pycache__/
+
+artifacts/
+App_Data/

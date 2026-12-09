@@ -1,0 +1,29 @@
+{
+  "definitionId": "approve-request",
+  "name": "Approve a request before echoing it",
+  "version": 1,
+  "root": {
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "id": "confirm-sequence",
+    "activities": [
+      {
+        "type": "Elsa.Event",
+        "version": 1,
+        "id": "approve-request-gate",
+        "eventName": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "xin.confirm"
+          }
+        }
+      },
+      {
+        "type": "Xin.Echo",
+        "version": 1,
+        "id": "confirm-result"
+      }
+    ]
+  }
+}

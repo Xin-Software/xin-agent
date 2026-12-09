@@ -1,0 +1,3 @@
+[
+  { "id": "reviewer", "model": "review", "skill": "review", "instructions": "Review the supplied change." }
+]

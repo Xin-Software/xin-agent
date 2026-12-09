@@ -1,0 +1,63 @@
+{
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "executable": {
+        "type": "string"
+      },
+      "arguments": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 32
+      },
+      "network": {
+        "enum": [
+          "none",
+          "whitelist",
+          "yes"
+        ]
+      },
+      "targets": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "address": {
+              "type": "string"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "address",
+            "port"
+          ]
+        },
+        "maxItems": 8
+      }
+    },
+    "additionalProperties": false,
+    "required": [
+      "name",
+      "executable",
+      "arguments",
+      "network"
+    ]
+  },
+  "maxItems": 16,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,30 @@
+{
+  "id": "xin-wait-event-v1",
+  "definitionId": "wait-event",
+  "name": "Wait for wait-event",
+  "version": 1,
+  "root": {
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "id": "confirm-sequence",
+    "activities": [
+      {
+        "type": "Elsa.Event",
+        "version": 1,
+        "id": "wait-event",
+        "eventName": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "xin.wait-event"
+          }
+        }
+      },
+      {
+        "type": "Xin.Echo",
+        "version": 1,
+        "id": "confirm-result"
+      }
+    ]
+  }
+}

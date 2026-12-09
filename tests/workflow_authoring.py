@@ -1,0 +1,375 @@
+# /// script
+# dependencies = ["websocket-client==1.9.0"]
+# ///
+"""Exercise workflow publication and revision loops against an isolated AI fixture host."""
+
+import os
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import uuid
+
+import websocket
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "clients"))
+from xin import request
+
+
+def route(key, label, to, value=None):
+    return dict(id=key, label=label, to=to, value=value)
+
+
+def row(key, kind, text, routes):
+    return dict(id=key, title=key.title(), kind=kind, text=text, routes=routes)
+
+
+def reviewer():
+    return dict(
+        id="document-review",
+        title="Document review",
+        start="filename",
+        rows=[
+            row(
+                "filename",
+                "Text input",
+                "Which file?",
+                [route("done", "Done", "review")],
+            ),
+            row(
+                "review",
+                "Agent",
+                "Review {{filename.answer}}: {{input}}",
+                [route("done", "Done", "decision")],
+            ),
+            row(
+                "decision",
+                "Choice",
+                "Review findings: {{review.result}}",
+                [
+                    route("accept", "Accept", "$finish", "{{review.result}}"),
+                    route("revise", "Revise", "feedback"),
+                ],
+            ),
+            row(
+                "feedback",
+                "Text input",
+                "What should change?",
+                [route("done", "Done", "review")],
+            ),
+        ],
+    )
+
+
+def exercise(state):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    runner, operator = secrets.token_hex(32), secrets.token_hex(32)
+    env = dict(
+        os.environ,
+        XIN_STATE=str(state),
+        XIN_PORT=str(port),
+        XIN_PROVIDER="fixture",
+        XIN_RUNNER_TOKEN=runner,
+        XIN_OPERATOR_TOKEN=operator,
+        XIN_EXAMPLE_WORKFLOWS="0",
+        XIN_WORKFLOWS=str(state / "workflows"),
+    )
+    binary = ROOT / "src/Xin.Agent.AI/bin/Debug/net10.0/Xin.Agent.AI"
+
+    def start():
+        with (state / "service.log").open("a") as log:
+            process = subprocess.Popen(
+                [binary], env=env, cwd=state, stdout=log, stderr=subprocess.STDOUT
+            )
+        for _ in range(200):
+            try:
+                urllib.request.urlopen(
+                    f"http://127.0.0.1:{port}/health/ready", timeout=0.3
+                ).close()
+                return process
+            except OSError:
+                if process.poll() is not None:
+                    raise RuntimeError((state / "service.log").read_text())
+                time.sleep(0.1)
+        process.kill()
+        process.wait()
+        raise AssertionError("Host failed to become ready")
+
+    proc = start()
+    try:
+        sockets = []
+
+        def connect(token):
+            ws = websocket.create_connection(
+                f"ws://127.0.0.1:{port}/v1/ws",
+                suppress_origin=True,
+                header=["Authorization: Bearer " + token],
+            )
+            sockets.append(ws)
+            request(ws, "initialize", {})
+            return lambda method, **args: request(ws, method, args)
+
+        op, run = connect(operator), connect(runner)
+        assert run("workflow/list") == []
+        try:
+            run("workflow/manage/list")
+        except ValueError as e:
+            assert "operator_required" in str(e)
+        else:
+            raise AssertionError("Runner accessed the editor")
+        graph = reviewer()
+        name = graph["id"]
+        draft = op("workflow/manage/save", id=name, revision=0, design=graph)
+        assert (
+            op("workflow/manage/check", id=name, revision=draft["revision"])["errors"]
+            == []
+        )
+        try:
+            op("workflow/manage/save", id=name, revision=0, design=graph)
+        except ValueError as error:
+            assert "changed" in str(error)
+        else:
+            raise AssertionError("A stale draft overwrote a newer save")
+        invalid = reviewer()
+        invalid["rows"][1]["text"] = "{{feedback.answer}}"
+        invalid["id"] = "invalid-binding"
+        bad = op("workflow/manage/save", id=invalid["id"], revision=0, design=invalid)
+        assert any(
+            "every incoming route" in e
+            for e in op(
+                "workflow/manage/check", id=invalid["id"], revision=bad["revision"]
+            )["errors"]
+        )
+        op("workflow/manage/publish", id=name, revision=draft["revision"])
+        session = run("session/start", workflow=name)
+        rid = run(
+            "run/submit",
+            sessionId=session["sessionId"],
+            input={"prompt": "README.md"},
+            idempotencyKey="turn",
+        )["runId"]
+        for choice in ["Revise", "More detail", "Accept"]:
+            for _ in range(160):
+                decisions = run("interaction/list", runId=rid)
+                pending = next((i for i in decisions if i["state"] == "pending"), None)
+                if pending:
+                    break
+                current = run("run/get", runId=rid)
+                assert current["state"] not in ("completed", "uncertain", "failed"), (
+                    current,
+                    run("execution/trace", runId=rid),
+                )
+                time.sleep(0.05)
+            else:
+                raise AssertionError("No pending decision")
+            if choice == "More detail":
+                for ws in sockets:
+                    ws.close()
+                sockets.clear()
+                proc.terminate()
+                proc.wait(timeout=20)
+                proc = start()
+                op, run = connect(operator), connect(runner)
+                saved = run("interaction/list", runId=rid)
+                assert pending["interactionId"] in [
+                    i["interactionId"] for i in saved if i["state"] == "pending"
+                ]
+            run(
+                "interaction/respond",
+                interactionId=pending["interactionId"],
+                expectedRevision=1,
+                response=choice,
+                idempotencyKey=uuid.uuid4().hex,
+            )
+        for _ in range(160):
+            current = run("run/get", runId=rid)
+            if current["state"] == "completed":
+                break
+            time.sleep(0.05)
+        assert "More detail" in (current["result"] or ""), current
+        assert (
+            len(
+                [
+                    e
+                    for e in run("execution/trace", runId=rid)
+                    if e["type"] == "block.routed" and e["activityId"] == "review"
+                ]
+            )
+            == 2
+        )
+        # Both branches suspend independently. Only the join can produce a reply.
+        parallel = dict(
+            id="parallel-check",
+            title="Parallel check",
+            start="split",
+            rows=[
+                row(
+                    "split",
+                    "Parallel",
+                    "",
+                    [route("left", "Left", "left"), route("right", "Right", "right")],
+                ),
+                row(
+                    "left",
+                    "Text input",
+                    "Documentation?",
+                    [route("done", "Done", "combine")],
+                ),
+                row("right", "Text input", "Code?", [route("done", "Done", "combine")]),
+                row(
+                    "combine",
+                    "Inference",
+                    "{{left.answer}} + {{right.answer}}",
+                    [route("done", "Done", "$finish", "{{combine.result}}")],
+                ),
+            ],
+        )
+        key = parallel["id"]
+        d = op("workflow/manage/save", id=key, revision=0, design=parallel)
+        live = op("workflow/manage/publish", id=key, revision=d["revision"])
+        pr = run("run/submit", workflow=key, idempotencyKey="parallel")["runId"]
+        for _ in range(120):
+            pending = [
+                q for q in run("interaction/list", runId=pr) if q["state"] == "pending"
+            ]
+            if len(pending) == 2:
+                break
+            time.sleep(0.05)
+        assert len(pending) == 2, run("execution/trace", runId=pr)
+        for q in pending:
+            run(
+                "interaction/respond",
+                interactionId=q["interactionId"],
+                expectedRevision=1,
+                response=q["title"],
+                idempotencyKey=q["interactionId"],
+            )
+        for _ in range(150):
+            final = run("run/get", runId=pr)
+            if final["state"] == "completed":
+                break
+            time.sleep(0.05)
+        assert final["result"] == "fixture: Left + Right", final
+        # A failed upstream leg leaves its consumer blocked; the other leg still finishes.
+        failing = dict(
+            id="failed-leg",
+            title="Independent reviews",
+            start="split",
+            rows=[
+                parallel["rows"][0],
+                dict(
+                    row(
+                        "left",
+                        "Set variable",
+                        "invalid number",
+                        [route("done", "Done", "combine")],
+                    ),
+                    variable="count",
+                    op="add",
+                ),
+                parallel["rows"][2],
+                parallel["rows"][3],
+            ],
+        )
+        d = op("workflow/manage/save", id=failing["id"], revision=0, design=failing)
+        op("workflow/manage/publish", id=failing["id"], revision=d["revision"])
+        failed_run = run(
+            "run/submit", workflow=failing["id"], idempotencyKey="failure"
+        )["runId"]
+        for _ in range(150):
+            available = run("interaction/list", runId=failed_run)
+            if available:
+                break
+            time.sleep(0.05)
+        question = available[0]
+        run(
+            "interaction/respond",
+            interactionId=question["interactionId"],
+            expectedRevision=1,
+            response="done",
+            idempotencyKey="independent-answer",
+        )
+        for _ in range(150):
+            failed = run("run/get", runId=failed_run)
+            if failed["state"] == "failed":
+                break
+            time.sleep(0.05)
+        assert failed["state"] == "failed", failed
+        assert run("usage/get", runId=failed_run)["calls"] == 0
+        trace = run("execution/trace", runId=failed_run)
+        assert any(
+            e["type"] == "block.failed" and e["activityId"] == "left" for e in trace
+        )
+        assert any(
+            e["type"] == "block.blocked" and e["activityId"] == "combine" for e in trace
+        )
+        assert any(
+            e["type"] == "block.routed" and e["activityId"] == "right" for e in trace
+        )
+        sample = state / "workflows" / "chat.json"
+        sample.write_bytes((ROOT / "examples/ai-workflows/chat.json").read_bytes())
+        assert "chat" in op("workflow/manage/list")["workflows"]
+        # Invalid disk updates retain the last good definition; removal hides it.
+        path = state / "workflows" / (key + ".json")
+        body = path.read_text()
+        path.write_text("{")
+        assert any(w["name"] == key for w in run("workflow/list"))
+        assert op("workflow/manage/list")["diagnostics"]
+        path.write_text(body.replace("Parallel check", "Edited on server"))
+        refreshed = op("workflow/manage/get", id=key)
+        assert refreshed["published"] != live["basis"]
+        try:
+            op(
+                "workflow/manage/publish",
+                id=key,
+                revision=live["revision"],
+                published=live["basis"],
+            )
+        except ValueError as e:
+            assert "changed" in str(e)
+        else:
+            raise AssertionError("File edit was overwritten")
+        path.write_text(body)
+        op(
+            "workflow/manage/unpublish",
+            id=key,
+            revision=live["revision"],
+            published=live["basis"],
+        )
+        assert not any(w["name"] == key for w in run("workflow/list"))
+        assert op("workflow/manage/get", id=key)["draft"]
+        # A session pins its version even after an operator unpublishes it.
+        pub = op("workflow/manage/get", id=name)
+        op(
+            "workflow/manage/unpublish",
+            id=name,
+            revision=pub["draft"]["revision"],
+            published=pub["published"],
+        )
+        assert (
+            run(
+                "run/submit",
+                sessionId=session["sessionId"],
+                input={"prompt": "next"},
+                idempotencyKey="next",
+            )["workflowVersion"]
+            == session["workflowVersion"]
+        )
+    finally:
+        for ws in locals().get("sockets", []):
+            ws.close()
+        proc.terminate()
+        proc.wait(timeout=20)
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as state:
+        exercise(Path(state))
+    print("Workflow authoring acceptance passed")

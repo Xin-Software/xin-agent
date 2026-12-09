@@ -1,0 +1,77 @@
+{
+  "type": "object",
+  "properties": {
+    "origin": {
+      "type": "string"
+    },
+    "create": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "result": {
+      "type": "string"
+    },
+    "idField": {
+      "type": "string"
+    },
+    "stateField": {
+      "type": "string"
+    },
+    "resultField": {
+      "type": "string"
+    },
+    "completeState": {
+      "type": "string"
+    },
+    "failedState": {
+      "type": "string"
+    },
+    "humanOnlyState": {
+      "type": "string"
+    },
+    "checkpointField": {
+      "type": "string"
+    },
+    "tokenEnvironment": {
+      "type": "string"
+    },
+    "idempotentCreate": {
+      "type": "boolean"
+    },
+    "inputState": {
+      "type": "string"
+    },
+    "respond": {
+      "type": "string"
+    },
+    "cancel": {
+      "type": "string"
+    },
+    "cancelledState": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "origin",
+    "create",
+    "status",
+    "result",
+    "idField",
+    "stateField",
+    "resultField",
+    "completeState",
+    "failedState"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "dependentRequired": {
+    "cancel": [
+      "cancelledState"
+    ],
+    "cancelledState": [
+      "cancel"
+    ]
+  }
+}

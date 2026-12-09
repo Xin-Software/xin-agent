@@ -1,0 +1,22 @@
+{
+  "id": "xin-routed-v1",
+  "definitionId": "routed",
+  "version": 1,
+  "root": {
+    "id": "root",
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "activities": [
+      {
+        "id": "select",
+        "type": "Xin.SelectResources",
+        "version": 1
+      },
+      {
+        "id": "consume",
+        "type": "Xin.Agent",
+        "version": 1
+      }
+    ]
+  }
+}

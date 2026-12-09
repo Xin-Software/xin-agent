@@ -1,0 +1,11 @@
+{
+  "id": "xin-live-agent-v1",
+  "definitionId": "live-agent",
+  "name": "Agent with tool confirmation",
+  "version": 1,
+  "root": {
+    "type": "Xin.ApprovalAgent",
+    "id": "agent-result",
+    "version": 1
+  }
+}

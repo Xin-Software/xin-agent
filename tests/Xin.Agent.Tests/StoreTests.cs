@@ -1,0 +1,207 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Xin.Agent.Service;
+using Xunit;
+
+namespace Xin.Agent.Tests;
+
+public sealed class StoreTests : IDisposable
+{
+    private readonly DirectoryInfo dir = Directory.CreateTempSubdirectory();
+    private readonly RunStore store;
+    public StoreTests() => store = new RunStore(Path.Combine(dir.FullName, "store.db"));
+    public void Dispose()
+    {
+        store.Dispose();
+        dir.Delete(true);
+    }
+
+    private Run Admit(string key = "test") => store.Admit("owner", new Submission("echo", "xin-echo-v1", "hello", key, null, key));
+
+    [Fact]
+    public async Task ConcurrentAttemptsNeverReserveTheSameRemainingCapacity()
+    {
+        var id = Admit().RunId;
+        store.Next();
+        var calls = await Task.WhenAll(Enumerable.Range(0, 32).Select(_ => Task.Run(() =>
+        {
+            try
+            {
+                var key = store.Reserve(id, 16384, 256);
+                Assert.True(store.Settle(id, key, 16, 4, 3, 2));
+                return 1;
+            }
+            catch (InvalidOperationException) { return 0; }
+        })));
+        Assert.InRange(calls.Sum(), 1, 4);
+        var usage = store.GetUsage("owner", id);
+        Assert.Equal(calls.Sum(), usage.Calls);
+        Assert.Equal(usage.Calls * 256, usage.ReservedOutput);
+        Assert.Equal(usage.Calls * 3, usage.ReportedCachedInput);
+        Assert.Equal(usage.Calls * 2, usage.ReportedReasoning);
+    }
+
+    [Fact]
+    public void OvershootBlocksSubsequentProviderAttempts()
+    {
+        var id = Admit().RunId;
+        store.Next();
+        var attempt = store.Reserve(id, 50, 15);
+        Assert.False(store.Settle(id, attempt, 51, 14));
+        Assert.Throws<InvalidOperationException>(() => store.Reserve(id, 50, 15));
+        Assert.Equal(1, store.GetUsage("owner", id).Unsettled);
+    }
+
+    [Fact]
+    public void IdenticalPayloadStillResolvesAfterDefaultChanges()
+    {
+        store.SetDefault("owner", "echo");
+        using var doc = JsonDocument.Parse("""{"input":{"prompt":"test"},"idempotencyKey":"abc"}""");
+        Submission Parse() => Submission.Parse(doc.RootElement, null, null, store, "owner");
+        var run = store.Admit("owner", Parse());
+        store.SetDefault("owner", "confirm");
+        Assert.Equal(run.RunId, store.Admit("owner", Parse()).RunId);
+        Assert.Throws<ApiError>(() => store.Get("another", run.RunId));
+    }
+
+    [Fact]
+    public void JournalReportsAnExplicitReplayGapAndPreservesFullTrace()
+    {
+        var id = Admit().RunId;
+        for (var i = 0; i < 140; i++)
+            store.RecordActivity(id, "activity", i.ToString(), "activity.completed");
+        Assert.Equal(14, Assert.Throws<ReplayGap>(() => store.Events("owner", id, 0)).EarliestSequence);
+        Assert.Equal(14, store.Events("owner", id, 13)[0].Sequence);
+        Assert.Equal(1, store.Events("owner", id, 0, replay: false)[0].Sequence);
+    }
+
+    [Fact]
+    public void DecisionAndCancelHaveOneWinner()
+    {
+        var id = Admit().RunId;
+        var run = store.Next()!.Value.Run;
+        store.Observe(run, "suspended");
+        var i = store.Interactions("owner").Single();
+        store.Cancel("owner", id);
+        Assert.Throws<ApiError>(() => store.Respond("owner", "owner", i.InteractionId, "approve", 1, "decision"));
+        Assert.Equal("cancelled", store.Interactions("owner").Single().State);
+    }
+
+    [Fact]
+    public void FailingJournalWriteRollsBackAdmission()
+    {
+        using var connection = new SqliteConnection("Data Source=" + Path.Combine(dir.FullName, "store.db"));
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "CREATE TRIGGER journal_fault BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT,'fault'); END;";
+        command.ExecuteNonQuery();
+        Assert.Throws<SqliteException>(() => Admit());
+        Assert.Empty(store.List("owner"));
+        command.CommandText = "DROP TRIGGER journal_fault";
+        command.ExecuteNonQuery();
+        Assert.Equal("queued", Admit().State);
+    }
+
+    [Fact]
+    public void FullDatabasePreservesEarlierAdmissionsAndRejectsPartialWrites()
+    {
+        using var bounded = new RunStore(Path.Combine(dir.FullName, "bounded.db"), databaseMiB: 1);
+        var payload = new string('x', 8192);
+        Run? first = null;
+        var admitted = 0;
+        for (; admitted < 256; admitted++)
+        {
+            var key = $"request-{admitted}";
+            var input = new Submission("echo", "xin-echo-v1", payload, key, null, key);
+            try
+            {
+                var run = bounded.Admit("owner", input);
+                first ??= run;
+            }
+            catch (SqliteException error) when (error.SqliteErrorCode == 13)
+            {
+                Assert.Null(bounded.Prior("owner", key, key));
+                break;
+            }
+        }
+        Assert.InRange(admitted, 1, 255);
+        Assert.Equal(first!.RunId, bounded.Prior("owner", "request-0", "request-0")!.RunId);
+        Assert.Single(bounded.Events("owner", first.RunId, 0));
+    }
+
+    [Fact]
+    public void QueuedAdmissionReopensBeforeAnyAcknowledgmentOrDispatch()
+    {
+        var path = Path.Combine(dir.FullName, "crash.db");
+        var submitted = new Submission("echo", "xin-echo-v1", "safe", "retry", null, "fingerprint");
+        Run initial;
+        using (var first = new RunStore(path)) initial = first.Admit("runner", submitted);
+        using var recovered = new RunStore(path);
+        Assert.Equal(initial.RunId, recovered.Admit("runner", submitted).RunId);
+        Assert.Equal(initial.RunId, recovered.Next()!.Value.Run.RunId);
+        Assert.Null(recovered.Next());
+    }
+
+    [Fact]
+    public void VersionOneRunSurvivesMigrationAndSingleWriterRecovery()
+    {
+        var path = Path.Combine(dir.FullName, "old.db");
+        using (var old = new SqliteConnection("Data Source=" + path))
+        {
+            old.Open();
+            using var command = old.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE runs(id TEXT PRIMARY KEY,owner TEXT,key TEXT,workflow TEXT,version TEXT,prompt TEXT,state TEXT,created TEXT,result TEXT,UNIQUE(owner,key));
+                CREATE TABLE journal(run TEXT,seq INTEGER,occurred TEXT,type TEXT,PRIMARY KEY(run,seq));
+                CREATE TABLE interactions(id TEXT PRIMARY KEY,run TEXT UNIQUE,revision INTEGER,state TEXT,expires TEXT,response TEXT,key TEXT,actor TEXT);
+                INSERT INTO runs VALUES('prior','runner','key','echo','xin-echo-v1','hello','completed','2026-01-01','hello');
+                INSERT INTO journal VALUES('prior',1,'2026-01-01','execution.completed');
+                PRAGMA user_version=1;
+                """;
+            command.ExecuteNonQuery();
+        }
+        using var migrated = new RunStore(path);
+        Assert.Equal("hello", migrated.Get("runner", "prior").Result);
+        Assert.Single(migrated.Events("runner", "prior", 0));
+        Assert.Null(migrated.Get("runner", "prior").SessionId);
+    }
+
+    [Fact]
+    public void DuplicateLocalCallsShareOneToolBudget()
+    {
+        using var db = new RunStore(Path.Combine(dir.FullName, "limit.db"), new ExecutionLimits(Tools: 1));
+        var run = db.Admit("owner", new Submission("echo", "xin-echo-v1", "x", "key", null, "fp"));
+        db.Next();
+        var call = db.BeginLocalCall(run.RunId);
+        db.EndLocalCall(run.RunId, call, true);
+        Assert.Throws<InvalidOperationException>(() => db.BeginLocalCall(run.RunId));
+        Assert.Throws<InvalidOperationException>(() => db.ServiceName(run.RunId));
+    }
+
+    [Fact]
+    public void DecisionExpiryIsCheckedBeforeTheWorkerSweep()
+    {
+        var id = Admit().RunId;
+        store.Observe(store.Next()!.Value.Run, "suspended");
+        using var connection = new SqliteConnection("Data Source=" + Path.Combine(dir.FullName, "store.db"));
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE interactions SET expires='2000-01-01T00:00:00.0000000+00:00'";
+        command.ExecuteNonQuery();
+        var i = store.Interactions("owner").Single();
+        Assert.Throws<ApiError>(() => store.Respond("owner", "owner", i.InteractionId, "approve", 1, "late"));
+        store.Release(id);
+        Assert.Equal("cancelling", store.Next()!.Value.Run.State);
+        Assert.Equal("expired", store.Interactions("owner").Single().State);
+    }
+
+    [Fact]
+    public void SkillLoaderRejectsSymlinkedContent()
+    {
+        var skill = Directory.CreateDirectory(Path.Combine(dir.FullName, "skills", "test"));
+        var outside = Path.Combine(dir.FullName, "outside");
+        File.WriteAllText(outside, "---\nname: test\ndescription: x\n---\nbody");
+        File.CreateSymbolicLink(Path.Combine(skill.FullName, "SKILL.md"), outside);
+        Assert.Throws<InvalidDataException>(() => new Skills(skill.Parent!.FullName));
+    }
+}

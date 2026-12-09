@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "calls": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "cumulativeInput": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1048576
+    },
+    "cumulativeOutput": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16384
+    },
+    "activities": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 512
+    },
+    "tools": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "runAgeSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "providerSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 120
+    }
+  },
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

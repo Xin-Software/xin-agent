@@ -1,0 +1,56 @@
+{
+  "id": "xin-budget-review-v1",
+  "definitionId": "budget-review",
+  "version": 1,
+  "root": {
+    "id": "root",
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "variables": [
+      {
+        "id": "available",
+        "name": "Available",
+        "typeName": "Boolean"
+      }
+    ],
+    "activities": [
+      {
+        "id": "check",
+        "type": "Xin.BudgetAvailable",
+        "version": 1,
+        "result": {
+          "typeName": "Boolean",
+          "memoryReference": {
+            "id": "available"
+          }
+        }
+      },
+      {
+        "id": "branch",
+        "type": "Elsa.If",
+        "version": 1,
+        "condition": {
+          "typeName": "Boolean",
+          "expression": {
+            "type": "Variable",
+            "value": {
+              "id": "available",
+              "name": "Available",
+              "typeName": "Boolean"
+            }
+          }
+        },
+        "then": {
+          "id": "infer",
+          "type": "Xin.Inference",
+          "version": 1
+        },
+        "else": {
+          "id": "evidence",
+          "type": "Xin.ReadEvidence",
+          "version": 1
+        }
+      }
+    ]
+  }
+}

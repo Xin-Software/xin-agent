@@ -1,0 +1,11 @@
+{
+  "id": "xin-local-v1",
+  "definitionId": "local",
+  "name": "Workspace tools",
+  "version": 1,
+  "root": {
+    "type": "Xin.LocalTool",
+    "version": 1,
+    "id": "local-result"
+  }
+}

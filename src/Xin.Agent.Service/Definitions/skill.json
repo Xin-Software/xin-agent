@@ -1,0 +1,7 @@
+{
+  "id": "xin-skill-v1",
+  "definitionId": "skill",
+  "name": "Read a registered skill",
+  "version": 1,
+  "root": { "type": "Xin.ReadSkill", "version": 1, "id": "skill-result" }
+}

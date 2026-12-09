@@ -1,0 +1,62 @@
+{
+  "id": "xin-parallel-review-v1",
+  "definitionId": "parallel-review",
+  "version": 1,
+  "root": {
+    "id": "root",
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "activities": [
+      {
+        "id": "fork",
+        "type": "Elsa.Parallel",
+        "version": 1,
+        "activities": [
+          {
+            "id": "draft",
+            "type": "Xin.Inference",
+            "version": 1,
+            "modelAlias": {
+              "typeName": "String",
+              "expression": {
+                "type": "Literal",
+                "value": "default"
+              }
+            },
+            "outputName": {
+              "typeName": "String",
+              "expression": {
+                "type": "Literal",
+                "value": "draft"
+              }
+            }
+          },
+          {
+            "id": "review",
+            "type": "Xin.Inference",
+            "version": 1,
+            "modelAlias": {
+              "typeName": "String",
+              "expression": {
+                "type": "Literal",
+                "value": "review"
+              }
+            },
+            "outputName": {
+              "typeName": "String",
+              "expression": {
+                "type": "Literal",
+                "value": "review"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "join",
+        "type": "Xin.CollectResults",
+        "version": 1
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "xin-tool-loop-v1",
+  "definitionId": "tool-loop",
+  "version": 1,
+  "root": {
+    "id": "tool-loop",
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "activities": [
+      {
+        "id": "ProposeTool",
+        "type": "Xin.ProposeTool",
+        "version": 1
+      },
+      {
+        "id": "ExecuteTool",
+        "type": "Xin.ExecuteTool",
+        "version": 1
+      },
+      {
+        "id": "CompleteTool",
+        "type": "Xin.CompleteTool",
+        "version": 1
+      }
+    ]
+  }
+}

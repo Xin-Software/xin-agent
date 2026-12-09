@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/spikes/">
+    <Project Path="spikes/AgentQualification/AgentQualification.csproj" />
+    <Project Path="spikes/WorkflowHost/WorkflowHost.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Xin.Agent.AI/Xin.Agent.AI.csproj" />
+    <Project Path="src/Xin.Agent.Service/Xin.Agent.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Xin.Agent.Tests/Xin.Agent.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,9 @@
+{
+  "calls": 8,
+  "cumulativeInput": 131072,
+  "cumulativeOutput": 8192,
+  "activities": 128,
+  "tools": 8,
+  "runAgeSeconds": 3600,
+  "providerSeconds": 60
+}

@@ -1,0 +1,79 @@
+{
+  "id": "parallel-v1",
+  "definitionId": "parallel",
+  "name": "parallel",
+  "version": 1,
+  "root": {
+    "id": "sequence-root",
+    "version": 1,
+    "type": "Elsa.Sequence",
+    "activities": [
+      {
+        "id": "select",
+        "version": 1,
+        "type": "Qualification.SelectResource",
+        "result": {
+          "memoryReference": {
+            "id": "selected"
+          },
+          "typeName": "ResourceReference"
+        }
+      },
+      {
+        "id": "parallel-root",
+        "version": 1,
+        "type": "Elsa.Parallel",
+        "activities": [
+          {
+            "id": "left-gate",
+            "version": 1,
+            "type": "Elsa.Event",
+            "eventName": {
+              "typeName": "String",
+              "expression": {
+                "type": "Literal",
+                "value": "qualification.left"
+              }
+            }
+          },
+          {
+            "id": "right-gate",
+            "version": 1,
+            "type": "Elsa.Event",
+            "eventName": {
+              "typeName": "String",
+              "expression": {
+                "type": "Literal",
+                "value": "qualification.right"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "read",
+        "version": 1,
+        "type": "Qualification.ReadResource",
+        "reference": {
+          "typeName": "ResourceReference",
+          "expression": {
+            "type": "Variable",
+            "value": {
+              "id": "selected",
+              "name": "Selected",
+              "typeName": "ResourceReference"
+            }
+          }
+        }
+      }
+    ],
+    "variables": [
+      {
+        "id": "selected",
+        "name": "Selected",
+        "typeName": "ResourceReference",
+        "storageDriverTypeName": "Elsa.Workflows.Services.WorkflowStorageDriver, Elsa.Workflows.Core"
+      }
+    ]
+  }
+}

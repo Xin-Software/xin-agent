@@ -1,0 +1,12 @@
+{
+  "origin": "http://127.0.0.1:8089",
+  "create": "/tasks",
+  "status": "/tasks/{id}",
+  "result": "/tasks/{id}/result",
+  "idField": "id",
+  "stateField": "status",
+  "resultField": "value",
+  "completeState": "done",
+  "failedState": "failed",
+  "idempotentCreate": true
+}

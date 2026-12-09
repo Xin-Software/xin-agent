@@ -1,0 +1,18 @@
+{
+  "id": "xin-workspace-agent-v1",
+  "definitionId": "workspace-agent",
+  "name": "agent",
+  "version": 1,
+  "root": {
+    "type": "Xin.Agent",
+    "id": "agent-result",
+    "version": 1,
+    "workspaceAccess": {
+      "typeName": "String",
+      "expression": {
+        "type": "Literal",
+        "value": "read"
+      }
+    }
+  }
+}

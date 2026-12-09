@@ -1,0 +1,11 @@
+{
+  "id": "xin-agent-v1",
+  "definitionId": "agent",
+  "name": "agent",
+  "version": 1,
+  "root": {
+    "type": "Xin.Agent",
+    "id": "agent-result",
+    "version": 1
+  }
+}

@@ -1,0 +1,124 @@
+# /// script
+# dependencies = ["textual==8.2.8","websocket-client==1.9.0"]
+# ///
+"""Compose, try, and publish a reviewer via the Textual controls."""
+
+import asyncio
+import os
+import tempfile
+from unittest.mock import patch
+
+from textual.widgets import Input, Select, TextArea, Button, OptionList
+from tui_smoke import XinApp, until
+
+
+async def exercise():
+    app = XinApp()
+    async with app.run_test(size=(120, 42)) as pilot:
+        await pilot.click("#demo")
+        await until(pilot, lambda: app.ws and app.query_one("#workspace").display)
+        await pilot.click("#manage")
+        editor = app.screen
+
+        def widget(key, typ=None):
+            return (
+                editor.query_one("#edit-" + key, typ)
+                if typ
+                else editor.query_one("#edit-" + key)
+            )
+
+        async def press(key):
+            widget(key, Button).press()
+            await pilot.pause(0.15)
+
+        async def select(key, value):
+            widget(key, Select).value = value
+            await pilot.pause(0.12)
+
+        async def append(kind, title, prompt):
+            await select("kind", kind)
+            await press("append")
+            widget("block-title", Input).value = title
+            widget("text", TextArea).text = prompt
+            await pilot.pause(0.6)
+            return editor.row["id"]
+
+        widget("id", Input).value = "editor-review"
+        await press("create")
+        name = await append("Text input", "Filename", "Which file?")
+        agent = await append(
+            "Agent", "Review", "Review {{" + name + ".answer}}: {{input}}"
+        )
+        decision = await append("Choice", "Review findings", "{{" + agent + ".result}}")
+        widget("label", Input).value = "Accept"
+        widget("value", Input).value = "{{" + agent + ".result}}"
+        await select("route", editor.row["routes"][1]["id"])
+        widget("label", Input).value = "Revise"
+        feedback = await append("Text input", "Feedback", "What should change?")
+        await select("target", agent)
+        listing = widget("rows", OptionList)
+        listing.highlighted = listing.get_option_index(decision)
+        listing.action_select()
+        await pilot.pause()
+        await select("route", editor.row["routes"][1]["id"])
+        await select("target", feedback)
+        await press("check")
+        assert "Valid workflow" in str(editor.query_one("#edit-state").content), (
+            editor.query_one("#edit-state").content
+        )
+        await press("try")
+        app.screen.query_one("#proceed", Button).press()
+        await until(pilot, lambda: bool(app.preview and app.session_id))
+        app.query_one("#prompt", Input).value = "README.md"
+        app.query_one("#send", Button).press()
+        for reply in ["Revise", "Look more closely", "Accept"]:
+            await until(
+                pilot,
+                lambda: (
+                    app.decision
+                    and (
+                        reply in app.decision["options"] or not app.decision["options"]
+                    )
+                ),
+            )
+            if app.decision["options"]:
+                app.query_one("#choice", Select).value = reply
+            else:
+                app.query_one("#answer", Input).value = reply
+            app.query_one("#reply", Button).press()
+            await pilot.pause(0.2)
+        await until(
+            pilot, lambda: "completed" in str(app.query_one("#heading").content)
+        )
+        assert "Look more closely" in str(app.query_one("#result").content)
+        app.query_one("#manage", Button).press()
+        await until(pilot, lambda: not app.preview)
+        app.query_one("#manage", Button).press()
+        await pilot.pause(0.4)
+        editor = app.screen
+        await select("catalog", "editor-review")
+        await press("publish")
+        app.screen.query_one("#proceed", Button).press()
+        await until(pilot, lambda: editor.record.get("published"))
+        await press("close")
+        assert any(w["name"] == "editor-review" for w in await app.rpc("workflow/list"))
+        await app.create_session({"workflow": "editor-review"})
+        assert app.query_one("#prompt", Input).placeholder == "Which file?"
+        app.query_one("#prompt", Input).value = "another-file.md"
+        app.query_one("#send", Button).press()
+        await until(pilot, lambda: app.decision and "Accept" in app.decision["options"])
+        app.query_one("#choice", Select).value = "Accept"
+        app.query_one("#reply", Button).press()
+        await until(
+            pilot, lambda: "completed" in str(app.query_one("#heading").content)
+        )
+        assert "another-file.md" in str(app.query_one("#result").content)
+
+
+if __name__ == "__main__":
+    with (
+        tempfile.TemporaryDirectory() as state,
+        patch.dict(os.environ, XDG_STATE_HOME=state),
+    ):
+        asyncio.run(exercise())
+    print("Workflow editor smoke passed")

@@ -1,0 +1,49 @@
+{
+  "definitionId": "chat",
+  "name": "Chat",
+  "version": 1,
+  "root": {
+    "id": "root",
+    "type": "Elsa.Flowchart",
+    "version": 1,
+    "start": "message",
+    "activities": [
+      {
+        "id": "message",
+        "type": "Xin.WorkflowBlock",
+        "version": 1,
+        "settings": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"id\":\"message\",\"title\":\"Message\",\"kind\":\"Text input\",\"text\":\"Message this session\",\"routes\":[{\"id\":\"done\",\"label\":\"Done\",\"to\":null}]}"
+          }
+        }
+      },
+      {
+        "id": "reply",
+        "type": "Xin.WorkflowBlock",
+        "version": 1,
+        "settings": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "{\"id\":\"reply\",\"title\":\"Reply\",\"kind\":\"Agent\",\"text\":\"{{message.answer}}\",\"routes\":[{\"id\":\"done\",\"label\":\"Done\",\"to\":\"$finish\"}],\"model\":\"session.model\",\"tools\":[],\"history\":true}"
+          }
+        }
+      }
+    ],
+    "connections": [
+      {
+        "source": {
+          "activity": "message",
+          "port": "done"
+        },
+        "target": {
+          "activity": "reply",
+          "port": "In"
+        }
+      }
+    ]
+  }
+}

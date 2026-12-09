@@ -1,0 +1,18 @@
+{
+  "id": "gate-v1",
+  "definitionId": "gate",
+  "name": "gate",
+  "version": 1,
+  "root": {
+    "id": "gate-root",
+    "version": 1,
+    "type": "Elsa.Event",
+    "eventName": {
+      "typeName": "String",
+      "expression": {
+        "type": "Literal",
+        "value": "qualification.resume"
+      }
+    }
+  }
+}

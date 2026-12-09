@@ -1,0 +1,30 @@
+{
+  "id": "xin-structured-v1",
+  "definitionId": "structured",
+  "name": "Wait for structured",
+  "version": 1,
+  "root": {
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "id": "confirm-sequence",
+    "activities": [
+      {
+        "type": "Elsa.Event",
+        "version": 1,
+        "id": "structured",
+        "eventName": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "xin.structured"
+          }
+        }
+      },
+      {
+        "type": "Xin.Echo",
+        "version": 1,
+        "id": "confirm-result"
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "xin-chain-v1",
+  "definitionId": "chain",
+  "version": 1,
+  "root": {
+    "id": "root",
+    "version": 1,
+    "type": "Elsa.Sequence",
+    "activities": [
+      {
+        "id": "first",
+        "version": 1,
+        "type": "Xin.Inference"
+      },
+      {
+        "id": "second",
+        "version": 1,
+        "type": "Xin.InvokePinned",
+        "definitionVersion": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "xin-inference-v1"
+          }
+        }
+      }
+    ]
+  }
+}

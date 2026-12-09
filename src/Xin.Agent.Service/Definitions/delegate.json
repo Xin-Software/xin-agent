@@ -1,0 +1,35 @@
+{
+  "id": "xin-delegate-v1",
+  "definitionId": "delegate",
+  "name": "Delegate to configured service",
+  "version": 1,
+  "root": {
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "id": "confirm-sequence",
+    "activities": [
+      {
+        "id": "create-task",
+        "type": "Xin.StartDelegation",
+        "version": 1
+      },
+      {
+        "type": "Elsa.Event",
+        "version": 1,
+        "id": "delegate",
+        "eventName": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "xin.wait-event"
+          }
+        }
+      },
+      {
+        "type": "Xin.Echo",
+        "version": 1,
+        "id": "confirm-result"
+      }
+    ]
+  }
+}

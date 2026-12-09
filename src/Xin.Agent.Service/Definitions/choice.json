@@ -1,0 +1,30 @@
+{
+  "id": "xin-choice-v1",
+  "definitionId": "choice",
+  "name": "Wait for choice",
+  "version": 1,
+  "root": {
+    "type": "Elsa.Sequence",
+    "version": 1,
+    "id": "confirm-sequence",
+    "activities": [
+      {
+        "type": "Elsa.Event",
+        "version": 1,
+        "id": "choice",
+        "eventName": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "xin.choice"
+          }
+        }
+      },
+      {
+        "type": "Xin.Echo",
+        "version": 1,
+        "id": "confirm-result"
+      }
+    ]
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Environment settings for the core and optional AI executable",
+  "type": "object",
+  "properties": {
+    "OPENAI_API_KEY": {
+      "type": "string"
+    },
+    "OTEL_EXPORTER_OTLP_ENDPOINT": {
+      "type": "string"
+    },
+    "XIN_COMMANDS": {
+      "type": "string"
+    },
+    "XIN_DATABASE_MIB": {
+      "type": "string"
+    },
+    "XIN_DEFAULT_WORKFLOW": {
+      "type": "string"
+    },
+    "XIN_EVENT_SECRET": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 256,
+      "writeOnly": true
+    },
+    "XIN_EVENT_SOURCE": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+    },
+    "XIN_EVENT_TOKEN": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 256,
+      "writeOnly": true
+    },
+    "XIN_EXECUTION_SLOTS": {
+      "type": "string",
+      "pattern": "^[1-8]$"
+    },
+    "XIN_EXTERNAL_CONTRACT": {
+      "type": "string"
+    },
+    "XIN_LIMITS": {
+      "type": "string"
+    },
+    "XIN_MODEL": {
+      "type": "string"
+    },
+    "XIN_NETWORK": {
+      "type": "string",
+      "enum": [
+        "none",
+        "whitelist",
+        "yes"
+      ]
+    },
+    "XIN_NETWORK_TARGETS": {
+      "type": "string"
+    },
+    "XIN_OPERATOR_TOKEN": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 256,
+      "writeOnly": true
+    },
+    "XIN_PORT": {
+      "type": "string"
+    },
+    "XIN_PREVIOUS_EVENT_SECRET": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 256,
+      "writeOnly": true
+    },
+    "XIN_PROFILES": {
+      "type": "string"
+    },
+    "XIN_PROVIDER": {
+      "type": "string",
+      "enum": [
+        "fixture",
+        "openai",
+        "ollama"
+      ]
+    },
+    "XIN_QUALIFIED_MODELS": {
+      "type": "string"
+    },
+    "XIN_REVIEW_MODEL": {
+      "type": "string"
+    },
+    "XIN_RUNNER_TOKEN": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 256,
+      "writeOnly": true
+    },
+    "XIN_SKILLS": {
+      "type": "string"
+    },
+    "XIN_STATE": {
+      "type": "string"
+    },
+    "XIN_WORKFLOWS": {
+      "type": "string"
+    },
+    "XIN_MODEL_PROFILES": {
+      "type": "string"
+    },
+    "XIN_WORKSPACE_TOOLS": {
+      "enum": [
+        "read"
+      ]
+    },
+    "XIN_EXAMPLE_WORKFLOWS": {
+      "enum": [
+        "0",
+        "1"
+      ]
+    },
+    "XIN_OLLAMA_PORT": {
+      "type": "string",
+      "description": "Local Ollama listener port. Defaults to 11434."
+    }
+  },
+  "required": [
+    "XIN_OPERATOR_TOKEN",
+    "XIN_RUNNER_TOKEN"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,39 @@
+{
+  "id": "xin-composed-v1",
+  "definitionId": "composed",
+  "version": 1,
+  "root": {
+    "id": "root",
+    "version": 1,
+    "type": "Elsa.Sequence",
+    "activities": [
+      {
+        "id": "choose",
+        "version": 1,
+        "type": "Xin.ChooseBundle"
+      },
+      {
+        "id": "consume",
+        "version": 1,
+        "type": "Xin.Agent"
+      },
+      {
+        "id": "prepare-review",
+        "version": 1,
+        "type": "Xin.PrepareReview"
+      },
+      {
+        "id": "independent-review",
+        "version": 1,
+        "type": "Xin.Inference",
+        "modelAlias": {
+          "typeName": "String",
+          "expression": {
+            "type": "Literal",
+            "value": "review"
+          }
+        }
+      }
+    ]
+  }
+}

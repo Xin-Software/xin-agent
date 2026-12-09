@@ -1,0 +1,11 @@
+{
+  "id": "xin-inference-v1",
+  "definitionId": "inference",
+  "name": "inference",
+  "version": 1,
+  "root": {
+    "type": "Xin.Inference",
+    "id": "inference-result",
+    "version": 1
+  }
+}

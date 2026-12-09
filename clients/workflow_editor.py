@@ -1,0 +1,729 @@
+"""Operator view of the service-owned workflow catalog."""
+
+import asyncio
+from copy import deepcopy
+from difflib import unified_diff
+import uuid
+
+from rich.text import Text
+from textual.app import ComposeResult
+from textual.containers import Horizontal, VerticalScroll
+from textual.screen import ModalScreen
+from textual.widgets import (
+    Button,
+    Input,
+    Label,
+    OptionList,
+    Select,
+    SelectionList,
+    Static,
+    TextArea,
+)
+from textual.widgets.option_list import Option
+
+
+def ident():
+    return uuid.uuid4().hex[:8]
+
+
+def exits(descriptor):
+    return [
+        dict(
+            id=ident() if descriptor["dynamicExits"] else name,
+            label=name,
+            to="$finish",
+            value=None,
+        )
+        for name in descriptor["exits"]
+    ]
+
+
+def describe(design):
+    if not design:
+        return []
+    lines = [design["title"], "Start → " + design["start"]]
+    for row in design["rows"]:
+        lines.append(f"[{row['id']}] {row['kind']} · {row['title']}")
+        lines.extend(
+            f"  {key} = {value}"
+            for key, value in row.items()
+            if key not in {"routes", "kind", "title", "id"}
+            and value not in (None, [], "")
+        )
+        lines.extend(
+            f"  [{r['id']}] {r['label']} → {r.get('to') or '?'}  {r.get('value') or ''}"
+            for r in row["routes"]
+        )
+    return lines
+
+
+class Review(ModalScreen):
+    BINDINGS = [("escape", "dismiss", "Back")]
+
+    def __init__(self, title, body, action=None):
+        super().__init__()
+        self.heading, self.body, self.action = title, body, action
+
+    def compose(self):
+        with VerticalScroll(id="dialog"):
+            yield Label(self.heading, classes="title")
+            yield Static(self.body, markup=False)
+            with Horizontal(classes="actions"):
+                yield Button("Back", id="back")
+                if self.action:
+                    yield Button(self.action, id="proceed", variant="primary")
+
+    def on_button_pressed(self, event):
+        self.dismiss(event.button.id == "proceed")
+
+
+class WorkflowEditor(ModalScreen):
+    BINDINGS = [("escape", "leave", "Close editor")]
+    CSS = """
+    WorkflowEditor { background: $surface; }
+    #edit-layout { height: 1fr; }
+    #edit-list { width: 37%; min-width: 23; padding: 0 1; border-right: solid $primary; }
+    #edit-fields { width: 1fr; padding: 0 1; }
+    #edit-rows { height: auto; min-height: 4; max-height: 14; }
+    #edit-text { height: 5; }
+    #edit-tools { height: auto; max-height: 8; }
+    #edit-state { height: auto; max-height: 5; color: $accent; }
+    WorkflowEditor .buttons { height: auto; layout: grid; grid-size: 2; grid-rows: 3; grid-gutter: 0 1; }
+    WorkflowEditor .buttons Button { width: 1fr; min-width: 1; }
+    """
+
+    def __init__(self, rpc, authorized):
+        super().__init__()
+        self.rpc, self.authorized = rpc, authorized
+        self.design = self.row = self.route = None
+        self.record = {}
+        self.revision = 0
+        self.dirty = False
+        self.timer = None
+        self.saving = asyncio.Lock()
+
+    def compose(self) -> ComposeResult:
+        yield Label("Manage workflows", classes="title")
+        with Horizontal(id="edit-layout"):
+            with VerticalScroll(id="edit-list"):
+                yield Input(
+                    placeholder="Operator token", password=True, id="edit-token"
+                )
+                yield Button("Unlock", id="unlock")
+                yield Select([], prompt="Open workflow", id="edit-catalog")
+                yield Input(placeholder="New workflow ID", id="edit-id", max_length=64)
+                with Horizontal(classes="buttons"):
+                    yield Button("Create", id="edit-create")
+                    yield Button("Duplicate", id="edit-copy")
+                yield OptionList(id="edit-rows")
+                yield Select([], prompt="Block type", id="edit-kind")
+                with Horizontal(classes="buttons"):
+                    for key, label in [
+                        ("append", "Add block"),
+                        ("insert", "Insert on exit"),
+                        ("delete", "Remove block"),
+                        ("up", "Move up"),
+                        ("down", "Move down"),
+                        ("entry", "Set as start"),
+                        ("convert", "Convert legacy agent"),
+                        ("compare", "Compare"),
+                        ("check", "Check"),
+                        ("try", "Try draft"),
+                        ("publish", "Publish"),
+                        ("unpublish", "Unpublish"),
+                        ("reload", "Reload draft"),
+                        ("discard", "Discard draft"),
+                    ]:
+                        yield Button(label, id="edit-" + key)
+                yield Select([], prompt="Draft test model", id="edit-test-model")
+                yield Select([], prompt="Published history", id="edit-history")
+                yield Button("Restore as draft", id="edit-restore")
+            with VerticalScroll(id="edit-fields"):
+                yield Input(placeholder="Workflow title", id="edit-title")
+                yield Label("Block title")
+                yield Input(id="edit-block-title")
+                yield Label("Question, prompt, or value")
+                yield TextArea(id="edit-text")
+                yield Select([], prompt="Insert input value", id="edit-binding")
+                yield Select([], prompt="Model profile", id="edit-model")
+                yield Label("Agent tools", id="tools-heading")
+                yield SelectionList(id="edit-tools")
+                yield Input(
+                    placeholder="Result fields, e.g. findings:string, count:number",
+                    id="edit-schema",
+                )
+                yield Select(
+                    [("Include conversation", "yes"), ("Current inputs only", "no")],
+                    prompt="History",
+                    id="edit-memory",
+                )
+                yield Input(placeholder="Variable name", id="edit-variable")
+                yield Select([], prompt="Operation", id="edit-op")
+                yield Input(placeholder="Compare against", id="edit-operand")
+                yield Label("Outgoing routes")
+                yield Select([], prompt="Choose exit", id="edit-route")
+                yield Input(placeholder="Exit label", id="edit-label")
+                yield Select([], prompt="Destination block", id="edit-target")
+                yield Static("", id="edit-target-inputs", markup=False)
+                yield Input(
+                    placeholder="Value to pass or return (defaults to block output)",
+                    id="edit-value",
+                )
+                yield Select([], prompt="Finish behavior", id="edit-finish")
+                with Horizontal(classes="buttons"):
+                    yield Button("Add exit", id="edit-add-exit")
+                    yield Button("Remove exit", id="edit-del-exit")
+        yield Static("", id="edit-state", markup=False)
+        yield Button("Close editor", id="edit-close")
+
+    def state(self, text):
+        if not self.app.admin_ws:
+            self.query_one("#unlock").display = self.query_one(
+                "#edit-token"
+            ).display = True
+        self.query_one("#edit-state", Static).update(text)
+
+    async def on_mount(self):
+        if self.authorized:
+            await self.load_catalog()
+
+    async def load_catalog(self):
+        try:
+            self.catalog = await self.rpc("list")
+        except (OSError, ValueError) as e:
+            self.state(str(e))
+            return
+        self.query_one("#edit-token").display = self.query_one("#unlock").display = (
+            False
+        )
+        self.select(
+            "catalog",
+            [(i, i) for i in self.catalog["workflows"]],
+            self.design and self.design["id"],
+        )
+        self.descriptors = {b["kind"]: b for b in self.catalog["blocks"]}
+        self.select("kind", [(i, i) for i in self.descriptors], "Text input")
+        self.state(
+            "\n".join(self.catalog["diagnostics"].values())
+            or "Open a workflow or create one."
+        )
+
+    def select(self, key, options, selected):
+        widget = self.query_one("#edit-" + key, Select)
+        with widget.prevent(Select.Changed):
+            widget.set_options([(Text(str(label)), value) for label, value in options])
+            widget.value = (
+                selected if selected in [v for _, v in options] else Select.NULL
+            )
+
+    def field(self, key, value):
+        widget = self.query_one("#edit-" + key, Input)
+        with widget.prevent(Input.Changed):
+            widget.value = value or ""
+
+    async def open_design(self, name):
+        if not await self.flush():
+            return
+        self.record = await self.rpc("get", id=name)
+        draft = self.record["draft"]
+        self.revision = draft["revision"] if draft else 0
+        self.design = deepcopy(draft["design"] if draft else self.record["design"])
+        self.query_one("#edit-convert").display = bool(
+            self.record.get("conversion") and not self.design
+        )
+        self.row = self.route = None
+        self.select("history", [(v[:18], v) for v in self.record["history"]], None)
+        self.draw()
+        self.state(
+            "Saved draft"
+            if draft
+            else "Published workflow"
+            if self.design
+            else "Legacy definition · read only"
+        )
+        if not self.design and self.record.get("legacyDefinition"):
+            self.app.push_screen(
+                Review("Legacy workflow", self.record["legacyDefinition"])
+            )
+
+    def draw(self):
+        rows = self.design["rows"] if self.design else []
+        if self.row not in rows:
+            self.row = rows[0] if rows else None
+        self.draw_listing(rows)
+        uses_model = any(
+            r["kind"] in {"Agent", "Inference"}
+            and r.get("model", "session.model") == "session.model"
+            for r in rows
+        )
+        model_picker = self.query_one("#edit-test-model", Select)
+        model_picker.display = uses_model
+        options = [(model, model) for model in self.record.get("models", [])]
+        if uses_model:
+            self.select(
+                "test-model",
+                options,
+                model_picker.value
+                if model_picker.value in [v for _, v in options]
+                else "default",
+            )
+        self.field("title", self.design and self.design["title"])
+        self.query_one("#edit-fields").display = self.design is not None
+        if not self.row:
+            return
+        self.draw_fields()
+
+    def draw_listing(self, rows):
+        titles = {r["id"]: r["title"] for r in rows}
+        listing = self.query_one("#edit-rows", OptionList)
+        listing.clear_options()
+        for r in rows:
+            start = "▶ " if r["id"] == self.design["start"] else ""
+            text = f"{start}[{r['id']}] {r['kind']} · {r['title']}"
+            for link in r["routes"]:
+                dest = link.get("to")
+                target = (
+                    f"[{dest}] {titles[dest]}"
+                    if dest in titles
+                    else "Finish"
+                    if dest == "$finish"
+                    else "Choose destination"
+                )
+                text += f"\n  {link['label']} → {target}"
+            listing.add_option(Option(Text(text), id=r["id"]))
+        if self.row in rows:
+            listing.highlighted = listing.get_option_index(self.row["id"])
+
+    def draw_fields(self):
+        r = self.row
+        self.field("block-title", r["title"])
+        area = self.query_one("#edit-text", TextArea)
+        with area.prevent(TextArea.Changed):
+            area.text = r["text"]
+        fields = self.descriptors[r["kind"]]["fields"]
+        for key in (
+            "model",
+            "tools",
+            "memory",
+            "schema",
+            "variable",
+            "op",
+            "operand",
+            "text",
+        ):
+            self.query_one("#edit-" + key).display = key in fields
+        self.select(
+            "model",
+            [("Session model", "session.model")]
+            + [(model, model) for model in self.record.get("models", [])],
+            r.get("model", "session.model"),
+        )
+        self.select(
+            "memory",
+            [("Include conversation", "yes"), ("Current inputs only", "no")],
+            "yes" if r.get("history") else "no",
+        )
+        tools = self.query_one("#edit-tools", SelectionList)
+        self.query_one("#tools-heading").display = tools.display
+        with tools.prevent(SelectionList.SelectedChanged):
+            tools.clear_options().add_options(
+                [(t, t, t in (r.get("tools") or [])) for t in self.catalog["tools"]]
+            )
+        self.field(
+            "schema", ", ".join(f"{k}:{v}" for k, v in (r.get("schema") or {}).items())
+        )
+        self.field("variable", r.get("variable"))
+        self.field("operand", r.get("operand"))
+        ops = (
+            ["set", "add"]
+            if r["kind"] == "Set variable"
+            else ["equals", "greater", "atLeast"]
+        )
+        self.select("op", [(x, x) for x in ops], r.get("op"))
+        refs = [("Incoming value", "{{input}}")]
+        for source in self.design["rows"]:
+            key = source["id"]
+            refs.append((source["title"] + " · output", "{{" + key + ".result}}"))
+            refs.extend(
+                (source["title"] + " · " + f, "{{" + key + "." + f + "}}")
+                for f in (source.get("schema") or {})
+            )
+            if source.get("variable"):
+                refs.append(
+                    (
+                        "Variable · " + source["variable"],
+                        "{{vars." + source["variable"] + "}}",
+                    )
+                )
+        self.select("binding", refs, None)
+        self.draw_routes()
+
+    def draw_routes(self):
+        routes = self.row["routes"]
+        if self.route not in routes:
+            self.route = routes[0] if routes else None
+        self.select(
+            "route",
+            [(r["label"] or r["id"], r["id"]) for r in routes],
+            self.route and self.route["id"],
+        )
+        self.field("label", self.route and self.route["label"])
+        self.field("value", self.route and self.route.get("value"))
+        finishing = self.route and self.route.get("to") == "$finish"
+        self.query_one("#edit-finish").display = bool(finishing)
+        self.select(
+            "finish",
+            [("Return a reply", "reply"), ("Finish this branch silently", "silent")],
+            "silent" if self.route and self.route.get("value") == "" else "reply",
+        )
+        target = next(
+            (
+                r
+                for r in self.design["rows"]
+                if self.route and r["id"] == self.route.get("to")
+            ),
+            None,
+        )
+        self.query_one("#edit-target-inputs", Static).update(
+            ("Destination input · " + target["text"]) if target else ""
+        )
+        self.select(
+            "target",
+            [("Finish", "$finish")]
+            + [(r["title"] + " · " + r["id"], r["id"]) for r in self.design["rows"]],
+            self.route and self.route.get("to"),
+        )
+
+    def changed(self):
+        self.dirty = True
+        self.state("Saving…")
+        if self.timer:
+            self.timer.stop()
+        self.timer = self.set_timer(0.45, lambda: self.call_later(self.flush))
+
+    async def flush(self):
+        async with self.saving:
+            if not self.dirty:
+                return True
+            snapshot = deepcopy(self.design)
+            try:
+                saved = await self.rpc(
+                    "save",
+                    id=snapshot["id"],
+                    revision=self.revision,
+                    design=snapshot,
+                    published=self.record.get("published"),
+                )
+            except (ValueError, OSError) as e:
+                self.state(f"Couldn’t save · {e}. Your edits are still here.")
+                return False
+            self.revision = saved["revision"]
+            self.draw_listing(self.design["rows"])
+            self.record["draft"] = saved
+            self.dirty = self.design != snapshot
+            self.state("Saving…" if self.dirty else "Saved")
+            return True
+
+    def on_input_changed(self, event):
+        if not self.design:
+            return
+        key = event.input.id
+        if key == "edit-title":
+            self.design["title"] = event.value
+        elif not self.row:
+            return
+        elif key in {"edit-block-title", "edit-variable", "edit-operand"}:
+            self.row[
+                {
+                    "edit-block-title": "title",
+                    "edit-variable": "variable",
+                    "edit-operand": "operand",
+                }[key]
+            ] = event.value
+        elif key == "edit-schema":
+            self.row["schema"] = {
+                k.strip(): v.strip()
+                for part in event.value.split(",")
+                if ":" in part
+                for k, v in [part.split(":", 1)]
+            }
+        elif key in {"edit-label", "edit-value"} and self.route:
+            self.route[key[5:]] = (
+                event.value if key == "edit-label" else event.value or None
+            )
+        else:
+            return
+        self.changed()
+
+    def on_selection_list_selected_changed(self, event):
+        if (
+            event.selection_list.id == "edit-tools"
+            and self.row
+            and self.row["kind"] == "Agent"
+        ):
+            self.row["tools"] = list(event.selection_list.selected)
+            self.changed()
+
+    def on_text_area_changed(self, event):
+        if self.row:
+            self.row["text"] = event.text_area.text
+            self.changed()
+
+    async def on_select_changed(self, event):
+        value = event.value
+        if not isinstance(value, str):
+            return
+        key = event.select.id
+        if key == "edit-catalog":
+            await self.open_design(value)
+            return
+        if not self.row:
+            return
+        if key == "edit-route":
+            self.route = next(r for r in self.row["routes"] if r["id"] == value)
+            self.draw_routes()
+            return
+        if key == "edit-target" and self.route:
+            self.route["to"] = value
+            self.draw_routes()
+        elif key == "edit-finish" and self.route:
+            self.route["value"] = (
+                "" if value == "silent" else self.route.get("value") or None
+            )
+            self.draw_routes()
+        elif key == "edit-binding":
+            self.query_one("#edit-text", TextArea).insert(value)
+            return
+        elif key == "edit-memory":
+            self.row["history"] = value == "yes"
+        elif key in {"edit-model", "edit-op"}:
+            self.row[key[5:]] = value
+        else:
+            return
+        self.changed()
+
+    def on_option_list_option_selected(self, event):
+        if event.option_list.id == "edit-rows" and self.design:
+            self.row = next(
+                r for r in self.design["rows"] if r["id"] == event.option.id
+            )
+            self.route = None
+            self.draw()
+            event.stop()
+
+    async def action_leave(self):
+        if await self.flush():
+            self.dismiss(None)
+
+    async def on_button_pressed(self, event):
+        event.stop()
+        try:
+            await self.button(event.button.id)
+        except (OSError, ValueError) as e:
+            self.state(str(e))
+
+    async def button(self, key):
+        if key == "edit-close":
+            await self.action_leave()
+            return
+        if key == "unlock":
+            token = self.query_one("#edit-token", Input)
+            await self.app.unlock_editor(token.value)
+            token.value = ""
+            await self.load_catalog()
+            return
+        if key == "edit-reload" and self.design:
+
+            async def reload_current(ok):
+                if ok:
+                    self.dirty = False
+                    await self.open_design(self.design["id"])
+
+            self.app.push_screen(
+                Review(
+                    "Reload server draft",
+                    "Replace the local form with the current server draft?",
+                    "Reload",
+                ),
+                reload_current,
+            )
+            return
+        if not await self.flush():
+            return
+        if key in {"edit-create", "edit-copy"}:
+            name = self.query_one("#edit-id", Input).value.strip()
+            if not name or (key == "edit-copy" and not self.design):
+                return
+            design = (
+                deepcopy(self.design)
+                if key == "edit-copy"
+                else {"start": "", "rows": []}
+            )
+            design.update(id=name, title=name)
+            await self.rpc("save", id=name, revision=0, design=design)
+            await self.load_catalog()
+            await self.open_design(name)
+            self.select("catalog", [(i, i) for i in self.catalog["workflows"]], name)
+            return
+        if key == "edit-convert" and self.record.get("conversion") and not self.design:
+            self.design = deepcopy(self.record["conversion"])
+            self.dirty = True
+            if await self.flush():
+                self.draw()
+            return
+        if key == "edit-restore":
+            revision = self.query_one("#edit-history", Select).value
+            if not isinstance(revision, str):
+                return
+            version = await self.rpc("revision", id=self.record["id"], version=revision)
+            if not version["design"]:
+                self.state(
+                    "This legacy revision is available to inspect as native Elsa JSON."
+                )
+                return
+            self.design = version["design"]
+            self.row = self.route = None
+            self.dirty = True
+            if await self.flush():
+                self.draw()
+            return
+        if not self.design:
+            return
+        rows = self.design["rows"]
+        r = self.row
+        params = dict(
+            id=self.design["id"],
+            revision=self.revision,
+            published=self.record.get("published"),
+        )
+        if key in {"edit-append", "edit-insert"}:
+            if key == "edit-insert" and not self.route:
+                return
+            kind = self.query_one("#edit-kind", Select).value
+            if not isinstance(kind, str):
+                return
+            item = dict(
+                id=ident(),
+                title=kind,
+                kind=kind,
+                text="{{input}}" if kind in {"Agent", "Inference"} else "",
+                routes=exits(self.descriptors[kind]),
+                history=kind == "Agent",
+                op="set"
+                if kind == "Set variable"
+                else "equals"
+                if kind == "Condition"
+                else None,
+            )
+            if not rows:
+                self.design["start"] = item["id"]
+            if key == "edit-insert":
+                target = self.route.get("to")
+                self.route["to"] = item["id"]
+                for index, exit_route in enumerate(item["routes"]):
+                    exit_route["to"] = target if index == 0 else None
+                rows.insert(rows.index(r) + 1, item)
+            else:
+                if r and len(r["routes"]) == 1 and r["routes"][0]["to"] == "$finish":
+                    r["routes"][0]["to"] = item["id"]
+                rows.append(item)
+            self.row = item
+        elif key == "edit-entry" and r:
+            self.design["start"] = r["id"]
+        elif key == "edit-delete" and r:
+            rows.remove(r)
+            for other in rows:
+                for edge in other["routes"]:
+                    if edge.get("to") == r["id"]:
+                        edge["to"] = None
+            if self.design["start"] == r["id"]:
+                self.design["start"] = ""
+        elif key in {"edit-up", "edit-down"} and r:
+            i = rows.index(r)
+            j = max(0, min(len(rows) - 1, i + (1 if key == "edit-down" else -1)))
+            rows[i], rows[j] = rows[j], rows[i]
+        elif key == "edit-add-exit" and r:
+            dynamic = r["kind"] in {"Choice", "Parallel"}
+            if not dynamic and any(x["id"] == "failed" for x in r["routes"]):
+                return
+            self.route = dict(
+                id=ident() if dynamic else "failed",
+                label="New exit" if dynamic else "Failed",
+                to=None,
+            )
+            r["routes"].append(self.route)
+        elif key == "edit-del-exit" and self.route:
+            r["routes"].remove(self.route)
+        elif key == "edit-check":
+            errors = (await self.rpc("check", **params))["errors"]
+            self.state("\n".join(errors) or "Valid workflow")
+            return
+        elif key in {
+            "edit-publish",
+            "edit-unpublish",
+            "edit-try",
+            "edit-compare",
+            "edit-discard",
+        }:
+            action = key[5:]
+            before = describe(self.record.get("design"))
+            after = describe(self.design)
+            body = (
+                "\n".join(
+                    unified_diff(
+                        before, after, fromfile="Published", tofile="Draft", lineterm=""
+                    )
+                )
+                or "No differences."
+            )
+            if action == "try":
+                picker = self.query_one("#edit-test-model", Select)
+                if picker.display and isinstance(picker.value, str):
+                    params["modelProfile"] = picker.value
+                body = (
+                    "Real model calls and tool actions run with the configured permissions.\n\n"
+                    + "\n".join(after)
+                )
+            if action == "discard":
+                body = (
+                    "Discard the server draft and return to the published definition?"
+                )
+            if action == "unpublish":
+                body = (
+                    "Remove this workflow from the runner catalog and keep its draft?"
+                )
+
+            async def confirmed(ok):
+                if not ok:
+                    return
+                try:
+                    if (
+                        action == "publish"
+                        and self.record.get("draft")
+                        and self.record["draft"]["basis"] != params["published"]
+                    ):
+                        rebased = await self.rpc("rebase", **params)
+                        params["revision"] = rebased["revision"]
+                        self.revision = rebased["revision"]
+                    result = await self.rpc(action, **params)
+                    if action == "try":
+                        self.dismiss(result)
+                    else:
+                        await self.open_design(params["id"])
+                except (OSError, ValueError) as error:
+                    self.state(str(error))
+
+            self.app.push_screen(
+                Review(
+                    action.title(),
+                    body,
+                    None if action == "compare" else action.title(),
+                ),
+                confirmed,
+            )
+            return
+        else:
+            return
+        self.draw()
+        self.dirty = True
+        await self.flush()

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "openai-chat",
+    "provider": "openai",
+    "model": "YOUR_QUALIFIED_MODEL_ID",
+    "credentialEnvironment": "OPENAI_API_KEY",
+    "workflows": ["agent", "workspace-agent"],
+    "inputCap": 16384,
+    "contextBytes": 12000,
+    "outputCap": 1024
+  }
+]

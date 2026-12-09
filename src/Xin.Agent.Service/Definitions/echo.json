@@ -1,0 +1,11 @@
+{
+  "id": "xin-echo-v1",
+  "definitionId": "echo",
+  "name": "Echo input",
+  "version": 1,
+  "root": {
+    "type": "Xin.Echo",
+    "version": 1,
+    "id": "echo-result"
+  }
+}

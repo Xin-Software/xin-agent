@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <Content Update="Definitions/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Elsa" Version="3.11.0" />
+    <PackageReference Include="Elsa.Persistence.EFCore.Sqlite" Version="3.11.0" />
+  </ItemGroup>
+</Project>
