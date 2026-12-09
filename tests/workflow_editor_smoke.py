@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from textual.widgets import Input, Select, TextArea, Button, OptionList
 from tui_smoke import XinApp, until
+from workflow_editor import WorkflowEditor
 from workflow_forms import Contract
 
 
@@ -19,7 +20,7 @@ async def exercise():
         await pilot.click("#demo")
         await until(pilot, lambda: app.ws and app.query_one("#workspace").display)
         await pilot.click("#manage")
-        await until(pilot, lambda: app.screen.query("#edit-id"))
+        await until(pilot, lambda: isinstance(app.screen, WorkflowEditor) and getattr(app.screen, "descriptors", None))
         editor = app.screen
 
         def widget(key, typ=None):
@@ -93,25 +94,30 @@ async def exercise():
         )
         await press("try")
         app.screen.query_one("#proceed", Button).press()
-        await until(pilot, lambda: bool(app.preview and app.session_id))
+        await until(pilot, lambda: app.preview and app.session_id == app.preview
+                    and not app.query_one("#send", Button).disabled)
         app.query_one("#prompt", Input).value = "README.md"
         app.query_one("#send", Button).press()
-        for reply in ["Revise", "Look more closely", "Accept"]:
-            await until(
-                pilot,
-                lambda: (
-                    app.decision
-                    and (
-                        reply in app.decision["options"] or not app.decision["options"]
-                    )
-                ),
-            )
-            if app.decision["options"]:
+        previous_interaction = None
+        for reply, is_choice in [("Revise", True), ("Look more closely", False), ("Accept", True)]:
+            def expected_request():
+                request = app.decision
+                return (request and request["interactionId"] != previous_interaction
+                        and (reply in request["options"] if is_choice else not request["options"]))
+
+            try:
+                await until(pilot, expected_request)
+            except AssertionError as exc:
+                raise AssertionError(
+                    f"Waiting for {reply!r}; heading={app.query_one('#heading').content!s}, "
+                    f"status={app.query_one('#status').content!s}, result={app.query_one('#result').content!s}"
+                ) from exc
+            previous_interaction = app.decision["interactionId"]
+            if is_choice:
                 app.query_one("#choice", Select).value = reply
             else:
                 app.query_one("#answer", Input).value = reply
             app.query_one("#reply", Button).press()
-            await pilot.pause(0.2)
         await until(
             pilot, lambda: "completed" in str(app.query_one("#heading").content)
         )
@@ -119,7 +125,8 @@ async def exercise():
         app.query_one("#manage", Button).press()
         await until(pilot, lambda: not app.preview)
         app.query_one("#manage", Button).press()
-        await pilot.pause(0.4)
+        await until(pilot, lambda: isinstance(app.screen, WorkflowEditor)
+                    and "editor-review" in getattr(app.screen, "catalog", {}).get("workflows", []))
         editor = app.screen
         await select("catalog", "editor-review")
         await press("publish")
