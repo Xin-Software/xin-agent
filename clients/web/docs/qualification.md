@@ -55,7 +55,7 @@ The 60-second and startup measurements used `tests/measure.py`. Authoring and mo
 ## Distribution status and remaining limits
 
 - Native x64 execution passed. The ARM64 archive was cross-built on x64 (3.95 MiB compressed). The release workflow requires native ARM64 build, tests and installer execution. This workstation provides no native ARM64 evidence.
-- Release publication is pending. The existing v0.3.0 release does not include the web installer. The release pipeline combines checksums and publishes independent assets on a matching version tag.
+- Web assets first ship in v0.4.0. The release pipeline combines checksums and publishes independent assets after qualifying the merged commit on main.
 - Protocol 1 supplies capabilities and workflow revisions. The displayed server identity is the local connection name. The server does not advertise an application build version in initialization.
 - Native Elsa definitions without a server-supplied design projection can execute, but graphical editing and pinned topology require a projection. Node duration needs matching recorded start and completion evidence. Model capability accuracy depends on what the provider reports.
 - Browser qualification used Chromium and a local inference fixture. Other browser engines, live inference vendors and native Raspberry Pi performance were not measured.
