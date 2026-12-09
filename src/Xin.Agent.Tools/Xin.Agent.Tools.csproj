@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Xin.Agent.Elsa/Xin.Agent.Elsa.csproj" />
+  </ItemGroup>
+</Project>

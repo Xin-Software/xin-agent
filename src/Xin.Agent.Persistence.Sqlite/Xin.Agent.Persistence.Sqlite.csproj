@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Xin.Agent.Core/Xin.Agent.Core.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
+    <InternalsVisibleTo Include="Xin.Agent.Elsa" />
+    <InternalsVisibleTo Include="Xin.Agent.Tools" />
+    <InternalsVisibleTo Include="Xin.Agent.Hosting" />
+  </ItemGroup>
+</Project>

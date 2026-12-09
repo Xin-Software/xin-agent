@@ -1,6 +1,7 @@
 """Operator view of the service-owned workflow catalog."""
 
 import asyncio
+import json
 from copy import deepcopy
 from difflib import unified_diff
 import uuid
@@ -144,6 +145,8 @@ class WorkflowEditor(ModalScreen):
                 yield Input(id="edit-block-title")
                 yield Label("Question, prompt, or value")
                 yield TextArea(id="edit-text")
+                yield Label("", id="config-schema")
+                yield Input(placeholder="Activity configuration (JSON object)", id="edit-configuration")
                 yield Select([], prompt="Insert input value", id="edit-binding")
                 yield Select([], prompt="Model profile", id="edit-model")
                 yield Label("Agent tools", id="tools-heading")
@@ -169,6 +172,7 @@ class WorkflowEditor(ModalScreen):
                     placeholder="Value to pass or return (defaults to block output)",
                     id="edit-value",
                 )
+                yield Input(placeholder="Allowed resources on this route (comma-separated, * to inherit)", id="edit-grants")
                 yield Select([], prompt="Finish behavior", id="edit-finish")
                 with Horizontal(classes="buttons"):
                     yield Button("Add exit", id="edit-add-exit")
@@ -252,7 +256,7 @@ class WorkflowEditor(ModalScreen):
             self.row = rows[0] if rows else None
         self.draw_listing(rows)
         uses_model = any(
-            r["kind"] in {"Agent", "Inference"}
+            "model" in self.descriptors[r["kind"]]["fields"]
             and r.get("model", "session.model") == "session.model"
             for r in rows
         )
@@ -300,7 +304,19 @@ class WorkflowEditor(ModalScreen):
         area = self.query_one("#edit-text", TextArea)
         with area.prevent(TextArea.Changed):
             area.text = r["text"]
-        fields = self.descriptors[r["kind"]]["fields"]
+        descriptor = self.descriptors[r["kind"]]
+        fields = descriptor["fields"]
+        schema = descriptor.get("configuration") or []
+        label = self.query_one("#config-schema", Label)
+        config = self.query_one("#edit-configuration", Input)
+        config.display = label.display = bool(schema)
+        config.remove_class("invalid-config")
+        if schema:
+            label.update(", ".join(
+                f"{f['name']} ({f['type']}" + (f", {f['minimum']}–{f['maximum']})" if f.get("minimum") is not None else ")")
+                for f in schema
+            ))
+            self.field("configuration", json.dumps(r.get("configuration") or {f["name"]: f["default"] for f in schema}))
         for key in (
             "model",
             "tools",
@@ -336,7 +352,7 @@ class WorkflowEditor(ModalScreen):
         self.field("operand", r.get("operand"))
         ops = (
             ["set", "add"]
-            if r["kind"] == "Set variable"
+            if "variable" in fields
             else ["equals", "greater", "atLeast"]
         )
         self.select("op", [(x, x) for x in ops], r.get("op"))
@@ -371,6 +387,9 @@ class WorkflowEditor(ModalScreen):
         self.field("value", self.route and self.route.get("value"))
         finishing = self.route and self.route.get("to") == "$finish"
         self.query_one("#edit-finish").display = bool(finishing)
+        self.query_one("#edit-grants").display = bool(self.route and not finishing)
+        grants = self.route and self.route.get("grants")
+        self.field("grants", "*" if grants is None else ", ".join(grants))
         self.select(
             "finish",
             [("Return a reply", "reply"), ("Finish this branch silently", "silent")],
@@ -403,6 +422,8 @@ class WorkflowEditor(ModalScreen):
 
     async def flush(self):
         async with self.saving:
+            if self.query_one("#edit-configuration").has_class("invalid-config"):
+                return False
             if not self.dirty:
                 return True
             snapshot = deepcopy(self.design)
@@ -440,6 +461,32 @@ class WorkflowEditor(ModalScreen):
                     "edit-operand": "operand",
                 }[key]
             ] = event.value
+        elif key == "edit-configuration":
+            try:
+                config = json.loads(event.value)
+                schema = self.descriptors[self.row["kind"]].get("configuration") or []
+                fields = {f["name"]: f for f in schema}
+
+                def accepts(key, value):
+                    field = fields.get(key)
+                    if field is None:
+                        return False
+                    if field["type"] == "Boolean":
+                        return type(value) is bool
+                    if field["type"] == "String" and isinstance(value, str):
+                        value = len(value.encode("utf-16-le")) // 2
+                    elif field["type"] != "Int32" or type(value) is not int:
+                        return False
+                    return field["minimum"] <= value <= field["maximum"]
+
+                if not isinstance(config, dict) or not all(accepts(k, v) for k, v in config.items()):
+                    raise ValueError()
+            except ValueError:
+                self.state("Enter a JSON object with the displayed field names, types and limits.")
+                self.query_one("#edit-configuration").add_class("invalid-config")
+                return
+            self.query_one("#edit-configuration").remove_class("invalid-config")
+            self.row["configuration"] = config
         elif key == "edit-schema":
             self.row["schema"] = {
                 k.strip(): v.strip()
@@ -447,6 +494,11 @@ class WorkflowEditor(ModalScreen):
                 if ":" in part
                 for k, v in [part.split(":", 1)]
             }
+        elif key == "edit-grants" and self.route:
+            if event.value.strip() == "*":
+                self.route.pop("grants", None)
+            else:
+                self.route["grants"] = [key.strip() for key in event.value.split(",") if key.strip()]
         elif key in {"edit-label", "edit-value"} and self.route:
             self.route[key[5:]] = (
                 event.value if key == "edit-label" else event.value or None
@@ -459,7 +511,7 @@ class WorkflowEditor(ModalScreen):
         if (
             event.selection_list.id == "edit-tools"
             and self.row
-            and self.row["kind"] == "Agent"
+            and "tools" in self.descriptors[self.row["kind"]]["fields"]
         ):
             self.row["tools"] = list(event.selection_list.selected)
             self.changed()
@@ -602,17 +654,18 @@ class WorkflowEditor(ModalScreen):
             kind = self.query_one("#edit-kind", Select).value
             if not isinstance(kind, str):
                 return
+            fields = self.descriptors[kind]["fields"]
             item = dict(
                 id=ident(),
                 title=kind,
                 kind=kind,
-                text="{{input}}" if kind in {"Agent", "Inference"} else "",
+                text="{{input}}" if "model" in fields else "",
                 routes=exits(self.descriptors[kind]),
-                history=kind == "Agent",
+                history="tools" in fields,
                 op="set"
-                if kind == "Set variable"
+                if "variable" in fields
                 else "equals"
-                if kind == "Condition"
+                if "operand" in fields
                 else None,
             )
             if not rows:
@@ -643,7 +696,7 @@ class WorkflowEditor(ModalScreen):
             j = max(0, min(len(rows) - 1, i + (1 if key == "edit-down" else -1)))
             rows[i], rows[j] = rows[j], rows[i]
         elif key == "edit-add-exit" and r:
-            dynamic = r["kind"] in {"Choice", "Parallel"}
+            dynamic = self.descriptors[r["kind"]]["dynamicExits"]
             if not dynamic and any(x["id"] == "failed" for x in r["routes"]):
                 return
             self.route = dict(

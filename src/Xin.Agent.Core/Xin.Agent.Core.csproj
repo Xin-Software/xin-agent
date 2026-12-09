@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Xin.Agent.Persistence.Sqlite" />
+    <InternalsVisibleTo Include="Xin.Agent.Elsa" />
+    <InternalsVisibleTo Include="Xin.Agent.Tools" />
+    <InternalsVisibleTo Include="Xin.Agent.Hosting" />
+  </ItemGroup>
+</Project>

@@ -2,35 +2,6 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
-      "Microsoft.Agents.AI": {
-        "type": "Direct",
-        "requested": "[1.29.0, )",
-        "resolved": "1.29.0",
-        "contentHash": "yjw9Xf126GoETTt8203tPx3CP7H+/Xra7Q02NzWGXRdFF4xtx3RXwlsFE8bZ11ZJyA+pkEXPPnVQVKhFDmdWRw==",
-        "dependencies": {
-          "Microsoft.Agents.AI.Abstractions": "1.29.0",
-          "Microsoft.Extensions.AI": "11.0.1",
-          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
-          "Microsoft.Extensions.AI.Evaluation": "11.0.1",
-          "Microsoft.Extensions.Compliance.Abstractions": "11.0.1",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
-          "Microsoft.Extensions.FileSystemGlobbing": "11.0.0",
-          "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
-          "Microsoft.Extensions.VectorData.Abstractions": "11.0.1",
-          "Microsoft.ML.Tokenizers": "2.0.0",
-          "System.Diagnostics.DiagnosticSource": "11.0.0"
-        }
-      },
-      "Microsoft.Extensions.AI.OpenAI": {
-        "type": "Direct",
-        "requested": "[11.0.1, )",
-        "resolved": "11.0.1",
-        "contentHash": "BPyxzh96v26MfAM61x/5hj1Gt3FbUpqqnRFuKa9j+FIPewNq4qL4zmJzUJv6csyv8nMNX8tdZBKba3H3XK/OBg==",
-        "dependencies": {
-          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
-          "OpenAI": "2.15.0"
-        }
-      },
       "AspNetCore.Authentication.ApiKey": {
         "type": "Transitive",
         "resolved": "9.0.0",
@@ -410,6 +381,24 @@
         "resolved": "1.2.11",
         "contentHash": "jQXu7G9Ik6BDcS5506RV1CI184pG5eHwvqzrB5zEivciW7KiZ9iHM8ZTyu5o/TGt55woagJGUVsJYw4aBjRfEQ=="
       },
+      "Microsoft.Agents.AI": {
+        "type": "Transitive",
+        "resolved": "1.29.0",
+        "contentHash": "yjw9Xf126GoETTt8203tPx3CP7H+/Xra7Q02NzWGXRdFF4xtx3RXwlsFE8bZ11ZJyA+pkEXPPnVQVKhFDmdWRw==",
+        "dependencies": {
+          "Microsoft.Agents.AI.Abstractions": "1.29.0",
+          "Microsoft.Extensions.AI": "11.0.1",
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
+          "Microsoft.Extensions.AI.Evaluation": "11.0.1",
+          "Microsoft.Extensions.Compliance.Abstractions": "11.0.1",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
+          "Microsoft.Extensions.FileSystemGlobbing": "11.0.0",
+          "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
+          "Microsoft.Extensions.VectorData.Abstractions": "11.0.1",
+          "Microsoft.ML.Tokenizers": "2.0.0",
+          "System.Diagnostics.DiagnosticSource": "11.0.0"
+        }
+      },
       "Microsoft.Agents.AI.Abstractions": {
         "type": "Transitive",
         "resolved": "1.29.0",
@@ -516,6 +505,15 @@
         "contentHash": "VMLKzf4tYR8r+cQcudWH08TRyW9EgLg0fyPGp+LU7SDxelKmEaOurG0n+wgtRio7LaE2cU3n/39BCjDjIdAwzQ==",
         "dependencies": {
           "Microsoft.Extensions.AI.Abstractions": "11.0.1"
+        }
+      },
+      "Microsoft.Extensions.AI.OpenAI": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "BPyxzh96v26MfAM61x/5hj1Gt3FbUpqqnRFuKa9j+FIPewNq4qL4zmJzUJv6csyv8nMNX8tdZBKba3H3XK/OBg==",
+        "dependencies": {
+          "Microsoft.Extensions.AI.Abstractions": "11.0.1",
+          "OpenAI": "2.15.0"
         }
       },
       "Microsoft.Extensions.Caching.Abstractions": {
@@ -894,13 +892,45 @@
         "resolved": "0.8.6",
         "contentHash": "iP4jVLQoQmUjMU88g1WObiNr6YKZGvh4aOXn3yOJsHqZsflwRsxZPcIBvNXgjXO3vQKSLctXGLTpcBPLnWPS8A=="
       },
-      "xin.agent.service": {
+      "xin.agent.ai.module": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Agents.AI": "[1.29.0, )",
+          "Microsoft.Extensions.AI.OpenAI": "[11.0.1, )",
+          "Xin.Agent.Tools": "[0.1.0, )"
+        }
+      },
+      "xin.agent.core": {
+        "type": "Project"
+      },
+      "xin.agent.elsa": {
         "type": "Project",
         "dependencies": {
           "Elsa": "[3.11.0, )",
+          "Xin.Agent.Core": "[0.1.0, )"
+        }
+      },
+      "xin.agent.hosting": {
+        "type": "Project",
+        "dependencies": {
           "Elsa.Persistence.EFCore.Sqlite": "[3.11.0, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
-          "OpenTelemetry.Extensions.Hosting": "[1.21.0, )"
+          "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
+          "Xin.Agent.Persistence.Sqlite": "[0.1.0, )",
+          "Xin.Agent.Tools": "[0.1.0, )"
+        }
+      },
+      "xin.agent.persistence.sqlite": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Data.Sqlite": "[10.0.9, )",
+          "Xin.Agent.Core": "[0.1.0, )"
+        }
+      },
+      "xin.agent.tools": {
+        "type": "Project",
+        "dependencies": {
+          "Xin.Agent.Elsa": "[0.1.0, )"
         }
       }
     },

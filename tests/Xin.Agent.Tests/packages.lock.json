@@ -1103,13 +1103,43 @@
         "resolved": "0.8.6",
         "contentHash": "iP4jVLQoQmUjMU88g1WObiNr6YKZGvh4aOXn3yOJsHqZsflwRsxZPcIBvNXgjXO3vQKSLctXGLTpcBPLnWPS8A=="
       },
-      "xin.agent.service": {
+      "xin.agent.core": {
+        "type": "Project"
+      },
+      "xin.agent.elsa": {
         "type": "Project",
         "dependencies": {
           "Elsa": "[3.11.0, )",
+          "Xin.Agent.Core": "[0.1.0, )"
+        }
+      },
+      "xin.agent.hosting": {
+        "type": "Project",
+        "dependencies": {
           "Elsa.Persistence.EFCore.Sqlite": "[3.11.0, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
-          "OpenTelemetry.Extensions.Hosting": "[1.21.0, )"
+          "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
+          "Xin.Agent.Persistence.Sqlite": "[0.1.0, )",
+          "Xin.Agent.Tools": "[0.1.0, )"
+        }
+      },
+      "xin.agent.persistence.sqlite": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Data.Sqlite": "[10.0.9, )",
+          "Xin.Agent.Core": "[0.1.0, )"
+        }
+      },
+      "xin.agent.service": {
+        "type": "Project",
+        "dependencies": {
+          "Xin.Agent.Hosting": "[0.1.0, )"
+        }
+      },
+      "xin.agent.tools": {
+        "type": "Project",
+        "dependencies": {
+          "Xin.Agent.Elsa": "[0.1.0, )"
         }
       }
     },

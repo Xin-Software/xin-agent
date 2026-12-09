@@ -1,0 +1,51 @@
+using System.Text.Json;
+using System.ComponentModel.DataAnnotations;
+using Xin.Agent.Service;
+using Elsa.Extensions;
+using Elsa.Workflows;
+using Elsa.Workflows.Activities.Flowchart.Attributes;
+using Elsa.Workflows.Attributes;
+using Elsa.Workflows.Models;
+
+namespace Qualification;
+
+[Activity("Qualification")]
+[FlowNode("Accepted", "Rejected")]
+public sealed class CheckManifest : ModuleActivity
+{
+    [Input(DefaultValue = 1024)]
+    [Range(1, 1048576)]
+    public Input<int> MaximumBytes { get; set; } = default!;
+
+    public override ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input)
+    {
+        using var document = JsonDocument.Parse(input);
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        long total = 0;
+        foreach (var item in document.RootElement.EnumerateArray())
+        {
+            var name = item.GetProperty("name").GetString();
+            var bytes = item.GetProperty("bytes").GetInt32();
+            if (string.IsNullOrWhiteSpace(name) || !names.Add(name) || bytes < 0)
+            {
+                return ValueTask.FromResult(("Invalid manifest", "Rejected"));
+            }
+            total += bytes;
+        }
+        return total <= MaximumBytes.Get(context)
+            ? ValueTask.FromResult(($"Accepted {names.Count} artifacts, {total} bytes", "Accepted"))
+            : ValueTask.FromResult(("Size limit exceeded", "Rejected"));
+    }
+}
+
+internal sealed class ManifestModule(bool grant) : IXinModule
+{
+    public void Configure(IServiceCollection services, Catalog catalog, string stateDirectory, IConfiguration config)
+    {
+        if (grant)
+            catalog.AddResource(new Resource("validator", "artifact-manifest", 1, "v1", "Validate artifact manifests"));
+    }
+
+    public void RegisterActivities(Elsa.Features.Services.IModule elsa) =>
+        elsa.AddAuthorableActivity<CheckManifest>("validator", "artifact-manifest");
+}

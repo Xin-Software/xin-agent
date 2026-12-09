@@ -2,7 +2,7 @@
 
 Xin runs native Elsa workflows as a local .NET service. The core executable supports durable REST admission, interactive JSON-RPC over WebSocket, session selection, replay and human gates. The optional AI executable adds raw inference and Microsoft Agent Framework workflows over the same runtime and SQLite ledger.
 
-Start with the [operations guide](docs/operations.md), [API contract](docs/api.md), and [acceptance status](docs/acceptance.md). The full release specification remains in [dev-spec.md](dev-spec.md).
+Start with the [operations guide](docs/operations.md), [API contract](docs/api.md), and [acceptance status](docs/acceptance.md). The [architecture guide](docs/architectural-evolution.md) describes module registration, project boundaries and upgrade qualification. The full release specification remains in [dev-spec.md](dev-spec.md).
 
 ## Launch the terminal client
 

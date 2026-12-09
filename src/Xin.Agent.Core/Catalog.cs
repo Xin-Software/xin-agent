@@ -1,0 +1,140 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+
+namespace Xin.Agent.Service;
+
+public sealed class Catalog
+{
+    internal sealed record LoadedWorkflow(string Body, WorkflowDesign? Design, bool UsesSessionModel);
+    internal ConcurrentDictionary<string, LoadedWorkflow> Versions { get; } = new();
+    internal bool Known(string version) => Versions.ContainsKey(version);
+    internal WorkflowDesign? DesignFor(string? version) =>
+        version == null ? null : Versions.GetValueOrDefault(version)?.Design;
+
+    private readonly Dictionary<string, Func<JsonElement, bool>> sessionModelRules = new();
+    private readonly Dictionary<string, Func<string, JsonElement, WorkflowDesign>> conversions = new();
+    internal bool UsesSessionModel(JsonElement root) =>
+        sessionModelRules.TryGetValue(root.GetProperty("type").GetString()!, out var rule) && rule(root);
+
+    internal WorkflowDesign? ConvertDefinition(string id, string body)
+    {
+        using var document = JsonDocument.Parse(body);
+        var type = document.RootElement.GetProperty("root").GetProperty("type").GetString()!;
+        return conversions.TryGetValue(type, out var convert) ? convert(id, document.RootElement) : null;
+    }
+
+    internal object? Entry(string? version) =>
+        DesignFor(version) is { } graph
+            ? new
+            {
+                graph.Entry.Kind,
+                graph.Entry.Title,
+                graph.Entry.Text,
+                options = graph
+                    .Entry.Routes.Where(r => r.Id != "failed")
+                    .Select(r => new { r.Id, r.Label }),
+            }
+            : null;
+
+    internal Dictionary<string, BlockDescriptor> Activities { get; } = new(StringComparer.Ordinal);
+    internal Dictionary<string, BlockDescriptor> ActivityTypes { get; } = new(StringComparer.Ordinal);
+    internal void RegisterActivity(BlockDescriptor descriptor)
+    {
+        if (!Activities.TryAdd(descriptor.Kind, descriptor) || !ActivityTypes.TryAdd(descriptor.NativeType!, descriptor))
+            throw new InvalidDataException($"Duplicate authorable activity {descriptor.Kind}");
+    }
+
+    internal bool Grants(BlockDescriptor descriptor) => descriptor.GrantType == null ||
+        Resources.Any(r => r.Type == descriptor.GrantType && r.Id == descriptor.GrantId);
+
+    private readonly Dictionary<string, HashSet<string>?> principalGrants = new(StringComparer.Ordinal);
+    internal void RegisterPrincipal(ExecutionPrincipal principal) =>
+        principalGrants.Add(principal.Subject, principal.ResourceGrants?.ToHashSet(StringComparer.Ordinal));
+    internal IReadOnlySet<string>? SubjectGrants(string owner) => principalGrants.GetValueOrDefault(owner);
+    internal bool Permits(string owner, string key) => (principalGrants.Count == 0 || principalGrants.ContainsKey(owner)) &&
+        (SubjectGrants(owner)?.Contains(key) ?? true);
+
+    internal readonly AsyncLocal<(string Run, string Block, string Visit)?> CurrentBlock = new();
+
+    public ProtectedValues Secrets { get; } = new();
+    internal Dictionary<string, Action<JsonElement>> LegacyValidators { get; } = new(StringComparer.Ordinal);
+    public void RegisterLegacyActivity(string type, Action<JsonElement> validate,
+        Func<JsonElement, bool>? usesSessionModel = null, Func<string, JsonElement, WorkflowDesign>? convert = null)
+    {
+        EnsureConfigurable();
+        LegacyValidators.Add(type, validate);
+        if (usesSessionModel != null) sessionModelRules.Add(type, usesSessionModel);
+        if (convert != null) conversions.Add(type, convert);
+    }
+
+    internal LocalDefinitions Legacy { get; }
+    public Catalog() => Legacy = new(this);
+
+    private readonly List<ModelChoice> models = [];
+    public IReadOnlyList<ModelChoice> Models => models.AsReadOnly();
+    public void RegisterModel(ModelChoice choice)
+    {
+        EnsureConfigurable();
+        if (models.Any(m => m.Id == choice.Id)) throw new InvalidDataException($"Duplicate model {choice.Id}");
+        models.Add(choice);
+    }
+    public void EnableSessionModel(string workflow)
+    {
+        EnsureConfigurable();
+        selectableModelWorkflows.Add(workflow);
+    }
+    private void EnsureConfigurable()
+    {
+        if (sealedPolicy) throw new InvalidOperationException("Host capabilities already sealed");
+    }
+
+    private HashSet<string> selectableModelWorkflows { get; } = [];
+    public IEnumerable<ModelChoice> Choices(string workflow, string? version = null) => DesignFor(version ?? Active.GetValueOrDefault(workflow)) is { } graph
+        ? Models.Where(m => graph.Rows.Any(r => Activities.GetValueOrDefault(r.Kind)?.Fields.Contains("model") == true && r.Model == "session.model") && WorkflowDesign.ModelAllowed(m, workflow)) : selectableModelWorkflows.Contains(workflow) || Versions.GetValueOrDefault(version ?? Active.GetValueOrDefault(workflow) ?? "")?.UsesSessionModel == true
+        ? Models.Where(p => p.Workflows.Contains(workflow)) : [];
+    private readonly HashSet<string> toolGrants = new(StringComparer.Ordinal);
+    public IEnumerable<string> ToolGrants => toolGrants.Order(StringComparer.Ordinal);
+    public void RegisterTool(string grant)
+    {
+        EnsureConfigurable();
+        if (!toolGrants.Add(grant)) throw new InvalidDataException($"Duplicate tool grant {grant}");
+    }
+    private readonly Dictionary<(string Type, string Id), Resource> resources = [];
+    private bool sealedPolicy;
+    public void RegisterResources(IResourceProvider provider)
+    {
+        foreach (var resource in provider.Metadata) AddResource(resource);
+    }
+
+    public string PolicyRevision { get; private set; } = "";
+    internal void SealPolicy(string? endpoint, ExecutionLimits limits)
+    {
+        var inputs = Resources.OrderBy(r => r.Type).ThenBy(r => r.Id).Select(r => new { r.Type, r.Id, r.Revision });
+        sealedPolicy = true;
+        PolicyRevision = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { inputs, endpoint, limits })));
+    }
+
+    public IEnumerable<Resource> Resources => resources.Values;
+    public void AddResource(Resource resource)
+    {
+        if (sealedPolicy || !resources.TryAdd((resource.Type, resource.Id), resource))
+            throw new InvalidOperationException($"Resource registration failed: {resource.Type}/{resource.Id}");
+    }
+
+    public IEnumerable<Resource> Discover(string owner) => Resources.Where(r => Permits(owner, r.Type + "/" + r.Id))
+        .OrderByDescending(r => r.Type == "skill");
+
+    internal readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Active = new();
+    internal IReadOnlyDictionary<string, string> Builtins => definitions;
+    internal bool ShowExamples { get; set; } = true;
+    public bool Supports(string name) => definitions.ContainsKey(name);
+    public IReadOnlyCollection<string> Names => Active.Keys.Concat(ShowExamples ? definitions.Keys : []).Distinct().Order().ToArray();
+    private readonly Dictionary<string, string> definitions = new() { ["echo"] = "xin-echo-v1", ["confirm"] = "xin-confirm-v1" };
+    public string? Gate(string workflow) => workflow switch { "confirm" => "confirmation", "choice" or "text" or "structured" or "wait-event" or "delegate" => workflow, _ => null };
+    public void Register(string name, string version)
+    {
+        EnsureConfigurable();
+        definitions.Add(name, version);
+    }
+    public string Version(string name) => Active.TryGetValue(name, out var managed) ? managed : ShowExamples && definitions.TryGetValue(name, out var version) ? version : throw new ApiError(422, "unknown_workflow");
+}

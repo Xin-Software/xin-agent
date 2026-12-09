@@ -30,10 +30,11 @@ class Provider(BaseHTTPRequestHandler):
 
     def do_POST(self):
         assert self.path == "/v1/chat/completions"
-        assert self.headers["Authorization"] == "Bearer offline-simulator"
+        ollama = self.server.provider == "ollama"
+        assert self.headers["Authorization"] == ("Bearer ollama" if ollama else "Bearer offline-simulator")
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        assert body["model"] == "gpt-6-luna" and body["max_completion_tokens"] == 400
-        assert body["reasoning_effort"] == "none"
+        assert body["model"] == self.server.model and body["max_completion_tokens"] == 400
+        assert body.get("reasoning_effort") == (None if ollama else "none")
         history = body["messages"]
         self.server.history.append(history)
         tools = {tool["function"]["name"] for tool in body["tools"]}
@@ -55,7 +56,7 @@ class Provider(BaseHTTPRequestHandler):
             message = {"role": "assistant", "tool_calls": [{"id": "call_read", "type": "function",
                        "function": {"name": "read_file", "arguments": '{"name":"note.txt"}'}}]}
         reply = ({"error": {"type": "rate_limit_error", "message": "Synthetic rate limit"}} if status != 200 else
-                 {"id": "chatcmpl-test", "object": "chat.completion", "created": 1, "model": "gpt-6-luna",
+                 {"id": "chatcmpl-test", "object": "chat.completion", "created": 1, "model": self.server.model,
                   "choices": [{"index": 0, "message": message, "finish_reason": finish}],
                   "usage": {"prompt_tokens": 21, "completion_tokens": 6, "total_tokens": 27}})
         data = json.dumps(reply).encode()
@@ -76,8 +77,10 @@ async def wait(pilot, check):
 
 async def exercise(root, server):
     profile = root / "models.json"
-    profile.write_text(json.dumps([dict(id="wire", provider="openai", model="gpt-6-luna",
-        simulatorPort=server.server_port, workflows=["workspace-agent"], outputCap=400)]))
+    wire = dict(id="wire", provider=server.provider, model=server.model, workflows=["workspace-agent"], outputCap=400)
+    if server.provider == "openai":
+        wire["simulatorPort"] = server.server_port
+    profile.write_text(json.dumps([wire]))
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -85,6 +88,8 @@ async def exercise(root, server):
     env = {key: os.environ[key] for key in ("PATH","HOME","LANG","DOTNET_ROOT") if key in os.environ}
     env.update(XIN_EXAMPLE_WORKFLOWS="1", XIN_STATE=str(root), XIN_PORT=str(port), XIN_PROVIDER="fixture", XIN_WORKSPACE_TOOLS="read",
                XIN_MODEL_PROFILES=str(profile), XIN_RUNNER_TOKEN=token, XIN_OPERATOR_TOKEN=secrets.token_hex(32))
+    if server.provider == "ollama":
+        env["XIN_OLLAMA_PORT"] = str(server.server_port)
     url = f"ws://127.0.0.1:{port}/v1/ws"
     binary = LocalHost().binary
     assert binary, "Publish Xin.Agent.AI for the native architecture first"
@@ -185,7 +190,7 @@ async def exercise(root, server):
                     await pilot.press("f4")
                     await pilot.pause(.3)
                     assert not drawer.display and app.query_one("#output").region == chat
-                    assert "openai/gpt-6-luna" in str(app.query_one("#heading", Static).content)
+                    assert f"{server.provider}/{server.model}" in str(app.query_one("#heading", Static).content)
                     usage = await app.rpc("usage/get", runId=app.run_id)
                     calls = 2 if phase == "start" else 1
                     assert (usage["calls"], usage["reportedInput"], usage["reportedOutput"], usage["unsettled"]) == (calls, calls*21, calls*6, 0)
@@ -221,17 +226,21 @@ async def exercise(root, server):
             await wait(pilot, lambda: local.decision)
             await pilot.pause()
             await pilot.click("#cancel")
-            await wait(pilot, lambda: "cancelled" in str(local.query_one("#heading", Static).content))
+            await wait(pilot, lambda: not local.active_run and "cancelled" in str(local.query_one("#heading", Static).content))
         assert local.configured_host.process.poll() is not None
     assert len(server.history) == 4
 
 
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server, tempfile.TemporaryDirectory() as directory:
-        server.history = []
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            asyncio.run(exercise(Path(directory), server))
+            for provider, model in (("openai", "gpt-6-luna"), ("ollama", "local-model:latest")):
+                root = Path(directory) / provider
+                root.mkdir(mode=0o700)
+                server.history = []
+                server.provider, server.model = provider, model
+                asyncio.run(exercise(root, server))
         finally:
             server.shutdown()
-    print("OpenAI session smoke passed: selection, read-only tool loop, restart, transcript, usage and rate limit.")
+    print("OpenAI and Ollama session smoke passed: selection, read-only tool loop, restart, transcript, usage and rate limit.")

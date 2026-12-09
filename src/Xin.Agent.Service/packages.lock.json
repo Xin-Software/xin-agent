@@ -2,48 +2,6 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
-      "Elsa": {
-        "type": "Direct",
-        "requested": "[3.11.0, )",
-        "resolved": "3.11.0",
-        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
-        "dependencies": {
-          "Elsa.Api.Common": "3.11.0",
-          "Elsa.Workflows.Core": "3.11.0",
-          "Elsa.Workflows.Management": "3.11.0",
-          "Elsa.Workflows.Runtime": "3.11.0"
-        }
-      },
-      "Elsa.Persistence.EFCore.Sqlite": {
-        "type": "Direct",
-        "requested": "[3.11.0, )",
-        "resolved": "3.11.0",
-        "contentHash": "DHDA4No68K+M8aFfXwGqA70xnuD6C3j7nke689q/5ntEXcPY6y8H2APEeHSx9Yc+vZrxpNKnO0qLrtdKM8PDLQ==",
-        "dependencies": {
-          "Elsa.Persistence.EFCore": "3.11.0",
-          "Microsoft.Data.Sqlite": "10.0.9",
-          "Microsoft.EntityFrameworkCore.Sqlite": "10.0.9",
-          "SQLitePCLRaw.bundle_e_sqlite3": "3.0.3"
-        }
-      },
-      "OpenTelemetry.Exporter.OpenTelemetryProtocol": {
-        "type": "Direct",
-        "requested": "[1.21.0, )",
-        "resolved": "1.21.0",
-        "contentHash": "Xo/3lqiZhv+an00t5N9Jxt3U2vIOcY6/bu0wo5LiQrrRIwd/8dv9FdlIVB3k3ypiyG1VkbCXhWH1tiC48HQS4w==",
-        "dependencies": {
-          "OpenTelemetry": "1.21.0"
-        }
-      },
-      "OpenTelemetry.Extensions.Hosting": {
-        "type": "Direct",
-        "requested": "[1.21.0, )",
-        "resolved": "1.21.0",
-        "contentHash": "+cOZFDBLktHT8V/aUb2SXQVFNP5JrcX/F24TgHcbD2kd4SFcKlBMChYeU/K+Tg3nuL+4HAS7dcR7Y2+tcSnFbQ==",
-        "dependencies": {
-          "OpenTelemetry": "1.21.0"
-        }
-      },
       "AspNetCore.Authentication.ApiKey": {
         "type": "Transitive",
         "resolved": "9.0.0",
@@ -123,6 +81,17 @@
         "contentHash": "Q88LTgHXzcQq9ATa6SZSqAE+VFyIapNGFs+XG7nHx+SpzUf1ACnZ8iyz6fAT/ojH+OLNnWwF3kCYh83s+vnCbA==",
         "dependencies": {
           "DistributedLock.Core": "[1.0.8, 1.1.0)"
+        }
+      },
+      "Elsa": {
+        "type": "Transitive",
+        "resolved": "3.11.0",
+        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
+        "dependencies": {
+          "Elsa.Api.Common": "3.11.0",
+          "Elsa.Workflows.Core": "3.11.0",
+          "Elsa.Workflows.Management": "3.11.0",
+          "Elsa.Workflows.Runtime": "3.11.0"
         }
       },
       "Elsa.Alterations": {
@@ -254,6 +223,17 @@
           "Open.Linq.AsyncExtensions": "1.2.0",
           "Scrutor": "7.0.0",
           "System.CommandLine": "2.0.9"
+        }
+      },
+      "Elsa.Persistence.EFCore.Sqlite": {
+        "type": "Transitive",
+        "resolved": "3.11.0",
+        "contentHash": "DHDA4No68K+M8aFfXwGqA70xnuD6C3j7nke689q/5ntEXcPY6y8H2APEeHSx9Yc+vZrxpNKnO0qLrtdKM8PDLQ==",
+        "dependencies": {
+          "Elsa.Persistence.EFCore": "3.11.0",
+          "Microsoft.Data.Sqlite": "10.0.9",
+          "Microsoft.EntityFrameworkCore.Sqlite": "10.0.9",
+          "SQLitePCLRaw.bundle_e_sqlite3": "3.0.3"
         }
       },
       "Elsa.Tenants": {
@@ -660,6 +640,22 @@
           "OpenTelemetry.Api": "1.21.0"
         }
       },
+      "OpenTelemetry.Exporter.OpenTelemetryProtocol": {
+        "type": "Transitive",
+        "resolved": "1.21.0",
+        "contentHash": "Xo/3lqiZhv+an00t5N9Jxt3U2vIOcY6/bu0wo5LiQrrRIwd/8dv9FdlIVB3k3ypiyG1VkbCXhWH1tiC48HQS4w==",
+        "dependencies": {
+          "OpenTelemetry": "1.21.0"
+        }
+      },
+      "OpenTelemetry.Extensions.Hosting": {
+        "type": "Transitive",
+        "resolved": "1.21.0",
+        "contentHash": "+cOZFDBLktHT8V/aUb2SXQVFNP5JrcX/F24TgHcbD2kd4SFcKlBMChYeU/K+Tg3nuL+4HAS7dcR7Y2+tcSnFbQ==",
+        "dependencies": {
+          "OpenTelemetry": "1.21.0"
+        }
+      },
       "Scrutor": {
         "type": "Transitive",
         "resolved": "7.0.0",
@@ -751,6 +747,39 @@
         "type": "Transitive",
         "resolved": "0.8.6",
         "contentHash": "iP4jVLQoQmUjMU88g1WObiNr6YKZGvh4aOXn3yOJsHqZsflwRsxZPcIBvNXgjXO3vQKSLctXGLTpcBPLnWPS8A=="
+      },
+      "xin.agent.core": {
+        "type": "Project"
+      },
+      "xin.agent.elsa": {
+        "type": "Project",
+        "dependencies": {
+          "Elsa": "[3.11.0, )",
+          "Xin.Agent.Core": "[0.1.0, )"
+        }
+      },
+      "xin.agent.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "Elsa.Persistence.EFCore.Sqlite": "[3.11.0, )",
+          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
+          "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
+          "Xin.Agent.Persistence.Sqlite": "[0.1.0, )",
+          "Xin.Agent.Tools": "[0.1.0, )"
+        }
+      },
+      "xin.agent.persistence.sqlite": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Data.Sqlite": "[10.0.9, )",
+          "Xin.Agent.Core": "[0.1.0, )"
+        }
+      },
+      "xin.agent.tools": {
+        "type": "Project",
+        "dependencies": {
+          "Xin.Agent.Elsa": "[0.1.0, )"
+        }
       }
     },
     "net10.0/linux-arm64": {

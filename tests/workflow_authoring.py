@@ -83,10 +83,15 @@ def exercise(state):
     )
     binary = ROOT / "src/Xin.Agent.AI/bin/Debug/net10.0/Xin.Agent.AI"
 
+    first_binary = os.getenv("XIN_UPGRADE_FROM_BINARY")
+
     def start():
+        nonlocal first_binary
+        executable = first_binary or binary
+        first_binary = None
         with (state / "service.log").open("a") as log:
             process = subprocess.Popen(
-                [binary], env=env, cwd=state, stdout=log, stderr=subprocess.STDOUT
+                [executable], env=env, cwd=state, stdout=log, stderr=subprocess.STDOUT
             )
         for _ in range(200):
             try:

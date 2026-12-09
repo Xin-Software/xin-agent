@@ -3,9 +3,8 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Xin.Agent.Service/Xin.Agent.Service.csproj" />
+    <ProjectReference Include="../Xin.Agent.Hosting/Xin.Agent.Hosting.csproj" />
+    <ProjectReference Include="../Xin.Agent.AI.Module/Xin.Agent.AI.Module.csproj" />
     <Content Update="Definitions/*.json" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
-    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.0.1" />
   </ItemGroup>
 </Project>

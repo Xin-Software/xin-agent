@@ -19,6 +19,22 @@ public sealed class StoreTests : IDisposable
     private Run Admit(string key = "test") => store.Admit("owner", new Submission("echo", "xin-echo-v1", "hello", key, null, key));
 
     [Fact]
+    public void PublishRollsBackHistoryWhenDraftRevisionChanged()
+    {
+        var definitions = store.Definitions;
+        var design = JsonSerializer.SerializeToElement(new { name = "test" });
+        var stale = definitions.SaveDraft("demo", 0, null, design);
+        var latest = definitions.SaveDraft("demo", stale.Revision, null, design);
+        var file = new DefinitionFile("demo", "v1", "{}", "demo.json");
+        Assert.Throws<ApiError>(() => definitions.PublishDraft(file, stale));
+        Assert.Empty(definitions.Files());
+        Assert.Empty(definitions.HistoryVersions("demo"));
+        Assert.Equal(latest.Revision, definitions.Draft("demo")!.Revision);
+        Assert.Equal(file.Version, definitions.PublishDraft(file, latest).Basis);
+        Assert.Equal(file, Assert.Single(definitions.Files()));
+    }
+
+    [Fact]
     public async Task ConcurrentAttemptsNeverReserveTheSameRemainingCapacity()
     {
         var id = Admit().RunId;
@@ -39,6 +55,19 @@ public sealed class StoreTests : IDisposable
         Assert.Equal(usage.Calls * 256, usage.ReservedOutput);
         Assert.Equal(usage.Calls * 3, usage.ReportedCachedInput);
         Assert.Equal(usage.Calls * 2, usage.ReportedReasoning);
+    }
+
+    [Fact]
+    public void SettlementRetriesKeepOneReceipt()
+    {
+        var run = Admit();
+        store.Next();
+        var attempt = store.Reserve(run.RunId, 20, 10);
+        Assert.True(store.Settle(run.RunId, attempt, 12, 3));
+        Assert.True(store.Settle(run.RunId, attempt, 12, 3));
+        Assert.Throws<InvalidOperationException>(() => store.Settle(run.RunId, attempt, 11, 3));
+        Assert.Single(store.Events("owner", run.RunId, 0), e => e.Type == "inference.completed");
+        Assert.Equal(12, store.GetUsage("owner", run.RunId).ReportedInput);
     }
 
     [Fact]
@@ -193,6 +222,41 @@ public sealed class StoreTests : IDisposable
         store.Release(id);
         Assert.Equal("cancelling", store.Next()!.Value.Run.State);
         Assert.Equal("expired", store.Interactions("owner").Single().State);
+    }
+
+    [Fact]
+    public void HostsKeepResourcesAndRedactionIsolated()
+    {
+        using var other = new RunStore(Path.Combine(dir.FullName, "other.db"));
+        store.Catalog.AddResource(new("test", "private", 1, "v1", ""));
+        store.Catalog.Secrets.Register("first-host-secret");
+        Assert.Empty(other.Catalog.Resources);
+        using var doc = JsonDocument.Parse("""{"workflow":"echo","input":{"prompt":"first-host-secret"},"idempotencyKey":"k"}""");
+        Assert.Throws<ApiError>(() => Submission.Parse(doc.RootElement, null, null, store, "same"));
+        Assert.Equal("first-host-secret", Submission.Parse(doc.RootElement, null, null, other, "same").Prompt);
+    }
+
+    [Fact]
+    public void TerminalJournalFaultRollsBackCheckpointAndRevision()
+    {
+        var session = store.CreateSession("owner", "echo");
+        var admitted = store.Admit("owner", new("echo", session.WorkflowVersion!, "hello", "key", session.SessionId, "fp"));
+        var run = store.Next()!.Value.Run;
+        store.StageCheckpoint(run.RunId, "binding", "saved");
+        using var connection = new SqliteConnection("Data Source=" + Path.Combine(dir.FullName, "store.db"));
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "CREATE TRIGGER terminal_fault BEFORE INSERT ON journal WHEN NEW.type='execution.completed' BEGIN SELECT RAISE(ABORT,'fault'); END;";
+        command.ExecuteNonQuery();
+        Assert.Throws<SqliteException>(() => store.Observe(run, "completed", "hello"));
+        Assert.Equal(0, store.Session("owner", session.SessionId).Revision);
+        Assert.Null(store.Checkpoint(admitted.RunId, "binding"));
+        command.CommandText = "DROP TRIGGER terminal_fault";
+        command.ExecuteNonQuery();
+        store.Observe(run, "completed", "hello");
+        store.Observe(run, "completed", "hello");
+        Assert.Equal(1, store.Session("owner", session.SessionId).Revision);
+        Assert.Equal("saved", store.Checkpoint(run.RunId, "binding"));
     }
 
     [Fact]

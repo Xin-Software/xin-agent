@@ -20,6 +20,8 @@ jobs:
       - run: dotnet build src/Xin.Agent.AI --no-restore
       - run: python3 tests/workflow_authoring.py
       - run: python3 tests/workflow_editor_smoke.py
+      - run: dotnet build spikes/ModuleAuthoring --no-restore
+      - run: python3 spikes/ModuleAuthoring/verify.py
       - run: python3 tests/tui_smoke.py
       - run: python3 tests/openai_session_smoke.py
       - run: dotnet format Xin.Agent.slnx --no-restore --verify-no-changes --severity warn

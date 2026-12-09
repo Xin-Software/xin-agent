@@ -144,7 +144,8 @@ Start Ollama on the same machine as the Xin AI service. Run `ollama list` and ch
 
 ```sh
 export XIN_PROVIDER=ollama
-export XIN_MODEL=qwen2.5-coder:7b
+export XIN_MODEL=qwen3.5:4b
+export XIN_LIMITS="$PWD/examples/chat-limits.json"
 export XIN_EXAMPLE_WORKFLOWS=1
 uv run --script clients/xin_tui.py
 ```

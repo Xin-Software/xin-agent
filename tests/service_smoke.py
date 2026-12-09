@@ -10,6 +10,7 @@ import os
 import secrets
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -493,6 +494,26 @@ def exercise(binary, directory):
             proc = start()
             wait(stalled, "uncertain")
             assert http("/v1/runs/"+stalled+"/usage")["calls"] == 1
+        # Elsa has committed completion. Fail Xin's terminal transaction independently.
+        with sqlite3.connect(os.path.join(env["XIN_STATE"], "xin.db")) as connection:
+            connection.execute("""CREATE TRIGGER lose_terminal BEFORE INSERT ON journal
+                WHEN NEW.type='execution.completed' BEGIN SELECT RAISE(ABORT,'fault'); END;""")
+        session = http("/v1/sessions", {"workflow": "echo"})["sessionId"]
+        terminals = []
+        for key, extra in [("standalone", {}), ("session", {"sessionId": session})]:
+            body = dict(submit, workflow="echo", idempotencyKey="lost-" + key, **extra)
+            rid = http("/v1/runs", body, status=202)["runId"]
+            wait(rid, "uncertain")
+            terminals.append(rid)
+        proc.kill()
+        proc.wait()
+        with sqlite3.connect(os.path.join(env["XIN_STATE"], "xin.db")) as connection:
+            connection.execute("DROP TRIGGER lose_terminal")
+        proc = start()
+        assert http(f"/v1/operator/runs/{terminals[0]}/reconcile", {}, token=operator)["state"] == "completed"
+        assert http(f"/v1/operator/runs/{terminals[1]}/reconcile", {}, token=operator, status=409)["error"] == "session_recovery_required"
+        assert http(f"/v1/sessions/{session}")["revision"] == 0
+        assert sum(e["type"] == "execution.completed" for e in http(f"/v1/runs/{terminals[0]}/trace")) == 1
         proc.terminate()
         proc.wait(timeout=15)
         replacement = secrets.token_hex(32)

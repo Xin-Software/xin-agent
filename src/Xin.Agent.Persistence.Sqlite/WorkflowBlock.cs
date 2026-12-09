@@ -1,0 +1,164 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Xin.Agent.Service;
+
+public sealed partial class RunStore
+{
+    public string BlockVersion(string run)
+    {
+        lock (writer.Sync)
+            return (string)writer.Scalar("SELECT version FROM runs WHERE id=$0", run)!;
+    }
+
+    public void SetReply(string run, string visit, string output) =>
+        writer.Write(() =>
+        {
+            if (
+                writer.Exec("INSERT OR IGNORE INTO block_values VALUES($0,'reply.visit',$1)", run, visit)
+                    == 0
+                && writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name='reply.visit'", run)
+                    as string
+                    != visit
+            )
+                throw new InvalidDataException("competing_replies");
+            return 0;
+        });
+
+    public void PutBlockValue(string run, string key, string value) =>
+        writer.Write(() =>
+            writer.Exec(
+                "INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)",
+                run,
+                key,
+                Catalog.Secrets.Redact(value)
+            )
+        );
+
+    public Dictionary<string, string> BlockValues(string run)
+    {
+        lock (writer.Sync)
+            return writer.Rows(
+                    "SELECT name,value FROM block_values WHERE run=$0",
+                    r => (r.GetString(0), r.GetString(1)),
+                    run
+                )
+                .ToDictionary();
+    }
+
+    public void BlockEvent(string run, string block, string visit, string type, object data) =>
+        writer.Write(() =>
+        {
+            writer.Exec(
+                "INSERT INTO journal(run,seq,occurred,type,activity,occurrence) SELECT $0,COALESCE(MAX(seq),0)+1,$1,$2,$3,$4 FROM journal WHERE run=$0",
+                run,
+                Now(),
+                type,
+                block,
+                visit
+            );
+            journal.Payload(run, data);
+            return 0;
+        });
+
+    public void StageQuestion(
+        string run,
+        string visit,
+        string block,
+        string kind,
+        string title,
+        string description,
+        string[] choices
+    ) =>
+        writer.Write(() =>
+            writer.Exec(
+                "INSERT OR IGNORE INTO block_questions VALUES($0,$1,$2,$3,$4,$5,$6,'staged',NULL,NULL,NULL,$7,$8)",
+                visit,
+                run,
+                block,
+                kind == "Text input" ? "text"
+                    : kind == "Confirmation" ? "confirm"
+                    : "choice",
+                title,
+                description,
+                JsonSerializer.Serialize(choices),
+                Now(),
+                DateTimeOffset.UtcNow.AddHours(1).ToString("O")
+            )
+        );
+
+    public string QuestionAnswer(string visit)
+    {
+        lock (writer.Sync)
+            return writer.Scalar(
+                    "SELECT answer FROM block_questions WHERE id=$0 AND state='resolved'",
+                    visit
+                ) as string
+                ?? throw new InvalidDataException("pending_answer");
+    }
+
+    public string? ResolvedVisit(string run, IEnumerable<string> visits)
+    {
+        lock (writer.Sync)
+            return visits.FirstOrDefault(v =>
+                writer.Scalar(
+                    "SELECT id FROM block_questions WHERE id=$0 AND run=$1 AND state='resolved'",
+                    v,
+                    run
+                ) != null
+            );
+    }
+
+    public bool HaveQuestions(string run, IEnumerable<string> visits)
+    {
+        lock (writer.Sync)
+            return visits.All(v =>
+                writer.Scalar("SELECT id FROM block_questions WHERE run=$0 AND id=$1", run, v) != null
+            );
+    }
+
+    public void WaitQuestions(Run run, IEnumerable<string> visits) =>
+        writer.Write(() =>
+        {
+            if (IsCancelling(run.RunId))
+                return 0;
+            foreach (var v in visits)
+                if (
+                    writer.Exec(
+                        "UPDATE block_questions SET state='pending' WHERE id=$0 AND run=$1 AND state='staged'",
+                        v,
+                        run.RunId
+                    ) > 0
+                )
+                    journal.Append(run.RunId, "interaction.requested", new { interactionId = v });
+            Change(run.RunId, ResolvedVisit(run.RunId, visits) == null ? "suspended" : "resuming");
+            return 0;
+        });
+
+    private List<Decision> Questions(string? owner, string? id, string? run) =>
+        writer.Rows(
+            """
+            SELECT q.id,q.run,q.kind,q.title,q.description,q.options,q.state,q.answer,q.created,q.expires FROM block_questions q
+            JOIN runs r ON r.id=q.run WHERE q.state!='staged' AND ($0 IS NULL OR r.owner=$0) AND ($1 IS NULL OR q.id=$1)
+            AND ($2 IS NULL OR q.run=$2) ORDER BY (q.state='pending') DESC,q.rowid LIMIT 256
+            """,
+            r => new Decision(
+                r.GetString(0),
+                r.GetString(1),
+                r.GetString(6) == "pending" ? 1 : 2,
+                r.GetString(6),
+                r.IsDBNull(7) ? null : r.GetString(7),
+                r.GetString(9),
+                r.GetString(2),
+                r.GetString(4),
+                r.GetString(8)
+            )
+            {
+                Question = r.GetString(3),
+                Choices = JsonSerializer.Deserialize<string[]>(r.GetString(5)),
+            },
+            owner,
+            id,
+            run
+        );
+}

@@ -1,11 +1,18 @@
 <Solution>
   <Folder Name="/spikes/">
     <Project Path="spikes/AgentQualification/AgentQualification.csproj" />
+    <Project Path="spikes/ModuleAuthoring/ModuleAuthoring.csproj" />
     <Project Path="spikes/WorkflowHost/WorkflowHost.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Xin.Agent.AI.Module/Xin.Agent.AI.Module.csproj" />
     <Project Path="src/Xin.Agent.AI/Xin.Agent.AI.csproj" />
+    <Project Path="src/Xin.Agent.Core/Xin.Agent.Core.csproj" />
+    <Project Path="src/Xin.Agent.Elsa/Xin.Agent.Elsa.csproj" />
+    <Project Path="src/Xin.Agent.Hosting/Xin.Agent.Hosting.csproj" />
+    <Project Path="src/Xin.Agent.Persistence.Sqlite/Xin.Agent.Persistence.Sqlite.csproj" />
     <Project Path="src/Xin.Agent.Service/Xin.Agent.Service.csproj" />
+    <Project Path="src/Xin.Agent.Tools/Xin.Agent.Tools.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Xin.Agent.Tests/Xin.Agent.Tests.csproj" />

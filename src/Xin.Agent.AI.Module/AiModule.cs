@@ -1,0 +1,53 @@
+using Microsoft.Extensions.Configuration;
+using Elsa.Extensions;
+using Elsa.Features.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Xin.Agent.Service;
+
+namespace Xin.Agent.AI;
+
+public sealed class AiModule(params IInferenceProvider[] additionalProviders) : IXinModule
+{
+    public void Configure(IServiceCollection services, Catalog catalog, string stateDirectory, IConfiguration config)
+    {
+        var mode = config["XIN_PROVIDER"] ?? "fixture";
+        catalog.Secrets.Register(config["OPENAI_API_KEY"]);
+        catalog.Register("tool-loop", "xin-tool-loop-v1");
+        catalog.Register("live-agent", "xin-live-agent-v1");
+        catalog.Register("classified", "xin-classified-v1");
+        catalog.Register("composed", "xin-composed-v1");
+        catalog.Register("synthesized-review", "xin-synthesized-review-v1");
+        catalog.Register("routed", "xin-routed-v1");
+        catalog.Register("parallel-review", "xin-parallel-review-v1");
+        catalog.Register("budget-review", "xin-budget-review-v1");
+        catalog.Register("chain", "xin-chain-v1");
+        catalog.Register("agent", "xin-agent-v1");
+        catalog.Register("inference", "xin-inference-v1");
+        if (services.Any(s => s.ServiceType == typeof(LocalTools)))
+            catalog.Register("workspace-agent", "xin-workspace-agent-v1");
+        catalog.EnableSessionModel("agent");
+        catalog.EnableSessionModel("workspace-agent");
+        LegacyActivities.Register(catalog);
+        AgentTools.RegisterLocalAdapters(services, catalog);
+        var models = new Models(mode, catalog, config, [new FixtureProvider(), new OpenAIProvider(catalog.Secrets, config), new OllamaProvider(config), .. additionalProviders]);
+        services.AddSingleton(_ => models);
+        services.AddSingleton<IWorkflowModel, WorkflowModel>();
+        services.AddSingleton(models.Resolve("default").Client);
+    }
+
+    public void RegisterActivities(IModule module)
+    {
+        module.AddWorkflowActivity<AuthoredAgent>(new("Agent", ["text", "model", "tools", "memory", "schema"], ["done"], ["task"], ["result"]));
+        module.AddWorkflowActivity<AuthoredInference>(new("Inference", ["text", "model", "memory", "schema"], ["done"], ["prompt"], ["result"]));
+        module.AddActivity<Agent>();
+        module.AddActivity<ApprovalAgent>();
+        module.AddActivity<ProposeTool>();
+        module.AddActivity<ExecuteTool>();
+        module.AddActivity<CompleteTool>();
+        module.AddActivity<Inference>();
+        module.AddActivity<SelectResources>();
+        module.AddActivity<ChooseBundle>();
+        module.AddActivity<PrepareReview>();
+        module.AddActivity<CollectResults>();
+    }
+}
