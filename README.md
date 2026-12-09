@@ -6,14 +6,12 @@ Build and run workflows that combine conversations, tools and human decisions. X
 
 Install **Xin Web** on the workstation where you want to design workflows, have conversations and inspect executions. Connect it to a local or remote Xin Agent server. The web client includes its browser assets and runtime in one Linux executable.
 
-For releases containing the web client:
-
 ```bash
 curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install-web.sh | bash
 xin-web
 ```
 
-The published v0.3.0 release predates Xin Web. Use the independent build instructions until a release carries the web installer. [Web client installation and first use](clients/web/README.md)
+[Web client installation and first use](clients/web/README.md)
 
 ## Install the server
 
@@ -65,4 +63,4 @@ The independently installable Textual client, `xin`, remains available. Use it f
 
 - Check for releases with `xin-agent update --check`. Install a verified update with `xin-agent update`. [Installation, credentials, backups and migration](docs/administration.md)
 - Inspect problems with `xin-agent doctor` and `xin-agent logs`. [Sessions, workflow editing and recovery](docs/operations.md)
-- [Release notes](docs/releases/v0.3.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
+- [Release notes](docs/releases/v0.4.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
