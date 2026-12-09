@@ -17,7 +17,7 @@ Usage: xin-agent COMMAND [OPTIONS]
   status [--json] | logs [--follow] Inspect the service
   update [--check] [--version TAG]        Install a verified release
   version | doctor                 Inspect this installation
-  editor [--operator]              Launch the optional terminal client
+  editor                           Launch the independent web client
   provider list | add | edit | show | test | remove
   config path | reference | get KEY | set KEY VALUE
   config show [--effective] | edit [--resume DRAFT] | validate    Manage config.toml
@@ -49,11 +49,11 @@ case ${1:---help} in
     -h|--help|help) help ;;
     editor)
         shift
-        [[ $# == 0 || ( $# == 1 && $1 == --operator ) ]] || { help >&2; exit 2; }
-        if command -v xin >/dev/null; then exec xin "$@"; fi
-        echo 'Install the terminal client and run xin:
-  curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install-client.sh | bash
-For a private release, download install-client.sh with authenticated gh release download.' >&2
+        [[ $# == 0 ]] || { help >&2; exit 2; }
+        if command -v xin-web >/dev/null; then exec xin-web; fi
+        echo 'Install the web client on your workstation and run xin-web:
+  curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install-web.sh | bash
+For a private release, download install-web.sh with authenticated gh release download.' >&2
         exit 1 ;;
     version) cat "$root/VERSION"; echo "$profile" ;;
     start|stop|restart|enable|disable)

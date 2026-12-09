@@ -1,5 +1,4 @@
 """Exercise installed-mode configuration, protected credentials and named model bindings."""
-import asyncio
 import concurrent.futures
 import json
 import os
@@ -12,9 +11,6 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import urlopen, Request
 from urllib.error import HTTPError
-from unittest.mock import patch
-from textual.widgets import Button, Input, Select
-from tui_smoke import XinApp, until
 
 import websocket
 from workflow_authoring import ROOT, request, row, route
@@ -47,30 +43,6 @@ class InferenceEndpoint(BaseHTTPRequestHandler):
         self.reply({"id": "completion", "object": "chat.completion", "created": 1, "model": data["model"],
                     "choices": [{"index": 0, "message": {"role": "assistant", "content": "success"}, "finish_reason": "stop"}],
                     "usage": {"prompt_tokens": 10, "completion_tokens": 2, "total_tokens": 12}})
-
-
-async def editor_test(env, port):
-    with patch.dict(os.environ, {**env, "XIN_LOCAL_URL": f"http://127.0.0.1:{port}", "XIN_LOCAL_EDITOR": "1", "XIN_RUNNER_TOKEN": ""}):
-        app = XinApp()
-        async with app.run_test(size=(120, 42)) as pilot:
-            app.query_one("#connect", Button).press()
-            await until(pilot, lambda: app.ws and app.query_one("#workspace").display)
-            app.query_one("#manage", Button).press()
-            await until(pilot, lambda: hasattr(app.screen, "descriptors"))
-            editor = app.screen
-            editor.query_one("#edit-catalog", Select).value = "two-models"
-            await until(pilot, lambda: editor.design)
-            editor.row = editor.design["rows"][1]
-            editor.draw()
-            assert editor.query_one("#edit-provider", Input).value == "first"
-            editor.query_one("#edit-provider-choice", Select).value = "second"
-            await until(pilot, lambda: editor.row["provider"] == "second")
-            editor.query_one("#edit-discover", Button).press()
-            await until(pilot, lambda: "available" in str(editor.query_one("#edit-state").content))
-            editor.query_one("#edit-discovered", Select).value = "advertised"
-            await until(pilot, lambda: editor.row["model"] == "advertised")
-            editor.query_one("#edit-model-id", Input).value = "manually-entered"
-            await until(pilot, lambda: editor.row["model"] == "manually-entered")
 
 
 def exercise(root, endpoint):
@@ -228,7 +200,6 @@ def exercise(root, endpoint):
         state, trace = execute("restricted", ["provider/first"])
         assert state["state"] == "failed" and len(endpoint.calls) == 3, (state, trace)
         assert "private-secret" not in json.dumps(trace)
-        asyncio.run(editor_test(env, port))
         # Cross the per-host client-cache bound, then re-open the first evicted model.
         session = rpc("session/start", workflow="two-models")["sessionId"]
         def turn(key, model):

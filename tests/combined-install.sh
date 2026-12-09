@@ -26,7 +26,7 @@ echo 'session sentinel' >"$XDG_DATA_HOME/xin-agent/keep"
 hashes=$(sha256sum "$XDG_CONFIG_HOME/xin-agent/auth.json" "$XDG_DATA_HOME/xin-agent/keep")
 xin uninstall
 if xin-agent editor 2>"$base/guide"; then exit 1; fi
-grep 'install-client.sh' "$base/guide" >/dev/null
+grep 'install-web.sh' "$base/guide" >/dev/null
 test "$hashes" = "$(sha256sum "$XDG_CONFIG_HOME/xin-agent/auth.json" "$XDG_DATA_HOME/xin-agent/keep")"
 scripts/install.sh --version "$version" --with-client
 mkdir -m 700 "$XDG_CONFIG_HOME/xin"

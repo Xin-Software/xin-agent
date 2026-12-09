@@ -201,7 +201,7 @@ class ServerManager(Vertical):
                 self.app.exit(
                     (
                         self.app.entry_view
-                        if self.app.entry_view in {"workflows", "activity", "pending"}
+                        if self.app.entry_view in {"activity", "pending"}
                         else "connect",
                         key,
                     )

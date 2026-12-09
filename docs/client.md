@@ -1,6 +1,6 @@
 # Using the Xin client
 
-The terminal interface is retained with its existing qualification coverage. New workflow authoring development takes place in the [web workspace](../clients/web/README.md).
+Use the terminal client to run published workflows, resume sessions, inspect activity and respond to requests. To create, edit or publish workflows, open the [web workspace](../clients/web/README.md).
 
 
 Install the client on the machine with your terminal. The server can run elsewhere. Releases provide separate native Linux archives for glibc systems. The installer uses Bash, curl, GNU tar, coreutils and flock. It selects a matching archive, verifies the release checksum, checks the staged executable and activates it under `~/.local/lib/xin/current`. The launcher is `~/.local/bin/xin`. Add this directory to your PATH if prompted. [Public and private installation commands](../README.md)
@@ -16,7 +16,6 @@ Run `xin servers` or press **F8** to add, edit, rename, remove or select a defau
 | Command | Opens |
 |---|---|
 | `xin` or `xin chat` | Conversations on the default server, including the last selected session when accessible |
-| `xin workflows` | Workflow editor with an explicit operator unlock |
 | `xin activity` | Selected execution and activity drawer |
 | `xin pending` or F7 | Pending human requests visible to your principal |
 | `xin servers` | Offline connection manager |
@@ -32,7 +31,7 @@ The credential file contains **plaintext** protected by account permissions. Pro
 
 ## Compatibility and troubleshooting
 
-Client 0.3 uses Xin protocol 1 and requires sessions, execution replay and tracing. It checks the advertised features before enabling workflow authoring. Tested server baselines are 0.2.1 and 0.3.0. Basic connection, session listing and editor entry also passed with the 0.2.0 release. Later features such as session renaming require a server that implements them. The handshake currently advertises protocol and features. Identify a server by its verified endpoint and local profile name. Inspect its application version with `xin-agent version` on the host.
+Client 0.3 uses Xin protocol 1 and requires sessions, execution replay and tracing. Tested server baselines are 0.2.1 and 0.3.0. Basic connection, session listing also passed with the 0.2.0 release. Later features such as session renaming require a server that implements them. The handshake currently advertises protocol and features. Identify a server by its verified endpoint and local profile name. Inspect its application version with `xin-agent version` on the host.
 
 - **Authentication rejected** — verify the selected endpoint and rotate the matching runner token. A stored token alone cannot establish access.
 - **TLS verification failed** — check the certificate chain and hostname. For private authorities configure the trusted CA (for example through `SSL_CERT_FILE`). Remote connections require TLS.
