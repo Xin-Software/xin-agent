@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed record AgentProfile(string Id, string Model, string? Skill, string? Instructions);
 public sealed class Profiles

@@ -1,9 +1,10 @@
+using Xin.Agent.Core;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {

@@ -1,10 +1,11 @@
+using Xin.Agent.Core;
 using Elsa.Features.Services;
 using Elsa.Workflows.Attributes;
 using System.Globalization;
 using Elsa.Extensions;
 using Elsa.Workflows;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 public static class WorkflowActivities
 {
@@ -62,7 +63,7 @@ public sealed class SetVariableBlock : WorkflowBlock
         var key = "vars." + row.Variable;
         var output = expand(row.Text);
         if (row.Op == "add") output = (Number(values.GetValueOrDefault(key, "0")) + Number(output)).ToString(CultureInfo.InvariantCulture);
-        context.GetRequiredService<IBlockState>().PutBlockValue(context.RootRun(), key, output);
+        context.GetRequiredService<IBlockState>().PutBlockValue(context.ExecutionRunId(), key, output);
         return (output, ["done"]);
     }
 }

@@ -6,3 +6,5 @@ __pycache__/
 
 artifacts/
 App_Data/
+
+.venv/

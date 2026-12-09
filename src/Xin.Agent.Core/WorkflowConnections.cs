@@ -1,4 +1,4 @@
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 internal static class WorkflowConnections
 {

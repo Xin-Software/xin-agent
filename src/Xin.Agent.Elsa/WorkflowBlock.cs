@@ -1,3 +1,4 @@
+using Xin.Agent.Core;
 using System.Globalization;
 using System.Text.Json;
 using Elsa.Extensions;
@@ -5,7 +6,7 @@ using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Elsa.Workflows.Models;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 public interface IWorkflowModel
 {
@@ -25,7 +26,7 @@ public class WorkflowBlock : Activity
     {
         var row = Row(c);
         var db = c.GetRequiredService<IBlockState>();
-        var run = c.RootRun();
+        var run = c.ExecutionRunId();
         var number = db.BeginVisit(run, c.Id, row);
         db.BlockEvent(run, row.Id, c.Id, "block.started", new { row.Title, number });
         var graph = c.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(run))!;
@@ -84,7 +85,7 @@ public class WorkflowBlock : Activity
 
     protected static async ValueTask Fail(ActivityExecutionContext c, WorkflowRow row, string reason)
     {
-        var run = c.RootRun();
+        var run = c.ExecutionRunId();
         var db = c.GetRequiredService<IBlockState>();
         var graph = c.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(run))!;
         db.BlockEvent(
@@ -167,7 +168,7 @@ public class WorkflowBlock : Activity
     )
     {
         var db = c.GetRequiredService<IBlockState>();
-        var run = c.RootRun();
+        var run = c.ExecutionRunId();
         db.VisitOutput(c.Id, output);
         db.PutBlockValue(run, row.Id, output);
         var values = db.BlockValues(run);
@@ -184,7 +185,7 @@ public class WorkflowBlock : Activity
             {
                 if (route.Value != "")
                 {
-                    db.SetReply(run, c.Id, value);
+                    db.SetReply(run, c.Id);
                     c.WorkflowExecutionContext.Output["result"] = value;
                 }
             }

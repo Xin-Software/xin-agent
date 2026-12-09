@@ -36,6 +36,8 @@ A REST caller can use GET /v1/runs/{id}/stream?afterSequence=N for server-sent e
 
 ### Workflows and authorities
 
+The table describes bundled example workflows enabled by XIN_EXAMPLE_WORKFLOWS=1. Installed modules and server-published revisions determine the workflows a caller can actually select.
+
 | Workflow | Inputs and behavior |
 |---|---|
 | echo | Returns input.prompt deterministically |
@@ -67,10 +69,7 @@ POST /v1/events uses XIN_EVENT_SECRET independently of bearer auth. Include Xin-
 
 input.available addresses only wait-event workflows. task.changed takes an empty payload and requests an authoritative status poll for an existing delegate run. A callback cannot approve a checkpoint, change an origin, or establish remote completion. Duplicate receipts are idempotent. Reuse of an event ID with different signed content returns 409. Signatures that are invalid or stale return 401.
 
-### Extension boundaries
-
-The core service references Elsa, SQLite and OpenTelemetry. The optional executable registers compiled AI activities, allowed resources and provider clients before building the host. The application maintains run-level reservations, evidence, sessions and side-effect intents. Elsa owns workflow scheduling and bookmarks. Explicit tool calls and MAF functions share the same service-name implementation. The operator file importer accepts native authored Flowcharts as well as legacy bounded sequences and registered leaf activities. It rejects arbitrary expressions, dynamic assembly loading and unknown node properties. Built-in examples can use additionally reviewed native activities.
-
+### External delegation
 
 GET /v1/runs/{id}/external returns the configured contract revision, external identifier and latest observed human-only checkpoint. Remote history completeness is reported explicitly. A human-only checkpoint must be acted on at the external service. A locally submitted interaction response cannot close it.
 

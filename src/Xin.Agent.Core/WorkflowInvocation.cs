@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 // Contracts use the service's bounded prompt/result wire representation. An object is encoded as JSON.
 public sealed record CallValue(
@@ -231,7 +231,11 @@ public sealed record Invocation(
     string Binding,
     string State,
     string? Output
-);
+)
+{
+    [JsonIgnore]
+    public bool InvalidOutput { get; init; }
+}
 
 public interface IWorkflowInvocations
 {
@@ -245,8 +249,7 @@ public interface IWorkflowInvocations
         IReadOnlyList<WorkflowCall> calls,
         bool tools = false
     );
-    List<Invocation> Results(string parent, string visit);
-    void Consume(string parent, string visit);
+    IReadOnlyList<Invocation> Consume(string parent, string visit);
     bool Waiting(string parent, string visit);
     bool MatchesBookmark(string parent, string visit, string bookmark);
     bool Ready(string parent, string visit);

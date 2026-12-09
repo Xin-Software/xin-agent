@@ -1,3 +1,4 @@
+using Xin.Agent.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System.Collections.Concurrent;
@@ -10,7 +11,7 @@ using Elsa.Workflows.Management;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Management.Models;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 public sealed class WorkflowLibrary(
     IServiceScopeFactory scopes,
@@ -161,7 +162,7 @@ public sealed class WorkflowLibrary(
         try
         {
             var model = draft.Design.Deserialize<WorkflowDesign>(WorkflowDesign.Json);
-            return model != null && model.Check(catalog).Length == 0 && Hash(model.Native(catalog)) == file.Version;
+            return model != null && model.Check(catalog).Length == 0 && (Hash(model.Native(catalog)) == file.Version || Hash(model.Native(catalog, historicalLiteralTypes: true)) == file.Version);
         }
         catch (Exception e) when (DefinitionError(e)) { return false; }
     }

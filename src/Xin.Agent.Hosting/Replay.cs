@@ -1,6 +1,8 @@
+using Xin.Agent.Core;
+using Xin.Agent.Persistence.Sqlite;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Hosting;
 
 public static class Replay
 {

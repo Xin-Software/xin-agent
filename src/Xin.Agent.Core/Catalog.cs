@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed class Catalog
 {

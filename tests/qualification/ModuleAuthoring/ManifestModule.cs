@@ -1,6 +1,7 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using System.Text.Json;
 using System.ComponentModel.DataAnnotations;
-using Xin.Agent.Service;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Activities.Flowchart.Attributes;
@@ -17,6 +18,9 @@ public sealed class CheckManifest : ModuleActivity
     [Range(1, 1048576)]
     public Input<int> MaximumBytes { get; set; } = default!;
 
+    [Input(DefaultValue = false)]
+    public Input<bool> AllowEmpty { get; set; } = default!;
+
     public override ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input)
     {
         using var document = JsonDocument.Parse(input);
@@ -32,6 +36,7 @@ public sealed class CheckManifest : ModuleActivity
             }
             total += bytes;
         }
+        if (names.Count == 0 && !AllowEmpty.Get(context)) return ValueTask.FromResult(("Empty manifest", "Rejected"));
         return total <= MaximumBytes.Get(context)
             ? ValueTask.FromResult(($"Accepted {names.Count} artifacts, {total} bytes", "Accepted"))
             : ValueTask.FromResult(("Size limit exceeded", "Rejected"));

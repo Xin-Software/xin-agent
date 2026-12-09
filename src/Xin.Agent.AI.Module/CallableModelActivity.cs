@@ -1,10 +1,11 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using System.Text.Json;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Models;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
@@ -20,19 +21,7 @@ public abstract class CallableModelActivity : ModuleActivity
     {
         if (row.Tools?.Any(t => t.StartsWith("workflow:", StringComparison.Ordinal)) != true)
             return false;
-        var messages = new List<ChatMessage>();
-        if (row.History)
-            foreach (
-                var (user, text) in context
-                    .GetRequiredService<ISessionStore>()
-                    .ChatHistory(context.RootRun())
-            )
-                messages.Add(new(user ? ChatRole.User : ChatRole.Assistant, text));
-        if (row.Schema?.Count > 0)
-            input +=
-                "\nReturn a JSON object with these field types: "
-                + JsonSerializer.Serialize(row.Schema);
-        messages.Add(new(ChatRole.User, input));
+        var messages = context.GetRequiredService<WorkflowModel>().Messages(row, input, context.ExecutionRunId());
         await Turn(context, row, messages, 0);
         return true;
     }
@@ -53,24 +42,11 @@ public abstract class CallableModelActivity : ModuleActivity
         int round
     )
     {
-        var run = c.RootRun();
+        var run = c.ExecutionRunId();
         var catalog = c.GetRequiredService<Catalog>();
         var resources = c.GetRequiredService<IResourceUse>();
-        var model = c.GetRequiredService<Models>()
-            .Resolve(
-                row.Model == "session.model"
-                    ? c.GetRequiredService<ISessionStore>().SessionModel(run)?.Id ?? "default"
-                    : row.Model
-            );
-        resources.RecordResource(run, model.Resource);
-        using var client = new GuardedClient(
-            model.Client,
-            c.GetRequiredService<IResourceAccounting>(),
-            run,
-            model.OutputCap,
-            model.InputCap,
-            model.ContextBytes
-        );
+        var model = c.GetRequiredService<WorkflowModel>();
+        using var client = model.OpenClient(row, run);
         var targets = new Dictionary<string, CallableWorkflow>(StringComparer.Ordinal);
         var tools = new List<AITool>();
         foreach (var grant in row.Tools!)
@@ -89,12 +65,7 @@ public abstract class CallableModelActivity : ModuleActivity
                 );
             }
             else
-            {
-                var tool = c.GetRequiredService<IEnumerable<AgentTool>>()
-                    .Single(t => t.Grant == grant);
-                resources.DemandResource(run, tool.ResourceType, tool.ResourceId);
-                tools.Add(tool.Bind(c));
-            }
+                tools.Add(model.Bind(grant, c));
         }
         if (tools.Select(t => t.Name).Distinct().Count() != tools.Count)
             throw new InvalidDataException("duplicate_tool_name");
@@ -144,13 +115,13 @@ public abstract class CallableModelActivity : ModuleActivity
         if (pending.Length == 0)
         {
             var text = response.LastOrDefault()?.Text ?? "";
-            WorkflowModel.ValidateResult(row, text);
+            model.ValidateResult(row, text);
             await Follow(c, row, text, ["done"]);
             return;
         }
         if (checkpoint != null)
             catalog.Secrets.Reject(checkpoint);
-        if (checkpoint?.Length > 65536)
+        if (checkpoint != null && System.Text.Encoding.UTF8.GetByteCount(checkpoint) > 65536)
             throw new InvalidDataException("session_limit");
         var batch = pending
             .Select(call =>
@@ -179,11 +150,12 @@ public abstract class CallableModelActivity : ModuleActivity
     {
         var row = Row(c);
         var calls = c.GetRequiredService<IWorkflowInvocations>();
-        var receipts = calls.Results(c.RootRun(), c.Id);
-        calls.Consume(c.RootRun(), c.Id);
+        var receipts = calls.Consume(c.ExecutionRunId(), c.Id);
+        if (receipts.Count == 0 || receipts.Any(r => r.InvalidOutput || r.State is "uncertain" or "interrupted"))
+            throw new InvalidDataException("workflow_tool_integrity_failure");
         try
         {
-            if (receipts.Count == 0 || receipts.Any(r => r.State != "completed"))
+            if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Agent" && r.State == "failed")))
                 throw new InvalidDataException("workflow_tool_failed");
             if (row.Kind == "Inference")
             {
@@ -197,7 +169,7 @@ public abstract class CallableModelActivity : ModuleActivity
                                 result = r.Output,
                             })
                         );
-                WorkflowModel.ValidateResult(row, output);
+                c.GetRequiredService<WorkflowModel>().ValidateResult(row, output);
                 await Follow(c, row, output, ["done"]);
                 return;
             }
@@ -206,7 +178,7 @@ public abstract class CallableModelActivity : ModuleActivity
                     (AIContent)
                         new FunctionResultContent(
                             ProviderCallId(r),
-                            c.GetRequiredService<Catalog>()
+                            r.State == "failed" ? new { error = "child_failed" } : c.GetRequiredService<Catalog>()
                                 .Callables[r.Binding]
                                 .Output.Decode(r.Output!)
                         )

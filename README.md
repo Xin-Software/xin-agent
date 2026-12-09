@@ -2,7 +2,7 @@
 
 Xin runs native Elsa workflows as a local .NET service. The core executable supports durable REST admission, interactive JSON-RPC over WebSocket, session selection, replay and human gates. The optional AI executable adds raw inference and Microsoft Agent Framework workflows over the same runtime and SQLite ledger.
 
-Start with the [operations guide](docs/operations.md), [API contract](docs/api.md), and [acceptance status](docs/acceptance.md). The [architecture guide](docs/architectural-evolution.md) describes module registration, project boundaries and upgrade qualification. The full release specification remains in [dev-spec.md](dev-spec.md).
+Start with the [operations guide](docs/operations.md), [API contract](docs/api.md), and [acceptance status](docs/acceptance.md). The [architecture guide](docs/architecture.md) describes module registration, project boundaries and upgrade qualification. The original proposal and acceptance criteria are in [dev-spec.md](dev-spec.md).
 
 ## Launch the terminal client
 
@@ -14,31 +14,18 @@ For local model testing, see the [Ollama setup](docs/operations.md#use-ollama-lo
 
 ## Run the qualification suite
 
-On Linux x64 or ARM64 with a .NET 10 SDK, run:
+Install the exact Linux SDK in `global.json` and Python 3.12. From a clean checkout:
 
 ```sh
-./scripts/qualify-frameworks.sh
-python3 -m pip install websocket-client==1.9.0
-./scripts/test-services.sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install websocket-client==1.9.0 textual==8.2.8
+./scripts/qualify.sh
 ```
 
-The framework script runs the store tests, restores locked dependencies, publishes self-contained binaries for both architectures and exercises the native binaries. It starts the Elsa host three times against the same temporary SQLite directory, then runs a fake-provider Agent and offline OpenAI transport checks. No provider credentials are needed. Package restore requires NuGet access or a populated cache.
+CI runs the same script. It restores locked packages, builds Debug and Release, runs the .NET tests, qualifies Elsa persistence across three processes and exercises Microsoft Agent Framework with an offline provider. It then exercises both service profiles, workflow invocation and authoring, the independent module and terminal clients, checks formatting and assembles the archives. Set `XIN_TEST_SANDBOX=1` to exercise Bubblewrap on a non-root host supporting unprivileged Linux user namespaces.
 
-## Qualification evidence
-
-| Probe | Verified behavior |
-|---|---|
-| WorkflowHost | Embedded Elsa 3.11.0 imports and publishes bundled native JSON definitions. The immediate sequence finishes. The event definition suspends with one bookmark. A second host process loads the same instance from SQLite, resumes the saved bookmark and reaches Finished with zero bookmarks. The workflow project has no AI SDK references. |
-| Workflow composition | Two instances select different typed prompt references, store them in sequence-scoped variables and suspend at both branches of an Elsa Parallel activity. The second process resumes one branch per instance in opposite orders. The third process completes the joins and reads both original IDs and revisions from workflow output. An unknown alias faults before either gate. |
-| Definition pinning | Publishing version 2 of the parallel definition makes new runs finish immediately. Both suspended instances resume on version 1. Use the version ID returned by the importer when pinning a publication because Elsa can assign a new ID. |
-| AgentQualification | Microsoft Agent Framework 1.29.0 invokes an approved function exactly once across two fake provider attempts. Raw IChatClient returns the proposed call without executing it. A new agent deserializes the session and receives the matching historical call and result. |
-| OpenAI transport | Microsoft.Extensions.AI.OpenAI 11.0.1 sends the maximum completion tokens and reasoning effort to an in-process HTTP fixture. Checks cover input, cached input, output and reasoning usage, one attempt on HTTP 503 with retries disabled, and cancellation during an outstanding request. |
-
-These probes cover parts of A01–A03, A19, A21 and A23. WorkflowHost uses fixed instance IDs in an isolated directory to exercise persistence. It accepts only its bundled definitions. Direct bookmark resume in this probe does not qualify application inbox deduplication or human approval. The fixture cap is a wire-contract check. Actual provider enforcement, live usage and billing require separate qualification.
-
-The parallel probe verifies independently resumable branches and the join. The service tests exercise model fan-out and shared reservations. Set XIN_TEST_SANDBOX=1 when running the service tests on a Linux host with Bubblewrap and unprivileged user namespaces.
-
-The service smoke test additionally exercises the HTTP host, native workflow execution, crash recovery, human authority, JSON-RPC replay, generic delegation and signed events. See the acceptance report for outstanding release criteria.
+Production code lives in `src/`, clients in `clients/`, application tests in `tests/` and independent framework and module probes in `tests/qualification/`. Both release hosts cross-publish for Linux x64 and ARM64. Service tests execute the binary matching the local architecture.
 
 ## Release archives
 

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed record BlockDescriptor(
     string Kind,

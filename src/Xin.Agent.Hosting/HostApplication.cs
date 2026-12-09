@@ -1,3 +1,8 @@
+using Resource = Xin.Agent.Core.Resource;
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
+using Xin.Agent.Tools;
+using Xin.Agent.Persistence.Sqlite;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using OpenTelemetry.Resources;
@@ -9,13 +14,12 @@ using Elsa.Persistence.EFCore.Extensions;
 using Elsa.Persistence.EFCore.Modules.Management;
 using Elsa.Persistence.EFCore.Modules.Runtime;
 using Microsoft.Data.Sqlite;
-using Elsa.Features.Services;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Hosting;
 
 public static class HostApplication
 {
-    public static async Task RunAsync(string[] args, Action<IModule>? configure = null, Catalog? capabilities = null, LocalPrincipals? principals = null, IReadOnlyList<IXinModule>? modules = null,
+    public static async Task RunAsync(string[] args, Catalog? capabilities = null, LocalPrincipals? principals = null, IReadOnlyList<IXinModule>? modules = null,
         IReadOnlyDictionary<string, string?>? settings = null, CancellationToken stoppingToken = default)
     {
 
@@ -49,6 +53,7 @@ public static class HostApplication
         foreach (var gate in new[] { "choice", "text", "structured" }) catalog.Register(gate, $"xin-{gate}-v1");
         InvokePinned.Register(catalog);
         catalog.RegisterLegacyCall("echo", "xin-echo-v1", []);
+        builder.Services.AddSingleton<IWorkflowInvocations>(sp => sp.GetRequiredService<RunStore>());
         foreach (var module in modules) module.Configure(builder.Services, catalog, directory, config);
         var eventSecret = config["XIN_EVENT_SECRET"];
         var source = config["XIN_EVENT_SOURCE"] ?? "configured-source";
@@ -112,7 +117,6 @@ public static class HostApplication
         builder.Services.AddSingleton<Elsa.Workflows.IActivityExecutionPipelineContributor, ActivityEvidence>();
         builder.Services.AddElsa(elsa =>
         {
-            configure?.Invoke(elsa);
             elsa.AddActivity<Echo>();
             elsa.AddActivity<WorkflowBlock>();
             elsa.AddWorkflowActivities();
@@ -134,7 +138,6 @@ public static class HostApplication
         builder.Services.AddSingleton<IExecutionJournal>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IWorkflowDefinitions>(sp => sp.GetRequiredService<RunStore>().Definitions);
         builder.Services.AddSingleton<IHumanInteractions>(sp => sp.GetRequiredService<RunStore>());
-        builder.Services.AddSingleton<IWorkflowInvocations>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IRunDispatch>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IBlockState>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IResourceUse>(sp => sp.GetRequiredService<RunStore>());

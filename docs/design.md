@@ -1,8 +1,6 @@
-# Implementation decisions and trust boundaries
+# Deployment trust boundaries
 
-The application and Elsa own separate SQLite files. Admission keys, start and resume intents, grant revisions, sessions and journal transitions share the application transaction. The Elsa instance ID equals the admitted run ID. Pinned subworkflows have separate instance IDs and a durable parent mapping. Their activities charge the original run. Recovery queries authoritative workflow state and preserves ambiguity when it cannot establish an outcome. Ephemeral dispatch claims live in SQLite's connection-local temporary schema and disappear when the writer exits.
-
-A run's activity receives an execution context from Elsa. Compiled modules use that context to obtain registered, scoped services. User input selects a known resource identity. It cannot instantiate an HTTP client, resolve an arbitrary credential, extend a command grant or replace a workflow definition. The service retains immutable content revisions and watches its published definition directory. Each session pins its revision. Operator configuration directories are outside writable workspaces.
+For execution and persistence, see the [architecture guide](architecture.md).
 
 | Boundary | Enforced control | Residual exposure |
 |---|---|---|

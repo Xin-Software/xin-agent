@@ -1,4 +1,5 @@
-namespace Xin.Agent.Service;
+using Xin.Agent.Core;
+namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {

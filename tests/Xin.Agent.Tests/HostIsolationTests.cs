@@ -1,9 +1,10 @@
+using Xin.Agent.Core;
+using Xin.Agent.Hosting;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text.Json;
-using Xin.Agent.Service;
 using Xunit;
 
 namespace Xin.Agent.Tests;
@@ -16,6 +17,12 @@ public sealed class HostIsolationTests
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var root = Directory.CreateTempSubdirectory();
         var hosts = new List<Task>();
+        var delegation = new DelegationModule();
+        var contract = Path.Combine(root.FullName, "endpoint.json");
+        File.WriteAllText(contract, """
+            {"origin":"http://127.0.0.1:8089","create":"/tasks","status":"/tasks/{id}","result":"/tasks/{id}/result",
+             "idField":"id","stateField":"state","resultField":"result","completeState":"done","failedState":"failed","idempotentCreate":true}
+            """);
         try
         {
             async Task<HttpClient> Start(string name)
@@ -27,11 +34,12 @@ public sealed class HostIsolationTests
                 var catalog = new Catalog();
                 catalog.AddResource(new("test", name, 1, "v1", name));
                 var token = Guid.NewGuid().ToString("N");
-                var host = HostApplication.RunAsync([], capabilities: catalog, modules: [],
+                var host = HostApplication.RunAsync([], capabilities: catalog, modules: [delegation],
                     principals: new(new(name, ExecutionRole.Runner), new(name + "-admin", ExecutionRole.Operator)),
                     settings: new Dictionary<string, string?>
                     {
                         ["XIN_STATE"] = Path.Combine(root.FullName, name),
+                        ["XIN_EXTERNAL_CONTRACT"] = name == "first" ? contract : null,
                         ["XIN_PORT"] = port.ToString(),
                         ["XIN_RUNNER_TOKEN"] = token,
                         ["XIN_OPERATOR_TOKEN"] = Guid.NewGuid().ToString("N"),
@@ -56,6 +64,11 @@ public sealed class HostIsolationTests
 
             using var first = await Start("first");
             using var second = await Start("second");
+            const string cancel = "/v1/runs/unknown/external/cancel";
+            using var configured = await first.PostAsync(cancel, null, stop.Token);
+            using var unconfigured = await second.PostAsync(cancel, null, stop.Token);
+            Assert.Equal(HttpStatusCode.Forbidden, configured.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, unconfigured.StatusCode);
             var resources = await second.GetStringAsync("/v1/resources?type=test", stop.Token);
             Assert.Contains("second", resources);
             Assert.DoesNotContain("first", resources);

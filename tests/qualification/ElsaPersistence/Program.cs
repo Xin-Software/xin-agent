@@ -14,7 +14,7 @@ using Qualification;
 
 if (args is not [("start" or "resume" or "finish"), var stateDirectory])
 {
-    Console.Error.WriteLine("Usage: WorkflowHost start|resume|finish STATE_DIRECTORY");
+    Console.Error.WriteLine("Usage: ElsaPersistence start|resume|finish STATE_DIRECTORY");
     return 2;
 }
 
@@ -62,8 +62,6 @@ try
     switch (args[0])
     {
         case "start":
-            var immediateVersion = await PublishAsync("immediate");
-            await RunAsync(await runtime.CreateClientAsync(), WorkflowDefinitionHandle.ByDefinitionVersionId(immediateVersion), WorkflowSubStatus.Finished);
             var gateVersion = await PublishAsync("gate");
             await RunAsync(gate, WorkflowDefinitionHandle.ByDefinitionVersionId(gateVersion), WorkflowSubStatus.Suspended, ["gate-root"]);
             var versionOne = WorkflowDefinitionHandle.ByDefinitionVersionId(await PublishAsync("parallel-v1"));

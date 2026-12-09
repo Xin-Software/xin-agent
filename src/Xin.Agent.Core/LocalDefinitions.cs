@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 internal sealed class LocalDefinitions(Catalog catalog)
 {

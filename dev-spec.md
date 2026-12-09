@@ -1,6 +1,8 @@
 # Xin Agent — Development Specification
 
-**Status:** Proposed for implementation · **Specification revision:** 3 · **Release target:** 0.1.0 · **Date:** 2026-12-09
+**Historical proposal.** See [current architecture](docs/architecture.md) and [qualification](docs/acceptance.md).
+
+**Original status:** Proposed for implementation · **Specification revision:** 3 · **Release target:** 0.1.0 · **Date:** 2026-12-09
 
 ## 1. Objective and design principles
 

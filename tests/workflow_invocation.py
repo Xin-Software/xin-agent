@@ -19,13 +19,13 @@ from workflow_authoring import ROOT, request, route, row
 
 
 @contextmanager
-def host(state, ai):
+def host(state, ai, *, binary=None, args=(), crashed=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     token = secrets.token_hex(32)
     app = "Xin.Agent.AI" if ai else "Xin.Agent.Service"
-    binary = ROOT / f"src/{app}/bin/Debug/net10.0/{app}"
+    binary = binary or ROOT / f"src/{app}/bin/Debug/net10.0/{app}"
     env = {
         key: os.environ[key]
         for key in ("PATH", "HOME", "DOTNET_ROOT")
@@ -40,7 +40,7 @@ def host(state, ai):
         XIN_EXECUTION_SLOTS="1",
     )
     with (state / "service.log").open("a") as log:
-        proc = subprocess.Popen([binary], env=env, cwd=state, stdout=log, stderr=log)
+        proc = subprocess.Popen([binary, *args], env=env, cwd=state, stdout=log, stderr=log)
     try:
         for _ in range(200):
             try:
@@ -62,8 +62,15 @@ def host(state, ai):
         finally:
             ws.close()
     finally:
-        proc.kill()
-        proc.wait()
+        if crashed:
+            try:
+                assert proc.wait(timeout=12) == -9
+            finally:
+                proc.kill()
+                proc.wait()
+        else:
+            proc.kill()
+            proc.wait()
 
 
 def publish(api, graph, revision=0):
@@ -139,9 +146,9 @@ def text(key, target):
     return row(key, "Text input", "Enter text", [route("done", "Done", target)])
 
 
-def exercise(directory, kind):
+def exercise(directory, kind, *, crash=False):
     ai = kind != "Call workflow"
-    with host(directory, ai) as api:
+    with host(directory, ai, binary=os.getenv("XIN_UPGRADE_FROM_BINARY" if ai else "XIN_UPGRADE_FROM_CORE_BINARY")) as api:
         graph = dict(
             id="review",
             title="Review",
@@ -187,6 +194,26 @@ def exercise(directory, kind):
         graph["title"] = "New version"
         updated = publish(api, graph, saved["revision"])
         assert updated["basis"] != saved["basis"]
+    if crash:
+        probe = ROOT / "tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring"
+        with host(directory, False, binary=probe, args=["--crash-delivery"], crashed=True) as api:
+            api("interaction/respond", interactionId=prompt["interactionId"], expectedRevision=1,
+                response="Approved", idempotencyKey="answer")
+        with sqlite3.connect(directory / "xin.db") as db:
+            (delivery,) = db.execute("SELECT bookmark,visit,consumed FROM invocations WHERE parent=?", (rid,)).fetchall()
+            assert delivery[2] == 1
+        with sqlite3.connect(directory / "elsa.db") as db:
+            assert db.execute("SELECT Id,ActivityInstanceId FROM Bookmarks WHERE WorkflowInstanceId=?", (rid,)).fetchall() == [delivery[:2]]
+        with host(directory, False) as api:
+            recovered = finish(api, rid, "uncertain")
+            assert recovered.get("result") is None
+            assert api("run/submit", workflow="parent", input={"prompt": "Question"}, idempotencyKey="first")["runId"] == rid
+            (receipt,) = api("execution/children", runId=rid)
+            assert receipt["state"] == "completed" and receipt["output"] == "Approved"
+            with sqlite3.connect(directory / "xin.db") as db:
+                assert db.execute("SELECT count(*) FROM journal WHERE run=? AND type='invocation.delivered'", (rid,)).fetchone() == (1,)
+                assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        return
     with host(directory, ai) as api:
         assert waiting(api, rid)["interactionId"] == prompt["interactionId"]
         api(
@@ -242,6 +269,30 @@ def exercise(directory, kind):
             assert api("run/get", runId=request["runId"])["state"] == "uncertain"
 
 
+def agent_failures(directory):
+    with host(directory, True) as api:
+        for invalid_output in (False, True):
+            child_id = "bad-output" if invalid_output else "failed-child"
+            calculation = dict(row("calculate", "Set variable", "oops", [route("done", "Done", "$finish")]),
+                               variable="count", op="add")
+            child = dict(id=child_id, title=child_id, start="message",
+                         rows=[text("message", "$finish")] if invalid_output else [text("message", "calculate"), calculation],
+                         callable=dict(description="Process input", input=dict(type="string"),
+                                       output=dict(type="number" if invalid_output else "string"), grants=[]))
+            version = publish(api, child)["basis"]
+            agent = dict(row("agent", "Agent", "{{message.answer}}", [route("done", "Done", "$finish")]),
+                         tools=[f"workflow:{child_id}@{version}"])
+            parent_id = "parent-" + child_id
+            publish(api, dict(id=parent_id, title=parent_id, start="message", rows=[text("message", "agent"), agent]))
+            rid = api("run/submit", workflow=parent_id, input={"prompt":"question"}, idempotencyKey=parent_id)["runId"]
+            result = finish(api, rid, "failed" if invalid_output else "completed")
+            (receipt,) = api("execution/children", runId=rid)
+            assert receipt["state"] == "failed"
+            assert api("usage/get", runId=rid)["calls"] == (1 if invalid_output else 2)
+            if not invalid_output:
+                assert "child_failed" in result["result"]
+
+
 def parallel_and_faults(directory):
     with host(directory, False) as api:
         child = dict(
@@ -295,10 +346,13 @@ def parallel_and_faults(directory):
                 ),
             ],
         )
-        publish(api, graph)
+        graph["callable"] = dict(child["callable"], grants=["workflow/reader"])
+        pair_version = publish(api, graph)["basis"]
+        invoke_pair = dict(leg("pair", "$finish"), tools=["workflow:pair@" + pair_version])
+        publish(api, dict(id="nested", title="Nested", start="message", rows=[text("message", "pair"), invoke_pair]))
         rid = api(
             "run/submit",
-            workflow="pair",
+            workflow="nested",
             input={"prompt": "input"},
             idempotencyKey="parallel",
         )["runId"]
@@ -310,6 +364,10 @@ def parallel_and_faults(directory):
                 break
             time.sleep(0.05)
         assert len(prompts) == 2, api("execution/children", runId=rid)
+        (pair,) = api("execution/children", runId=rid)
+        branches = api("execution/children", runId=pair["child"])
+        assert {edge["child"] for edge in branches} == {q["runId"] for q in prompts}
+        assert all(edge["root"] == rid and edge["parent"] == pair["child"] for edge in branches)
     with host(directory, False) as api:
         for q, answer in zip(prompts, ["first", "second"]):
             api(
@@ -414,6 +472,12 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory() as temp:
             exercise(Path(temp), kind)
         print(f"{kind} invocation passed", flush=True)
+    with tempfile.TemporaryDirectory() as temp:
+        exercise(Path(temp), "Call workflow", crash=True)
+    print("Process death after committed delivery recovered as uncertain", flush=True)
+    with tempfile.TemporaryDirectory() as temp:
+        agent_failures(Path(temp))
+    print("Operational failure delivered to agent, invalid output stopped synthesis", flush=True)
     with tempfile.TemporaryDirectory() as temp:
         parallel_and_faults(Path(temp))
     print("Parallel invocation, scoped denial and crash-boundary checks passed")

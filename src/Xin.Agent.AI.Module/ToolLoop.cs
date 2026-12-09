@@ -1,8 +1,9 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Microsoft.Extensions.AI;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
@@ -12,7 +13,7 @@ internal static class ServiceNameTool
         AIFunctionFactory.Create(() => Execute(context), "service_name");
 
     public static string Execute(ActivityExecutionContext context) =>
-        context.GetRequiredService<IToolOperations>().ServiceName(context.RootRun());
+        context.GetRequiredService<IToolOperations>().ServiceName(context.ExecutionRunId());
 }
 
 [Activity("Xin")]
@@ -21,9 +22,9 @@ public sealed class ProposeTool : CodeActivity
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
     {
         var store = context.GetRequiredService<IToolOperations>();
-        var run = context.RootRun();
-        store.DemandResource(run, "model", "default");
-        using var client = new GuardedClient(context.GetRequiredService<IChatClient>(), context.GetRequiredService<IResourceAccounting>(), run);
+        var run = context.ExecutionRunId();
+        var model = context.GetRequiredService<Models>().Resolve("default");
+        using var client = model.Open(run, store, context.GetRequiredService<IResourceAccounting>());
         var response = await client.GetResponseAsync(context.GetWorkflowInput<string>("prompt")!,
             new ChatOptions { Tools = [ServiceNameTool.Function(context)], ToolMode = ChatToolMode.RequireAny },
             context.CancellationToken);
@@ -40,7 +41,7 @@ public sealed class ExecuteTool : CodeActivity
     protected override void Execute(ActivityExecutionContext context)
     {
         var store = context.GetRequiredService<IToolOperations>();
-        store.ExecuteProposed(context.RootRun());
+        store.ExecuteProposed(context.ExecutionRunId());
     }
 }
 
@@ -49,7 +50,7 @@ public sealed class CompleteTool : ModelActivity
 {
     protected override async Task<string> CompleteAsync(IChatClient client, string prompt, ActivityExecutionContext context, CancellationToken ct)
     {
-        var pair = context.GetRequiredService<IToolOperations>().ToolPair(context.RootRun());
+        var pair = context.GetRequiredService<IToolOperations>().ToolPair(context.ExecutionRunId());
         var response = await client.GetResponseAsync([
             new ChatMessage(ChatRole.User, prompt),
             new ChatMessage(ChatRole.Assistant, [new FunctionCallContent(pair.CallId, "service_name")]),

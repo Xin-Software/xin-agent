@@ -1,7 +1,8 @@
+using Xin.Agent.Core;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore, IExecutionJournal, IHumanInteractions, IRunDispatch, IBlockState, IResourceUse, IToolOperations
 {
@@ -64,6 +65,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             PRAGMA user_version=3;
             """));
         writer.Exec("CREATE TABLE IF NOT EXISTS resolutions(run TEXT NOT NULL REFERENCES runs(id),type TEXT NOT NULL,id TEXT NOT NULL,revision TEXT NOT NULL)");
+        writer.Exec("CREATE INDEX IF NOT EXISTS resolutions_run ON resolutions(run)");
         writer.Exec("CREATE TABLE IF NOT EXISTS proposed_calls(run TEXT PRIMARY KEY REFERENCES runs(id),call TEXT NOT NULL,result TEXT)");
         writer.Exec("CREATE TABLE IF NOT EXISTS inbox(event TEXT PRIMARY KEY,run TEXT UNIQUE REFERENCES runs(id),value TEXT NOT NULL,digest TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS external(run TEXT PRIMARY KEY REFERENCES runs(id),key TEXT UNIQUE NOT NULL,revision TEXT NOT NULL,remote TEXT,value TEXT,polls INTEGER NOT NULL,due TEXT NOT NULL)");
@@ -310,7 +312,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (state == "completed" && !ValidOutput(run.RunId, result))
         {
             state = "failed"; result = null;
-            writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,'call_output_invalid')", run.RunId);
+            writer.Exec("INSERT OR REPLACE INTO reasons VALUES($0,'call_output_invalid')", run.RunId);
         }
         if (state == "completed" && RemainingAge(run) <= TimeSpan.Zero)
         {

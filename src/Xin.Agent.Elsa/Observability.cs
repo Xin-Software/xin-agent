@@ -1,16 +1,17 @@
+using Xin.Agent.Core;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Elsa.Extensions;
 using Elsa.Workflows;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 public sealed class ActivityEvidence(Catalog catalog) : IActivityExecutionPipelineContributor
 {
     public int Order => int.MaxValue;
     public void Configure(IActivityExecutionPipelineBuilder pipeline) => pipeline.Insert(0, next => async context =>
     {
-        var run = context.RootRun();
+        var run = context.ExecutionRunId();
         var store = context.GetRequiredService<IExecutionJournal>();
         var activity = context.Activity.Id;
         var occurrence = context.Id;

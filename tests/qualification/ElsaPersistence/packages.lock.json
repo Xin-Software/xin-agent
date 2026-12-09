@@ -2,6 +2,46 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "Elsa": {
+        "type": "Direct",
+        "requested": "[3.11.0, )",
+        "resolved": "3.11.0",
+        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
+        "dependencies": {
+          "Elsa.Api.Common": "3.11.0",
+          "Elsa.Workflows.Core": "3.11.0",
+          "Elsa.Workflows.Management": "3.11.0",
+          "Elsa.Workflows.Runtime": "3.11.0"
+        }
+      },
+      "Elsa.Persistence.EFCore.Sqlite": {
+        "type": "Direct",
+        "requested": "[3.11.0, )",
+        "resolved": "3.11.0",
+        "contentHash": "DHDA4No68K+M8aFfXwGqA70xnuD6C3j7nke689q/5ntEXcPY6y8H2APEeHSx9Yc+vZrxpNKnO0qLrtdKM8PDLQ==",
+        "dependencies": {
+          "Elsa.Persistence.EFCore": "3.11.0",
+          "Microsoft.Data.Sqlite": "10.0.9",
+          "Microsoft.EntityFrameworkCore.Sqlite": "10.0.9",
+          "SQLitePCLRaw.bundle_e_sqlite3": "3.0.3"
+        }
+      },
+      "SourceGear.sqlite3": {
+        "type": "Direct",
+        "requested": "[3.53.4, )",
+        "resolved": "3.53.4",
+        "contentHash": "aXPX39R0Vgivhi95Z82TRenG56bSOs+Hnt8h1GV0nmfuRaANObd3LC44eoZwszmQqALjaV3ZnBQRej8m5E0L4Q=="
+      },
+      "SQLitePCLRaw.bundle_e_sqlite3": {
+        "type": "Direct",
+        "requested": "[3.0.3, )",
+        "resolved": "3.0.3",
+        "contentHash": "Zt8jmSL5zcDWGk8rmzhWBJ6IRyLWh1yWS04Pg72+GIvo3Ba4E/rG4Y/4l7AWlSEogEbzyKRTCXUAs1v/O7Pkkg==",
+        "dependencies": {
+          "SQLitePCLRaw.config.e_sqlite3": "3.0.3",
+          "SourceGear.sqlite3": "3.50.4.5"
+        }
+      },
       "AspNetCore.Authentication.ApiKey": {
         "type": "Transitive",
         "resolved": "9.0.0",
@@ -81,17 +121,6 @@
         "contentHash": "Q88LTgHXzcQq9ATa6SZSqAE+VFyIapNGFs+XG7nHx+SpzUf1ACnZ8iyz6fAT/ojH+OLNnWwF3kCYh83s+vnCbA==",
         "dependencies": {
           "DistributedLock.Core": "[1.0.8, 1.1.0)"
-        }
-      },
-      "Elsa": {
-        "type": "Transitive",
-        "resolved": "3.11.0",
-        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
-        "dependencies": {
-          "Elsa.Api.Common": "3.11.0",
-          "Elsa.Workflows.Core": "3.11.0",
-          "Elsa.Workflows.Management": "3.11.0",
-          "Elsa.Workflows.Runtime": "3.11.0"
         }
       },
       "Elsa.Alterations": {
@@ -223,17 +252,6 @@
           "Open.Linq.AsyncExtensions": "1.2.0",
           "Scrutor": "7.0.0",
           "System.CommandLine": "2.0.9"
-        }
-      },
-      "Elsa.Persistence.EFCore.Sqlite": {
-        "type": "Transitive",
-        "resolved": "3.11.0",
-        "contentHash": "DHDA4No68K+M8aFfXwGqA70xnuD6C3j7nke689q/5ntEXcPY6y8H2APEeHSx9Yc+vZrxpNKnO0qLrtdKM8PDLQ==",
-        "dependencies": {
-          "Elsa.Persistence.EFCore": "3.11.0",
-          "Microsoft.Data.Sqlite": "10.0.9",
-          "Microsoft.EntityFrameworkCore.Sqlite": "10.0.9",
-          "SQLitePCLRaw.bundle_e_sqlite3": "3.0.3"
         }
       },
       "Elsa.Tenants": {
@@ -616,46 +634,6 @@
         "resolved": "1.2.0",
         "contentHash": "bqH1CfR6aEygglNbIwTglBugn9tplvOi2Urn7qiwjW5fO/n3OLSgdIQ09MptMVPa0F/HHG3fcsjNP9Zp2CxUPg=="
       },
-      "OpenTelemetry": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "ynAzNO/ebDTPxARbz4z/HgL8azMk/iDk4GXFuIRQ6krr1+a5QMC4eoiXRl+e7COd+3RLyL/yTuE6bevwqbv4Bw==",
-        "dependencies": {
-          "OpenTelemetry.Api.ProviderBuilderExtensions": "1.21.0"
-        }
-      },
-      "OpenTelemetry.Api": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "KptD6ThegQORUzwot75zW2AUH6IDyKXH1R2yhovJPYfrzqSgHQidMfVfKLjaYEnJa5ySQgQm0RjuM6X+TCJ9yw==",
-        "dependencies": {
-          "System.Diagnostics.DiagnosticSource": "11.0.0"
-        }
-      },
-      "OpenTelemetry.Api.ProviderBuilderExtensions": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "ZcBCBTGbzjj8Y+9UnZKbSjnRyKc2ub2IvvU68fFHKmyKzTS4hU+4/f0PO1GoIf7FTYLKTyw+l/EwLL/PPIDkxg==",
-        "dependencies": {
-          "OpenTelemetry.Api": "1.21.0"
-        }
-      },
-      "OpenTelemetry.Exporter.OpenTelemetryProtocol": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "Xo/3lqiZhv+an00t5N9Jxt3U2vIOcY6/bu0wo5LiQrrRIwd/8dv9FdlIVB3k3ypiyG1VkbCXhWH1tiC48HQS4w==",
-        "dependencies": {
-          "OpenTelemetry": "1.21.0"
-        }
-      },
-      "OpenTelemetry.Extensions.Hosting": {
-        "type": "Transitive",
-        "resolved": "1.21.0",
-        "contentHash": "+cOZFDBLktHT8V/aUb2SXQVFNP5JrcX/F24TgHcbD2kd4SFcKlBMChYeU/K+Tg3nuL+4HAS7dcR7Y2+tcSnFbQ==",
-        "dependencies": {
-          "OpenTelemetry": "1.21.0"
-        }
-      },
       "Scrutor": {
         "type": "Transitive",
         "resolved": "7.0.0",
@@ -673,20 +651,6 @@
         "type": "Transitive",
         "resolved": "1.3.1",
         "contentHash": "DOdDQiO8YZ5rBtVLY+6CmR1yp9WYoJRgEEktPBrR0tEj9QO2djA/zv0O3DX0OZpEAfosbY8pytQ9tQUogwQsEA=="
-      },
-      "SourceGear.sqlite3": {
-        "type": "Transitive",
-        "resolved": "3.50.4.5",
-        "contentHash": "UtnipXhJYZKQOQIfpws/msLK7IRhMplE1CZCaZLIQXRnGD474QVpO/J9nMlQQY8NZueGz1aidjoxDRnrC1NT3Q=="
-      },
-      "SQLitePCLRaw.bundle_e_sqlite3": {
-        "type": "Transitive",
-        "resolved": "3.0.3",
-        "contentHash": "Zt8jmSL5zcDWGk8rmzhWBJ6IRyLWh1yWS04Pg72+GIvo3Ba4E/rG4Y/4l7AWlSEogEbzyKRTCXUAs1v/O7Pkkg==",
-        "dependencies": {
-          "SQLitePCLRaw.config.e_sqlite3": "3.0.3",
-          "SourceGear.sqlite3": "3.50.4.5"
-        }
       },
       "SQLitePCLRaw.config.e_sqlite3": {
         "type": "Transitive",
@@ -713,11 +677,6 @@
         "type": "Transitive",
         "resolved": "2.0.9",
         "contentHash": "SW0WhEk4NFVZ4lOnsLrHQOV/7s0eTidezNybHQWXfqhuXWB17X3RXbrifeWBbUx1iu+NcYchVSufmW7svjUEnA=="
-      },
-      "System.Diagnostics.DiagnosticSource": {
-        "type": "Transitive",
-        "resolved": "11.0.0",
-        "contentHash": "+boRR9uSKiIPtFeRLGwO5xylhDF80xpwM+dmk5jgIqqeUKLbujGkGICMTKqQrBzKO6fIp8BU8DV6YZkQukqo3A=="
       },
       "System.IdentityModel.Tokens.Jwt": {
         "type": "Transitive",
@@ -747,42 +706,15 @@
         "type": "Transitive",
         "resolved": "0.8.6",
         "contentHash": "iP4jVLQoQmUjMU88g1WObiNr6YKZGvh4aOXn3yOJsHqZsflwRsxZPcIBvNXgjXO3vQKSLctXGLTpcBPLnWPS8A=="
-      },
-      "xin.agent.core": {
-        "type": "Project"
-      },
-      "xin.agent.elsa": {
-        "type": "Project",
-        "dependencies": {
-          "Elsa": "[3.11.0, )",
-          "Xin.Agent.Core": "[0.1.0, )"
-        }
-      },
-      "xin.agent.hosting": {
-        "type": "Project",
-        "dependencies": {
-          "Elsa.Persistence.EFCore.Sqlite": "[3.11.0, )",
-          "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
-          "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
-          "Xin.Agent.Persistence.Sqlite": "[0.1.0, )",
-          "Xin.Agent.Tools": "[0.1.0, )"
-        }
-      },
-      "xin.agent.persistence.sqlite": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.Data.Sqlite": "[10.0.9, )",
-          "Xin.Agent.Core": "[0.1.0, )"
-        }
-      },
-      "xin.agent.tools": {
-        "type": "Project",
-        "dependencies": {
-          "Xin.Agent.Elsa": "[0.1.0, )"
-        }
       }
     },
     "net10.0/linux-arm64": {
+      "SourceGear.sqlite3": {
+        "type": "Direct",
+        "requested": "[3.53.4, )",
+        "resolved": "3.53.4",
+        "contentHash": "aXPX39R0Vgivhi95Z82TRenG56bSOs+Hnt8h1GV0nmfuRaANObd3LC44eoZwszmQqALjaV3ZnBQRej8m5E0L4Q=="
+      },
       "IronCompress": {
         "type": "Transitive",
         "resolved": "1.7.0",
@@ -791,14 +723,15 @@
           "Snappier": "1.2.0",
           "ZstdSharp.Port": "0.8.6"
         }
-      },
-      "SourceGear.sqlite3": {
-        "type": "Transitive",
-        "resolved": "3.50.4.5",
-        "contentHash": "UtnipXhJYZKQOQIfpws/msLK7IRhMplE1CZCaZLIQXRnGD474QVpO/J9nMlQQY8NZueGz1aidjoxDRnrC1NT3Q=="
       }
     },
     "net10.0/linux-x64": {
+      "SourceGear.sqlite3": {
+        "type": "Direct",
+        "requested": "[3.53.4, )",
+        "resolved": "3.53.4",
+        "contentHash": "aXPX39R0Vgivhi95Z82TRenG56bSOs+Hnt8h1GV0nmfuRaANObd3LC44eoZwszmQqALjaV3ZnBQRej8m5E0L4Q=="
+      },
       "IronCompress": {
         "type": "Transitive",
         "resolved": "1.7.0",
@@ -807,11 +740,6 @@
           "Snappier": "1.2.0",
           "ZstdSharp.Port": "0.8.6"
         }
-      },
-      "SourceGear.sqlite3": {
-        "type": "Transitive",
-        "resolved": "3.50.4.5",
-        "contentHash": "UtnipXhJYZKQOQIfpws/msLK7IRhMplE1CZCaZLIQXRnGD474QVpO/J9nMlQQY8NZueGz1aidjoxDRnrC1NT3Q=="
       }
     }
   }

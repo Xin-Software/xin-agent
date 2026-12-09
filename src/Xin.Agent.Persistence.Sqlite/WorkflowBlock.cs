@@ -1,7 +1,8 @@
+using Xin.Agent.Core;
 using System.Globalization;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {
@@ -11,7 +12,7 @@ public sealed partial class RunStore
             return (string)writer.Scalar("SELECT version FROM runs WHERE id=$0", run)!;
     }
 
-    public void SetReply(string run, string visit, string output) =>
+    public void SetReply(string run, string visit) =>
         writer.Write(() =>
         {
             if (

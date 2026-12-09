@@ -1,6 +1,7 @@
+using Xin.Agent.Core;
+using Xin.Agent.Persistence.Sqlite;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
-using Xin.Agent.Service;
 using Xunit;
 
 namespace Xin.Agent.Tests;

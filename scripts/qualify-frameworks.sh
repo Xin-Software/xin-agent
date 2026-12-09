@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
 cd "$(dirname "$0")/.."
 dotnet restore Xin.Agent.slnx --locked-mode
-dotnet test tests/Xin.Agent.Tests -c Release --no-restore
-for rid in linux-x64 linux-arm64; do
-    dotnet publish Xin.Agent.slnx --configuration Release --runtime "$rid" --self-contained --no-restore
+for configuration in Debug Release; do
+    dotnet build Xin.Agent.slnx -c "$configuration" --no-restore
 done
-
-case "$(uname -m)" in
-    x86_64) native=linux-x64 ;;
-    aarch64) native=linux-arm64 ;;
-    *) echo "Expected a Linux x64 or ARM64 qualification host" >&2; exit 2 ;;
-esac
+dotnet test tests/Xin.Agent.Tests -c Release --no-build
+for rid in linux-x64 linux-arm64; do
+    for host in Service AI; do
+        dotnet publish "src/Xin.Agent.$host" -c Release -r "$rid" --self-contained --no-restore
+    done
+done
 state=$(mktemp -d)
 trap 'rm -rf -- "$state"' EXIT
-workflow=spikes/WorkflowHost/bin/Release/net10.0/$native/publish/WorkflowHost
-"$workflow" start "$state"
-"$workflow" resume "$state"
-"$workflow" finish "$state"
-spikes/AgentQualification/bin/Release/net10.0/$native/publish/AgentQualification
+for stage in start resume finish; do
+    dotnet run --project tests/qualification/ElsaPersistence -c Release --no-build -- "$stage" "$state"
+done
+dotnet run --project tests/qualification/AgentFramework -c Release --no-build

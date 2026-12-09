@@ -1,8 +1,9 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using Microsoft.Extensions.Configuration;
 using Elsa.Extensions;
 using Elsa.Features.Services;
 using Microsoft.Extensions.DependencyInjection;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
@@ -24,7 +25,7 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
         catalog.Register("agent", "xin-agent-v1");
         catalog.RegisterLegacyCall("inference", "xin-inference-v1", ["model/default"]);
         catalog.Register("inference", "xin-inference-v1");
-        if (services.Any(s => s.ServiceType == typeof(LocalTools)))
+        if (services.Any(s => s.ServiceType == typeof(ILocalToolRunner)))
             catalog.Register("workspace-agent", "xin-workspace-agent-v1");
         catalog.EnableSessionModel("agent");
         catalog.EnableSessionModel("workspace-agent");
@@ -32,8 +33,8 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
         AgentTools.RegisterLocalAdapters(services, catalog);
         var models = new Models(mode, catalog, config, [new FixtureProvider(), new OpenAIProvider(catalog.Secrets, config), new OllamaProvider(config), .. additionalProviders]);
         services.AddSingleton(_ => models);
-        services.AddSingleton<IWorkflowModel, WorkflowModel>();
-        services.AddSingleton(models.Resolve("default").Client);
+        services.AddSingleton<WorkflowModel>();
+        services.AddSingleton<IWorkflowModel>(sp => sp.GetRequiredService<WorkflowModel>());
     }
 
     public void RegisterActivities(IModule module)

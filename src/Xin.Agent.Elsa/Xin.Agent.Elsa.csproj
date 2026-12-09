@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../Xin.Agent.Core/Xin.Agent.Core.csproj" />
-    <PackageReference Include="Elsa" Version="3.11.0" />
-    <InternalsVisibleTo Include="Xin.Agent.Hosting" />
+    <PackageReference Include="Elsa.Workflows.Runtime" Version="3.11.0" />
   </ItemGroup>
 </Project>

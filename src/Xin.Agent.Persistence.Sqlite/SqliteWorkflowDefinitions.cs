@@ -1,6 +1,7 @@
+using Xin.Agent.Core;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Persistence.Sqlite;
 
 internal sealed class SqliteWorkflowDefinitions(SqliteWriteContext writer) : IWorkflowDefinitions
 {

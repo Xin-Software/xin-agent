@@ -1,9 +1,9 @@
+using Xin.Agent.Core;
 using Microsoft.Extensions.Configuration;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using Microsoft.Extensions.AI;
 using OpenAI;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 

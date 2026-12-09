@@ -1,3 +1,6 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
+using Xin.Agent.Persistence.Sqlite;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Security.Cryptography;
@@ -6,7 +9,7 @@ using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Hosting;
 
 public sealed record ExternalContract(Uri Origin, string Create, string Status, string Result, string IdField,
     string StateField, string ResultField, string CompleteState, string FailedState, string? TokenEnvironment, bool IdempotentCreate = false,
@@ -129,5 +132,5 @@ public sealed class StartDelegation : CodeActivity
 {
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context) =>
         await context.GetRequiredService<Delegation>().StartAsync(context.GetRequiredService<RunStore>(),
-            context.RootRun(), context.GetWorkflowInput<string>("prompt")!, context.CancellationToken);
+            context.ExecutionRunId(), context.GetWorkflowInput<string>("prompt")!, context.CancellationToken);
 }

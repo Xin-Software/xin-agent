@@ -1,3 +1,4 @@
+using Xin.Agent.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -13,7 +14,7 @@ using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Messages;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, IBlockState blocks, IWorkflowInvocations calls, Catalog catalog, ActiveRunRegistry activeRuns, ILogger<Execution> log, ExecutionConcurrency concurrency,
     IEnumerable<IExecutionMaintenance> maintenance, IEnumerable<ResumeInput> inputs) : BackgroundService
@@ -69,9 +70,10 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                 {
                     var client = await runtime.CreateClientAsync(run.RunId);
                     var state = await client.ExportStateAsync(stoppingToken);
+                    if (!MatchCalls(run, state.Bookmarks)) { store.Observe(run, "uncertain"); continue; }
                     var visits = state.Bookmarks.Select(b => b.ActivityInstanceId!).ToArray();
                     if (store.PolicyCurrent(run) && state.DefinitionVersionId == run.WorkflowVersion && state.SubStatus == WorkflowSubStatus.Suspended &&
-                        MatchCalls(run, state.Bookmarks) && visits.Length > 0 && visits.Any(v => calls.Waiting(run.RunId, v)) && blocks.HaveQuestions(run.RunId, visits))
+                        visits.Length > 0 && visits.Any(v => calls.Waiting(run.RunId, v)) && blocks.HaveQuestions(run.RunId, visits))
                     {
                         blocks.WaitQuestions(run, visits);
                         continue;
@@ -93,7 +95,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
     }
 
     private bool MatchCalls(Run run, IEnumerable<Bookmark> bookmarks) =>
-        bookmarks.All(b => !calls.Waiting(run.RunId, b.ActivityInstanceId!) || calls.MatchesBookmark(run.RunId, b.ActivityInstanceId!, b.Id));
+        bookmarks.All(b => calls.MatchesBookmark(run.RunId, b.ActivityInstanceId!, b.Id));
 
     private async Task Work(bool pollExternal, CancellationToken stoppingToken)
     {
@@ -162,7 +164,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
             }, ct);
         }
         var state = await client.ExportStateAsync(ct);
-        if (state.DefinitionVersionId != run.WorkflowVersion)
+        if (state.DefinitionVersionId != run.WorkflowVersion || !MatchCalls(run, state.Bookmarks))
         {
             store.Observe(run, "uncertain");
             return;

@@ -1,9 +1,11 @@
+using Xin.Agent.Core;
+using Xin.Agent.Persistence.Sqlite;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Hosting;
 
 public sealed class EventIngress(string source, string[] secrets, byte[]? apiToken)
 {

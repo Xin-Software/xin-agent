@@ -2,7 +2,7 @@ using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 [Activity("Xin")]
 public sealed class Echo : CodeActivity

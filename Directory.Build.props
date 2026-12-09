@@ -5,6 +5,8 @@
     <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <SqliteBundleVersion>3.0.3</SqliteBundleVersion>
+    <SqliteNativeVersion>3.53.4</SqliteNativeVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
 </Project>

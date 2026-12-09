@@ -2,6 +2,18 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "Elsa": {
+        "type": "Direct",
+        "requested": "[3.11.0, )",
+        "resolved": "3.11.0",
+        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
+        "dependencies": {
+          "Elsa.Api.Common": "3.11.0",
+          "Elsa.Workflows.Core": "3.11.0",
+          "Elsa.Workflows.Management": "3.11.0",
+          "Elsa.Workflows.Runtime": "3.11.0"
+        }
+      },
       "Elsa.Persistence.EFCore.Sqlite": {
         "type": "Direct",
         "requested": "[3.11.0, )",
@@ -111,17 +123,6 @@
         "contentHash": "Q88LTgHXzcQq9ATa6SZSqAE+VFyIapNGFs+XG7nHx+SpzUf1ACnZ8iyz6fAT/ojH+OLNnWwF3kCYh83s+vnCbA==",
         "dependencies": {
           "DistributedLock.Core": "[1.0.8, 1.1.0)"
-        }
-      },
-      "Elsa": {
-        "type": "Transitive",
-        "resolved": "3.11.0",
-        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
-        "dependencies": {
-          "Elsa.Api.Common": "3.11.0",
-          "Elsa.Workflows.Core": "3.11.0",
-          "Elsa.Workflows.Management": "3.11.0",
-          "Elsa.Workflows.Runtime": "3.11.0"
         }
       },
       "Elsa.Alterations": {
@@ -679,8 +680,8 @@
       },
       "SourceGear.sqlite3": {
         "type": "Transitive",
-        "resolved": "3.50.4.5",
-        "contentHash": "UtnipXhJYZKQOQIfpws/msLK7IRhMplE1CZCaZLIQXRnGD474QVpO/J9nMlQQY8NZueGz1aidjoxDRnrC1NT3Q=="
+        "resolved": "3.53.4",
+        "contentHash": "aXPX39R0Vgivhi95Z82TRenG56bSOs+Hnt8h1GV0nmfuRaANObd3LC44eoZwszmQqALjaV3ZnBQRej8m5E0L4Q=="
       },
       "SQLitePCLRaw.bundle_e_sqlite3": {
         "type": "Transitive",
@@ -757,7 +758,7 @@
       "xin.agent.elsa": {
         "type": "Project",
         "dependencies": {
-          "Elsa": "[3.11.0, )",
+          "Elsa.Workflows.Runtime": "[3.11.0, )",
           "Xin.Agent.Core": "[0.1.0, )"
         }
       },
@@ -765,6 +766,8 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.9, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[3.0.3, )",
+          "SourceGear.sqlite3": "[3.53.4, )",
           "Xin.Agent.Core": "[0.1.0, )"
         }
       },
@@ -787,8 +790,8 @@
       },
       "SourceGear.sqlite3": {
         "type": "Transitive",
-        "resolved": "3.50.4.5",
-        "contentHash": "UtnipXhJYZKQOQIfpws/msLK7IRhMplE1CZCaZLIQXRnGD474QVpO/J9nMlQQY8NZueGz1aidjoxDRnrC1NT3Q=="
+        "resolved": "3.53.4",
+        "contentHash": "aXPX39R0Vgivhi95Z82TRenG56bSOs+Hnt8h1GV0nmfuRaANObd3LC44eoZwszmQqALjaV3ZnBQRej8m5E0L4Q=="
       }
     },
     "net10.0/linux-x64": {
@@ -803,8 +806,8 @@
       },
       "SourceGear.sqlite3": {
         "type": "Transitive",
-        "resolved": "3.50.4.5",
-        "contentHash": "UtnipXhJYZKQOQIfpws/msLK7IRhMplE1CZCaZLIQXRnGD474QVpO/J9nMlQQY8NZueGz1aidjoxDRnrC1NT3Q=="
+        "resolved": "3.53.4",
+        "contentHash": "aXPX39R0Vgivhi95Z82TRenG56bSOs+Hnt8h1GV0nmfuRaANObd3LC44eoZwszmQqALjaV3ZnBQRej8m5E0L4Q=="
       }
     }
   }

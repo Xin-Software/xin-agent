@@ -1,6 +1,6 @@
 # Running Xin Agent
 
-Use the .NET 10 SDK on Linux. Restore and build with the checked-in lock files.
+Use the Linux SDK pinned in global.json. Restore and build with the checked-in lock files.
 
 ```sh
 dotnet restore Xin.Agent.slnx --locked-mode

@@ -1,3 +1,4 @@
+using Xin.Agent.Core;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Text.Json;
@@ -7,7 +8,7 @@ using Elsa.Workflows;
 using Elsa.Workflows.Models;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 public sealed record AuthorableActivity(Type Type, string? GrantType, string? GrantId, BlockDescriptor? Projection = null);
 

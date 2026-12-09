@@ -1,3 +1,5 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using Microsoft.Extensions.Configuration;
 using System.Diagnostics;
 using System.Text;
@@ -6,19 +8,21 @@ using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Tools;
 
 public sealed record CommandDefinition(string Name, string Executable, string[] Arguments, string Network, NetworkTarget[]? Targets = null);
-public sealed class LocalTools
+public sealed class LocalTools : ILocalToolRunner
 {
     private readonly Dictionary<string, CommandDefinition> commands = new(StringComparer.Ordinal);
     private readonly string workspaces;
     private readonly SemaphoreSlim slot = new(1, 1);
 
+    internal bool CommandsEnabled { get; }
     public bool Contains(string name) => commands.ContainsKey(name);
     private readonly ProtectedValues secrets;
     public LocalTools(string? path, string state, Catalog catalog, IConfiguration config)
     {
+        CommandsEnabled = path != null;
         secrets = catalog.Secrets;
         if (Environment.UserName == "root") throw new InvalidOperationException("Local tools require a non-root service identity");
         workspaces = Path.Combine(state, "workspaces");
@@ -245,7 +249,7 @@ public sealed class LocalTool : CodeActivity
 {
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
     {
-        var run = context.RootRun();
+        var run = context.ExecutionRunId();
         var store = context.GetRequiredService<IToolOperations>();
         var result = await context.GetRequiredService<LocalTools>().Invoke(context.GetWorkflowInput<string>("prompt")!, run, store, context.CancellationToken);
         context.WorkflowExecutionContext.Output["result"] = result;

@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="$(SqliteBundleVersion)" />
+    <PackageReference Include="SourceGear.sqlite3" Version="$(SqliteNativeVersion)" />
     <Content Update="Definitions/*.json" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Elsa" Version="3.11.0" />
     <PackageReference Include="Elsa.Persistence.EFCore.Sqlite" Version="3.11.0" />

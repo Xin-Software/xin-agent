@@ -1,7 +1,10 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
+using Xin.Agent.Persistence.Sqlite;
 using Elsa.Extensions;
 using Elsa.Features.Services;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Hosting;
 
 public interface IHttpModule
 {
@@ -10,10 +13,9 @@ public interface IHttpModule
 
 public sealed class DelegationModule : IXinModule, IHttpModule
 {
-    private Delegation? endpoint;
-
     public void Configure(IServiceCollection services, Catalog catalog, string stateDirectory, IConfiguration config)
     {
+        Delegation? endpoint = null;
         var path = config["XIN_EXTERNAL_CONTRACT"];
         if (path != null)
         {
@@ -29,12 +31,13 @@ public sealed class DelegationModule : IXinModule, IHttpModule
 
     public void RegisterActivities(IModule elsa)
     {
-        if (endpoint != null) elsa.AddActivity<StartDelegation>();
+        if (elsa.Services.Any(s => s.ServiceType == typeof(Delegation))) elsa.AddActivity<StartDelegation>();
     }
 
     public void MapEndpoints(WebApplication app)
     {
         app.MapGet("/v1/runs/{id}/external", (HttpContext ctx, RunStore db, string id) => db.ExternalStatus(Protocol.Owner(ctx), id));
+        var endpoint = app.Services.GetService<Delegation>();
         if (endpoint == null) return;
         app.MapPost("/v1/runs/{id}/external/cancel", (HttpContext ctx, RunStore db, string id) => endpoint.Cancel(ctx, db, id));
         app.MapPost("/v1/runs/{id}/external/input", (HttpContext ctx, RunStore db, string id) => endpoint.Respond(ctx, db, id));

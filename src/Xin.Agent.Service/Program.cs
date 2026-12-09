@@ -1,1 +1,2 @@
-await Xin.Agent.Service.HostApplication.RunAsync(args);
+using Xin.Agent.Hosting;
+await Xin.Agent.Hosting.HostApplication.RunAsync(args);

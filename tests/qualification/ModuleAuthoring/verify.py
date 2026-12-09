@@ -19,7 +19,7 @@ from textual.app import App
 from textual.widgets import Input, Select, TextArea
 
 here = Path(__file__).resolve().parent
-sys.path.insert(0, str(here.parents[1] / "clients"))
+sys.path.insert(0, str(here.parents[2] / "clients"))
 from workflow_editor import WorkflowEditor
 from xin_tui import open_service
 from xin import request
@@ -76,7 +76,7 @@ async def edit(call):
             await editor.button("edit-append")
             if block == kind:
                 editor.query_one("#edit-text", TextArea).text = "{{input}}"
-                editor.query_one("#edit-configuration", Input).value = '{"maximumBytes":20}'
+                editor.query_one("#edit-configuration", Input).value = '{"maximumBytes":20,"allowEmpty":true}'
                 await pilot.pause()
                 assert await editor.flush()
         graph = editor.design
@@ -117,6 +117,9 @@ with tempfile.TemporaryDirectory() as state:
         with closing(sqlite3.connect(database)) as source, closing(sqlite3.connect(before_publish)) as snapshot:
             source.backup(snapshot)
         published = call("workflow/manage/publish", id="probe", revision=revision)
+        body = json.loads((Path(state) / "workflows/probe.json").read_text())
+        native = next(item for item in body["root"]["activities"] if item["type"] == kind)
+        assert native["allowEmpty"] == {"typeName":"Boolean","expression":{"type":"Literal","value":True}}
     # Recreate the durable boundary after file replacement and before the application commit.
     # Elsa and the published file are current; the application ledger still holds the draft.
     with closing(sqlite3.connect(before_publish)) as snapshot, closing(sqlite3.connect(database)) as ledger:

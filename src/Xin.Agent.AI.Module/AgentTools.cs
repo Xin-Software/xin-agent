@@ -1,9 +1,10 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using System.Text.Json;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
@@ -20,7 +21,7 @@ public static class AgentTools
     internal static void RegisterLocalAdapters(IServiceCollection services, Catalog catalog)
     {
         services.AddAgentTool(catalog, new("service_name", "tool", "service_name", ServiceNameTool.Function));
-        if (!services.Any(s => s.ServiceType == typeof(LocalTools))) return;
+        if (!services.Any(s => s.ServiceType == typeof(ILocalToolRunner))) return;
         services.AddAgentTool(catalog, new("list_files", "tool", "list_files", context => AIFunctionFactory.Create(
             (CancellationToken ct) => Invoke(context, new { operation = "list" }, "list_files", ct), "list_files")));
         services.AddAgentTool(catalog, new("read_file", "tool", "read_file", context => AIFunctionFactory.Create(
@@ -37,5 +38,5 @@ public static class AgentTools
     }
 
     private static Task<string> Invoke(ActivityExecutionContext context, object args, string grant, CancellationToken ct) =>
-        context.GetRequiredService<LocalTools>().Invoke(JsonSerializer.Serialize(args), context.RootRun(), context.GetRequiredService<IToolOperations>(), ct, grant);
+        context.GetRequiredService<ILocalToolRunner>().Invoke(JsonSerializer.Serialize(args), context.ExecutionRunId(), context.GetRequiredService<IToolOperations>(), ct, grant);
 }

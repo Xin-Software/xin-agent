@@ -1,9 +1,10 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using System.Text.Json;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Microsoft.Extensions.AI;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
@@ -18,10 +19,9 @@ public sealed class ChooseBundle : CodeActivity<bool>
         var models = context.GetRequiredService<Models>();
         var model = models.Resolve("default");
         var store = context.GetRequiredService<IResourceUse>();
-        var run = context.RootRun();
-        store.RecordResource(run, model.Resource);
+        var run = context.ExecutionRunId();
         var catalog = JsonSerializer.Serialize(new { prompt, models = new[] { "default", "review" }, skills = skills.Metadata.Select(s => new { s.Id, s.Description }), tool = "service_name" }, JsonSerializerOptions.Web);
-        using var client = new GuardedClient(model.Client, context.GetRequiredService<IResourceAccounting>(), run, model.OutputCap);
+        using var client = model.Open(run, store, context.GetRequiredService<IResourceAccounting>());
         var reply = await client.GetResponseAsync([new ChatMessage(ChatRole.System, Instructions), new ChatMessage(ChatRole.User, catalog)],
             new ChatOptions { ResponseFormat = ChatResponseFormat.Json }, context.CancellationToken);
         var alias = "default";

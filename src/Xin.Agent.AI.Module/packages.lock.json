@@ -118,20 +118,6 @@
           "DistributedLock.Core": "[1.0.8, 1.1.0)"
         }
       },
-      "Elsa": {
-        "type": "Transitive",
-        "resolved": "3.11.0",
-        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
-        "dependencies": {
-          "Elsa.Api.Common": "3.11.0",
-          "Elsa.Workflows.Core": "3.11.0",
-          "Elsa.Workflows.Management": "3.11.0",
-          "Elsa.Workflows.Runtime": "3.11.0",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.9",
-          "Microsoft.Extensions.Hosting.Abstractions": "10.0.9",
-          "Microsoft.Extensions.Logging": "10.0.9"
-        }
-      },
       "Elsa.Api.Common": {
         "type": "Transitive",
         "resolved": "3.11.0",
@@ -883,14 +869,8 @@
       "xin.agent.elsa": {
         "type": "Project",
         "dependencies": {
-          "Elsa": "[3.11.0, )",
+          "Elsa.Workflows.Runtime": "[3.11.0, )",
           "Xin.Agent.Core": "[0.1.0, )"
-        }
-      },
-      "xin.agent.tools": {
-        "type": "Project",
-        "dependencies": {
-          "Xin.Agent.Elsa": "[0.1.0, )"
         }
       }
     },

@@ -1,4 +1,5 @@
-using Xin.Agent.Service;
+using Xin.Agent.Core;
+using Xin.Agent.Persistence.Sqlite;
 using Xunit;
 
 namespace Xin.Agent.Tests;
@@ -99,8 +100,10 @@ public sealed class InvocationTests : IDisposable
         Assert.False(store.Ready(parent.RunId, "visit"));
         store.Observe(second, "completed", "two");
         Assert.True(store.Ready(parent.RunId, "visit"));
-        Assert.Equal(2, store.Results(parent.RunId, "visit").Count);
-        store.Consume(parent.RunId, "visit");
+        Assert.Equal(2, store.Consume(parent.RunId, "visit").Count);
+        Assert.Throws<InvalidOperationException>(() => store.Consume(parent.RunId, "visit"));
+        Assert.False(store.MatchesBookmark(parent.RunId, "visit", "bookmark"));
+        Assert.True(store.MatchesBookmark(parent.RunId, "another-visit", "human"));
         Assert.False(store.Waiting(parent.RunId, "visit"));
         Assert.Equal(2, store.Events("owner", parent.RunId, 0, eventType: "tool.completed").Count);
     }

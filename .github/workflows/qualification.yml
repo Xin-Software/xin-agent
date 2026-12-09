@@ -10,24 +10,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-      - run: ./scripts/qualify-frameworks.sh
+          global-json-file: global.json
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: python3 -m pip install websocket-client==1.9.0 textual==8.2.8
-      - run: ./scripts/test-services.sh
-      - run: dotnet build src/Xin.Agent.AI --no-restore
-      - run: dotnet build src/Xin.Agent.Service --no-restore
-      - run: python3 tests/workflow_invocation.py
-      - run: python3 tests/workflow_authoring.py
-      - run: python3 tests/workflow_editor_smoke.py
-      - run: dotnet build spikes/ModuleAuthoring --no-restore
-      - run: python3 spikes/ModuleAuthoring/verify.py
-      - run: python3 tests/tui_smoke.py
-      - run: python3 tests/openai_session_smoke.py
-      - run: dotnet format Xin.Agent.slnx --no-restore --verify-no-changes --severity warn
-      - run: ./scripts/package-release.sh
+      - run: ./scripts/qualify.sh
       - uses: actions/upload-artifact@v4
         with:
           name: xin-agent-linux

@@ -1,3 +1,5 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using Microsoft.Extensions.Configuration;
 using System.ClientModel;
 using System.ClientModel.Primitives;
@@ -9,11 +11,17 @@ using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Microsoft.Extensions.AI;
 using OpenAI;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
-internal sealed record Model(Resource Resource, IChatClient Client, int OutputCap, int InputCap, int ContextBytes);
+internal sealed record Model(Resource Resource, IChatClient Client, int OutputCap, int InputCap, int ContextBytes)
+{
+    internal GuardedClient Open(string run, IResourceUse resources, IResourceAccounting accounting)
+    {
+        resources.RecordResource(run, Resource);
+        return new(Client, accounting, run, OutputCap, InputCap, ContextBytes);
+    }
+}
 public sealed record ModelConfig(string Id, string Provider, string Model, string[] Workflows,
     string? CredentialEnvironment = null, int OutputCap = 256, int InputCap = 16384, int ContextBytes = 12000,
     int? SimulatorPort = null);
@@ -83,7 +91,7 @@ public sealed class SelectResources : CodeActivity
         {
             var selected = context.GetRequiredService<Profiles>().Resolve(profileId);
             profile = selected.Profile;
-            store.RecordResource(context.RootRun(), selected.Resource);
+            store.RecordResource(context.ExecutionRunId(), selected.Resource);
         }
         var alias = Fields.Text(selection, "model", 64) ?? profile?.Model ?? "default";
         var model = context.GetRequiredService<Models>().Resolve(alias);
@@ -92,7 +100,7 @@ public sealed class SelectResources : CodeActivity
         if ((Fields.Text(selection, "skill", 64) ?? profile?.Skill) is { } id)
         {
             var skill = context.GetRequiredService<Skills>().Read(id);
-            store.RecordResource(context.RootRun(), skill.Resource);
+            store.RecordResource(context.ExecutionRunId(), skill.Resource);
             text = skill.Content + "\n\n" + text;
         }
         context.WorkflowExecutionContext.Output["model"] = model.Resource.Id;

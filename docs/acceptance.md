@@ -2,9 +2,17 @@
 
 The implementation includes a core service, optional AI service, native workflow definitions, local clients, systemd example and deterministic tests. Release evidence below refers to the Linux x64 test host. The release checklist remains open where a requirement has only partial evidence.
 
+## Architectural cleanup qualification
+
+Linux x64 qualification uses the SDK pinned in global.json. Both hosts restored from NuGet.org into an empty package cache, built in Debug and Release and loaded the same native SQLite 3.53.4 library. Independent probes exercise Elsa bookmarks and typed values across three processes, Agent Framework tool calls and sessions, and a compiled module through the production editor. The invocation tests cover pinning, nested and parallel calls with one worker, tree cancellation, grant denial and an upgrade from pre-cleanup binaries.
+
+The delivery fault test uses a qualification-only module to kill the process immediately after the SQLite receipt transaction commits. Before restart it compares the consumed receipt with the still-persisted Elsa bookmark. After restart it checks an uncertain parent, one delivery, one completed child and the original admission ID on retry. Agent tests distinguish a normal failed child from invalid contractual output.
+
+The automated provider checks use local fixtures and simulators. Native ARM64 resource measurements and live external-service qualification remain open. Elsa's SQLite migration V3_5 contains a nontransactional operation. An interruption during that migration can require restoring the pre-upgrade backup.
+
 | Criteria | Evidence and limitations |
 |---|---|
-| A01–A03 | Locked solution, framework spike, restarted MAF session, imported version-pinned Elsa workflow, native high-level and explicit tool-loop runs. The explicit loop's tool is service_name. |
+| A01–A03 | Locked solution, framework qualification, restarted MAF session, imported version-pinned Elsa workflow, native high-level and explicit tool-loop runs. The explicit loop's tool is service_name. |
 | A04–A05 | Reservations precede every model call, including MAF function-loop calls. Tests cover concurrent reservations, overshoot, missing usage, five sequential calls against a four-call budget, crash with an outstanding call, and zero calls at durable gates. Local workflow import bounds graph size. Authored backward routes use the same host activity and run-age limits. |
 | A06–A08 | Registered skill metadata and pinned content, symlink rejection, denied paths/commands, bounded workspace writes, Bubblewrap subprocess isolation and exact-destination network sockets. The sandbox-enabled smoke requires unprivileged Linux user namespaces. Protection against modification also relies on deployment ownership and mounts. |
 | A09–A11 | Real HTTP admissions and JSON-RPC share one queue. Twelve concurrent retries produce one run, changed payloads conflict, a second run finishes while the first waits, then a restored host resolves the original bookmark. |
@@ -20,7 +28,7 @@ The implementation includes a core service, optional AI service, native workflow
 | L01 | User-verified live OpenAI smoke with `gpt-6-luna` in the `workspace-agent` workflow. The README turn completed with one file listing and one file read across three model calls (1,541 input tokens, 90 output). After closing and reopening the TUI, the user resumed the same session and asked which file had been summarized. The model answered `README.md` in one call (1,228 input tokens, 9 output) with zero tool calls. Counts are provider-reported usage for these two turns. Invoice cost was not measured. |
 | L02–L03 | Live external-service and representative constrained ARM64 qualification remain pending. |
 
-## Linux x64 release measurements
+## Historical Linux x64 release measurements
 
 The sandbox-enabled suite used the published executable, temporary local storage, a loopback delegation fixture and two execution slots. Each RSS sample describes the service process. SQLite totals include WAL and shared-memory files. The resumed sample follows a restart and additional runs.
 
@@ -39,6 +47,6 @@ Subsequent review identified cancellation ambiguity, live-grant recovery after c
 
 ## Reproducing the evidence
 
-Run scripts/qualify-frameworks.sh, then scripts/test-services.sh with Python websocket-client 1.9.0. Set XIN_TEST_SANDBOX=1 on a non-root Linux host with Bubblewrap. The tests launch temporary loopback servers, keep credentials in memory, kill and restart service processes, and discard test state. The service suite prints readiness latency, resident memory, SQLite size, short-window idle CPU and resume latency. Measurements vary with hardware, OS cache and test workload. Short x64 process samples cannot establish the 1 GiB ARM64 engineering targets.
+Run the complete suite as described in the [README](../README.md#run-the-qualification-suite). Set XIN_TEST_SANDBOX=1 on a non-root Linux host with Bubblewrap. The tests launch temporary loopback servers, keep credentials in memory, kill and restart service processes, and discard test state. The service suite prints readiness latency, resident memory, SQLite size, short-window idle CPU and resume latency. Measurements vary with hardware, OS cache and test workload. Short x64 process samples cannot establish the 1 GiB ARM64 engineering targets.
 
 The OpenAI session smoke drives the Textual client through model selection, session-scoped attachment, a real SDK tool-call/result exchange, terminal usage, full host restart, a follow-up using restored conversation history, and a synthetic rate-limit response. It checks owner isolation, workflow grants and the absence of write tools from the read-only agent. The configured-host launcher and local cancellation also run in this test. The automated test uses a loopback simulator. The L01 row records the separate user-run live check.

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed class ReplayGap(long earliest) : ApiError(409, "cursor_expired")
 {

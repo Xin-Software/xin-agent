@@ -1,4 +1,4 @@
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 [Flags]
 public enum ExecutionRole { Runner = 1, Operator = 2 }

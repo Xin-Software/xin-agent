@@ -1,10 +1,13 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
+using Xin.Agent.Persistence.Sqlite;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Management;
 using Elsa.Workflows.Management.Filters;
 using Elsa.Workflows.Runtime;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Hosting;
 
 public static class Recovery
 {

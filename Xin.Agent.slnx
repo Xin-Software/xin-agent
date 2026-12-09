@@ -1,8 +1,8 @@
 <Solution>
-  <Folder Name="/spikes/">
-    <Project Path="spikes/AgentQualification/AgentQualification.csproj" />
-    <Project Path="spikes/ModuleAuthoring/ModuleAuthoring.csproj" />
-    <Project Path="spikes/WorkflowHost/WorkflowHost.csproj" />
+  <Folder Name="/tests/qualification/">
+    <Project Path="tests/qualification/AgentFramework/AgentFramework.csproj" />
+    <Project Path="tests/qualification/ModuleAuthoring/ModuleAuthoring.csproj" />
+    <Project Path="tests/qualification/ElsaPersistence/ElsaPersistence.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Xin.Agent.AI.Module/Xin.Agent.AI.Module.csproj" />

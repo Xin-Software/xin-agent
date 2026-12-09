@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.4.1-pre1" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="$(SqliteBundleVersion)" />
+    <PackageReference Include="SourceGear.sqlite3" Version="$(SqliteNativeVersion)" />
     <ProjectReference Include="../Xin.Agent.Core/Xin.Agent.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.9" />
-    <InternalsVisibleTo Include="Xin.Agent.Elsa" />
-    <InternalsVisibleTo Include="Xin.Agent.Tools" />
+    <!-- Operator recovery needs the owner-scoped lookup behind the authenticated host endpoint. -->
     <InternalsVisibleTo Include="Xin.Agent.Hosting" />
   </ItemGroup>
 </Project>

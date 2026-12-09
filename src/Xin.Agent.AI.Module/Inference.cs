@@ -1,3 +1,5 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using System.Text.Json;
 using Elsa.Extensions;
 using Elsa.Workflows;
@@ -5,11 +7,10 @@ using Elsa.Workflows.Attributes;
 using Elsa.Workflows.Models;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
-internal sealed class GuardedClient(IChatClient client, IResourceAccounting store, string run, int outputCap = 256, int inputCap = 16384, int contextBytes = 12000) : DelegatingChatClient(client)
+internal sealed class GuardedClient(IChatClient client, IResourceAccounting store, string run, int outputCap, int inputCap, int contextBytes) : DelegatingChatClient(client)
 {
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
         CancellationToken cancellationToken = default)
@@ -88,17 +89,17 @@ public abstract class ModelActivity : CodeActivity
         var store = context.GetRequiredService<ISessionStore>();
         var output = context.WorkflowExecutionContext.Output;
         var alias = ModelAlias?.Get(context) ?? (output.TryGetValue("model", out var selected) ? selected as string : null) ?? "default";
-        var run = context.RootRun();
+        var run = context.ExecutionRunId();
         var pinned = store.SessionModel(run);
         alias = pinned?.Id ?? alias;
         if (alias is not ("default" or "review") && pinned == null && !store.AllowsModel(run, alias))
             throw new InvalidOperationException("model_profile_denied");
         var model = context.GetRequiredService<Models>().Resolve(alias);
-        context.GetRequiredService<IResourceUse>().RecordResource(run, model.Resource);
-        using var client = new GuardedClient(model.Client, context.GetRequiredService<IResourceAccounting>(), run, model.OutputCap, model.InputCap, model.ContextBytes);
+        using var client = model.Open(run, context.GetRequiredService<IResourceUse>(), context.GetRequiredService<IResourceAccounting>());
         var prompt = (output.TryGetValue("prompt", out var prepared) ? prepared as string : null)
             ?? context.GetWorkflowInput<string>("prompt") ?? throw new InvalidOperationException("missing_prompt");
         var text = await CompleteAsync(client, prompt, context, context.CancellationToken);
+        context.GetRequiredService<Catalog>().Secrets.Reject(text);
         if (text.Length > 8192)
         {
             context.GetRequiredService<IResourceAccounting>().SetReason(run, "result_limit");
@@ -128,9 +129,9 @@ public class Agent : ModelActivity
     {
         var name = CommandName?.Get(context);
         if (name == null) return ServiceNameTool.Function(context);
-        var tools = context.GetRequiredService<LocalTools>();
+        var tools = context.GetRequiredService<ILocalToolRunner>();
         if (!tools.Contains(name)) throw new InvalidOperationException("command_unavailable");
-        var run = context.RootRun();
+        var run = context.ExecutionRunId();
         var store = context.GetRequiredService<IToolOperations>();
         return AIFunctionFactory.Create((string stdin, CancellationToken ct) =>
             tools.Invoke(JsonSerializer.Serialize(new { operation = "command", command = name, stdin }), run, store, ct), "configured_command");
@@ -142,9 +143,9 @@ public class Agent : ModelActivity
         var access = WorkspaceAccess?.Get(context);
         if (access is "read" or "write")
         {
-            var local = context.GetRequiredService<LocalTools>();
+            var local = context.GetRequiredService<ILocalToolRunner>();
             Task<string> Invoke(object input, string tool, CancellationToken token) =>
-                local.Invoke(JsonSerializer.Serialize(input), context.RootRun(), context.GetRequiredService<IToolOperations>(), token, tool);
+                local.Invoke(JsonSerializer.Serialize(input), context.ExecutionRunId(), context.GetRequiredService<IToolOperations>(), token, tool);
             functions.Add(AIFunctionFactory.Create((CancellationToken token) => Invoke(new { operation = "list" }, "list_files", token),
                 "list_files", "List files in this session's workspace."));
             functions.Add(AIFunctionFactory.Create((string name, CancellationToken token) => Invoke(new { operation = "read", name }, "read_file", token),
@@ -155,7 +156,7 @@ public class Agent : ModelActivity
         }
         var agent = new ChatClientAgent(client, tools: functions);
         var store = context.GetRequiredService<ISessionStore>();
-        var run = context.RootRun();
+        var run = context.ExecutionRunId();
         var alias = ModelAlias?.Get(context) ?? (context.WorkflowExecutionContext.Output.TryGetValue("model", out var selected) ? selected as string : null) ?? "default";
         alias = store.SessionModel(run)?.Id ?? alias;
         var binding = "maf-1.29.0/" + GetType().Name + "/" + context.GetRequiredService<Models>().Resolve(alias).Resource.Revision + "/" + (CommandName?.Get(context) ?? "service_name") + "/" + context.GetRequiredService<Catalog>().PolicyRevision;
@@ -179,7 +180,7 @@ public sealed class ApprovalAgent : Agent
 {
     protected override AIFunction CreateTool(ActivityExecutionContext context) =>
         AIFunctionFactory.Create((CancellationToken ct) => context.GetRequiredService<IToolOperations>()
-            .ApprovedServiceNameAsync(context.RootRun(), ct), "service_name");
+            .ApprovedServiceNameAsync(context.ExecutionRunId(), ct), "service_name");
 }
 
 internal sealed class FixtureClient : IChatClient

@@ -1,6 +1,7 @@
+using Xin.Agent.Core;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore : IWorkflowInvocations
 {
@@ -236,7 +237,8 @@ public sealed partial class RunStore : IWorkflowInvocations
         );
 
     private const string InvocationQuery = """
-        SELECT parent,root,child,visit,call_key,binding,state,result FROM invocations JOIN runs ON id=child
+        SELECT parent,root,child,visit,call_key,binding,state,result,
+            EXISTS(SELECT 1 FROM reasons WHERE run=child AND reason='call_output_invalid') FROM invocations JOIN runs ON id=child
         """;
 
     private List<Invocation> ReadInvocations(string where, params object?[] args)
@@ -253,7 +255,8 @@ public sealed partial class RunStore : IWorkflowInvocations
                     r.GetString(5),
                     r.GetString(6),
                     r.IsDBNull(7) ? null : r.GetString(7)
-                ),
+                )
+                { InvalidOutput = r.GetBoolean(8) },
                 args
             );
     }
@@ -262,18 +265,6 @@ public sealed partial class RunStore : IWorkflowInvocations
     {
         Get(owner, parent);
         return ReadInvocations("parent=$0", parent);
-    }
-
-    public List<Invocation> Results(string parent, string visit)
-    {
-        lock (writer.Sync)
-        {
-            var receipts = ReadInvocations("parent=$0 AND visit=$1 AND consumed=0", parent, visit);
-            foreach (var receipt in receipts.Where(r => r.State == "completed"))
-                if (!InvocationPolicyCurrent(receipt.Child))
-                    throw new InvalidOperationException("call_authority_changed");
-            return receipts;
-        }
     }
 
     public bool Waiting(string parent, string visit)
@@ -289,7 +280,9 @@ public sealed partial class RunStore : IWorkflowInvocations
     public bool MatchesBookmark(string parent, string visit, string bookmark)
     {
         lock (writer.Sync)
-            return writer.Scalar(
+            return !Waiting(parent, visit)
+                ? writer.Scalar("SELECT 1 FROM invocations WHERE parent=$0 AND visit=$1 AND bookmark=$2", parent, visit, bookmark) == null
+                : writer.Scalar(
                     "SELECT 1 FROM invocations WHERE parent=$0 AND visit=$1 AND bookmark=$2 AND consumed=0",
                     parent,
                     visit,
@@ -308,12 +301,16 @@ public sealed partial class RunStore : IWorkflowInvocations
                 ) == null;
     }
 
-    public void Consume(string parent, string visit) =>
+    public IReadOnlyList<Invocation> Consume(string parent, string visit) =>
         writer.Write(() =>
         {
             if (!Ready(parent, visit))
                 throw new InvalidOperationException("call_not_ready");
-            foreach (var receipt in Results(parent, visit))
+            var receipts = ReadInvocations("parent=$0 AND visit=$1 AND consumed=0", parent, visit);
+            foreach (var receipt in receipts)
+            {
+                if (receipt.State is ("completed" or "failed") && !InvocationPolicyCurrent(receipt.Child))
+                    throw new InvalidOperationException("call_authority_changed");
                 journal.Append(
                     parent,
                     "invocation.delivered",
@@ -324,11 +321,13 @@ public sealed partial class RunStore : IWorkflowInvocations
                         receipt.State,
                     }
                 );
-            return writer.Exec(
+            }
+            writer.Exec(
                 "UPDATE invocations SET consumed=1 WHERE parent=$0 AND visit=$1 AND consumed=0",
                 parent,
                 visit
             );
+            return receipts;
         });
 
     private void ArmCalls(string run, IEnumerable<string> visits)

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Tools;
 
 public sealed record NetworkTarget(string Name, string Address, int Port)
 {

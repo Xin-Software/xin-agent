@@ -1,13 +1,14 @@
+using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 using System.Text.Json;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 
-internal sealed class WorkflowModel(Models models, ISessionStore sessions, IResourceUse resources, IResourceAccounting accounting, IEnumerable<AgentTool> registrations) : IWorkflowModel
+internal sealed class WorkflowModel(Catalog catalog, Models models, ISessionStore sessions, IResourceUse resources, IResourceAccounting accounting, IEnumerable<AgentTool> registrations) : IWorkflowModel
 {
     private readonly Dictionary<string, AgentTool> toolsByGrant = registrations.ToDictionary(t => t.Grant);
 
@@ -17,28 +18,9 @@ internal sealed class WorkflowModel(Models models, ISessionStore sessions, IReso
         ActivityExecutionContext context
     )
     {
-        var run = context.RootRun();
-        var alias =
-            row.Model == "session.model" ? sessions.SessionModel(run)?.Id ?? "default" : row.Model;
-        var profile = models.Resolve(alias);
-        resources.RecordResource(run, profile.Resource);
-        using var client = new GuardedClient(
-            profile.Client,
-            accounting,
-            run,
-            profile.OutputCap,
-            profile.InputCap,
-            profile.ContextBytes
-        );
-        if (row.Schema?.Count > 0)
-            prompt +=
-                "\nReturn a JSON object with these field types: "
-                + JsonSerializer.Serialize(row.Schema);
-        var messages = new List<ChatMessage>();
-        if (row.History)
-            foreach (var (user, text) in sessions.ChatHistory(run))
-                messages.Add(new(user ? ChatRole.User : ChatRole.Assistant, text));
-        messages.Add(new(ChatRole.User, prompt));
+        var run = context.ExecutionRunId();
+        using var client = OpenClient(row, run);
+        var messages = Messages(row, prompt, run);
         string result;
         if (row.Kind == "Inference")
             result = (
@@ -51,12 +33,7 @@ internal sealed class WorkflowModel(Models models, ISessionStore sessions, IReso
         {
             var tools = new List<AITool>();
             foreach (var grant in row.Tools ?? [])
-            {
-                if (!toolsByGrant.TryGetValue(grant, out var tool))
-                    throw new InvalidDataException("Tool grant unavailable.");
-                resources.DemandResource(run, tool.ResourceType, tool.ResourceId);
-                tools.Add(tool.Bind(context));
-            }
+                tools.Add(Bind(grant, context));
             var agent = new ChatClientAgent(client, tools: tools);
             result = (
                 await agent.RunAsync(messages, cancellationToken: context.CancellationToken)
@@ -66,8 +43,38 @@ internal sealed class WorkflowModel(Models models, ISessionStore sessions, IReso
         return result;
     }
 
-    internal static void ValidateResult(WorkflowRow row, string result)
+    internal GuardedClient OpenClient(WorkflowRow row, string run)
     {
+        var alias =
+            row.Model == "session.model" ? sessions.SessionModel(run)?.Id ?? "default" : row.Model;
+        return models.Resolve(alias).Open(run, resources, accounting);
+    }
+
+    internal List<ChatMessage> Messages(WorkflowRow row, string prompt, string run)
+    {
+        if (row.Schema?.Count > 0)
+            prompt +=
+                "\nReturn a JSON object with these field types: "
+                + JsonSerializer.Serialize(row.Schema);
+        var messages = new List<ChatMessage>();
+        if (row.History)
+            foreach (var (user, text) in sessions.ChatHistory(run))
+                messages.Add(new(user ? ChatRole.User : ChatRole.Assistant, text));
+        messages.Add(new(ChatRole.User, prompt));
+        return messages;
+    }
+
+    internal AITool Bind(string grant, ActivityExecutionContext context)
+    {
+        if (!toolsByGrant.TryGetValue(grant, out var tool))
+            throw new InvalidDataException("Tool grant unavailable.");
+        resources.DemandResource(context.ExecutionRunId(), tool.ResourceType, tool.ResourceId);
+        return tool.Bind(context);
+    }
+
+    internal void ValidateResult(WorkflowRow row, string result)
+    {
+        catalog.Secrets.Reject(result);
         if (result.Length > 8192)
             throw new InvalidDataException("result_limit");
         if (row.Schema?.Count > 0)

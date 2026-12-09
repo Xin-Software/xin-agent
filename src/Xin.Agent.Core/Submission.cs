@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed record Submission(string Workflow, string Version, string Prompt, string Key, string? SessionId, string Fingerprint)
 {

@@ -1,5 +1,5 @@
+using Xin.Agent.Core;
 using System.Text.Json;
-using Xin.Agent.Service;
 
 namespace Xin.Agent.AI;
 

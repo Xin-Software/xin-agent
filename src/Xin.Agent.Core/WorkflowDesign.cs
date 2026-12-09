@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed record WorkflowRoute(string Id, string Label, string? To, string? Value = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -204,7 +204,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
         m.Workflows.Contains(id)
         || (m.Id is "default" or "review" && m.Workflows.Contains("agent"));
 
-    internal string Native(Catalog catalog)
+    internal string Native(Catalog catalog, bool historicalLiteralTypes = false)
     {
         var activities = Rows.Select(row =>
         {
@@ -225,7 +225,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 }
             }, Json)!.AsObject();
             foreach (var field in descriptor?.Configuration ?? [])
-                node[field.Name] = Literal(field.Type, row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default);
+                node[field.Name] = Literal(historicalLiteralTypes ? "Int32" : field.Type, row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default);
             return node;
         });
         var connections = Rows.SelectMany(row =>
@@ -269,7 +269,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
 
     private static JsonNode Literal(string typeName, JsonElement value) => JsonSerializer.SerializeToNode(new
     {
-        typeName = "Int32",
+        typeName,
         expression = new { type = "Literal", value }
     })!;
 
@@ -326,7 +326,9 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 foreach (var field in descriptor?.Configuration ?? [])
                 {
                     var value = row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default;
-                    if (!JsonNode.DeepEquals(JsonNode.Parse(activity.GetProperty(field.Name).GetRawText()), Literal(field.Type, value)))
+                    var stored = JsonNode.Parse(activity.GetProperty(field.Name).GetRawText());
+                    // First-generation module publications tagged every typed literal as Int32.
+                    if (!JsonNode.DeepEquals(stored, Literal(field.Type, value)) && !JsonNode.DeepEquals(stored, Literal("Int32", value)))
                         throw new InvalidDataException("Activity configuration mismatch.");
                 }
                 if (row.Id != activity.GetProperty("id").GetString())

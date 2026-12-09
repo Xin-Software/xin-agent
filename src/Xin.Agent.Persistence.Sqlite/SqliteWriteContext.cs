@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Persistence.Sqlite;
 
 internal sealed class SqliteWriteContext(SqliteConnection db)
 {

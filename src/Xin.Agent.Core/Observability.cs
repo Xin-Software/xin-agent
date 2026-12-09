@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public static class Observability
 {

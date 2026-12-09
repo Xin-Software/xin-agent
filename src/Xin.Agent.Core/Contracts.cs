@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public class ApiError(int status, string code) : Exception(code)
 {

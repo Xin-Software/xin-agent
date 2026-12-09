@@ -1,4 +1,5 @@
-namespace Xin.Agent.Service;
+using Xin.Agent.Core;
+namespace Xin.Agent.Persistence.Sqlite;
 
 internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal journal, ExecutionLimits limits, Func<string, bool> policyCurrent) : IResourceAccounting
 {

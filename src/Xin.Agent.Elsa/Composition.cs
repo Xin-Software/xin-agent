@@ -1,15 +1,16 @@
+using Xin.Agent.Core;
 using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 using Elsa.Workflows.Models;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 public static class ExecutionIdentity
 {
     // Old inline child instances share their historical ledger. New children have their own runs.
-    public static string RootRun(this ActivityExecutionContext context) =>
-        context.GetRequiredService<IRunDispatch>().RootOf(context.WorkflowExecutionContext.Id);
+    public static string ExecutionRunId(this ActivityExecutionContext context) =>
+        context.GetRequiredService<IRunDispatch>().ExecutionRunId(context.WorkflowExecutionContext.Id);
 }
 
 [Activity("Xin")]
@@ -45,12 +46,12 @@ public sealed class InvokePinned : Activity
         if (
             context
                 .GetRequiredService<IWorkflowInvocations>()
-                .HistoricalChild(context.RootRun(), context.Id)
+                .HistoricalChild(context.ExecutionRunId(), context.Id)
         )
         {
             context
                 .GetRequiredService<IResourceAccounting>()
-                .SetReason(context.RootRun(), "legacy_child_reconciliation_required");
+                .SetReason(context.ExecutionRunId(), "legacy_child_reconciliation_required");
             throw new InvalidOperationException("legacy_child_reconciliation_required");
         }
         var version = DefinitionVersion.Get(context);
@@ -59,11 +60,11 @@ public sealed class InvokePinned : Activity
             context.WorkflowExecutionContext.Output.GetValueOrDefault("result") as string
             ?? context.GetWorkflowInput<string>("prompt")
             ?? "";
-        var bookmark = WorkflowCall.WaitId(context.RootRun(), context.Id);
+        var bookmark = WorkflowCall.WaitId(context.ExecutionRunId(), context.Id);
         context
             .GetRequiredService<IWorkflowInvocations>()
             .BeginCalls(
-                context.RootRun(),
+                context.ExecutionRunId(),
                 context.Id,
                 bookmark,
                 [new("direct", target.Binding, input)]
@@ -75,10 +76,9 @@ public sealed class InvokePinned : Activity
     private async ValueTask Resume(ActivityExecutionContext context)
     {
         var calls = context.GetRequiredService<IWorkflowInvocations>();
-        var receipt = calls.Results(context.RootRun(), context.Id).Single();
+        var receipt = calls.Consume(context.ExecutionRunId(), context.Id).Single();
         if (receipt.State != "completed")
             throw new InvalidOperationException("child_" + receipt.State);
-        calls.Consume(context.RootRun(), context.Id);
         context.WorkflowExecutionContext.Output["result"] = receipt.Output!;
         await context.CompleteActivityAsync();
     }
@@ -94,10 +94,10 @@ public sealed class CallWorkflow : WorkflowBlock
     )
     {
         var binding = row.Tools!.Single();
-        var bookmark = WorkflowCall.WaitId(context.RootRun(), context.Id);
+        var bookmark = WorkflowCall.WaitId(context.ExecutionRunId(), context.Id);
         context
             .GetRequiredService<IWorkflowInvocations>()
-            .BeginCalls(context.RootRun(), context.Id, bookmark, [new("direct", binding, input)]);
+            .BeginCalls(context.ExecutionRunId(), context.Id, bookmark, [new("direct", binding, input)]);
         context.CreateBookmark(
             new CreateBookmarkArgs { BookmarkId = bookmark, Callback = ResumeCall }
         );
@@ -107,8 +107,7 @@ public sealed class CallWorkflow : WorkflowBlock
     private async ValueTask ResumeCall(ActivityExecutionContext context)
     {
         var calls = context.GetRequiredService<IWorkflowInvocations>();
-        var receipt = calls.Results(context.RootRun(), context.Id).Single();
-        calls.Consume(context.RootRun(), context.Id);
+        var receipt = calls.Consume(context.ExecutionRunId(), context.Id).Single();
         if (receipt.State == "completed")
             await Follow(context, Row(context), receipt.Output!, ["done"]);
         else

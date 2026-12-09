@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed record Resource(string Type, string Id, int SchemaVersion, string Revision, string Description)
 {

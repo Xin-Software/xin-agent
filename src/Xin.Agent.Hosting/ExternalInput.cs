@@ -1,8 +1,10 @@
+using Xin.Agent.Core;
+using Xin.Agent.Persistence.Sqlite;
 using System.Net;
 using System.Text;
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Hosting;
 
 public sealed partial class Delegation
 {

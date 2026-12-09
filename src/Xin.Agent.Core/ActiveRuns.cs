@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public sealed class ActiveRunRegistry
 {

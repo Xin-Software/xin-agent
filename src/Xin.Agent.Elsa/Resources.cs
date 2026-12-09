@@ -1,3 +1,4 @@
+using Xin.Agent.Core;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -6,7 +7,7 @@ using Elsa.Extensions;
 using Elsa.Workflows;
 using Elsa.Workflows.Attributes;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Workflows;
 
 [Activity("Xin")]
 public sealed class ReadSkill : CodeActivity
@@ -15,7 +16,7 @@ public sealed class ReadSkill : CodeActivity
     {
         var id = context.GetWorkflowInput<string>("prompt") ?? "";
         var (resource, content) = context.GetRequiredService<Skills>().Read(id);
-        context.GetRequiredService<IResourceUse>().RecordResource(context.RootRun(), resource);
+        context.GetRequiredService<IResourceUse>().RecordResource(context.ExecutionRunId(), resource);
         context.WorkflowExecutionContext.Output["result"] = content;
     }
 }

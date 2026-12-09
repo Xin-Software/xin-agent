@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Xin.Agent.Service;
+namespace Xin.Agent.Core;
 
 public interface IRunAdmission
 {
@@ -68,7 +68,7 @@ public interface IWorkflowDefinitions
 
 public interface IRunDispatch
 {
-    string RootOf(string instance);
+    string ExecutionRunId(string instance);
     InvocationOrigin TraceParent(string run);
     TimeSpan RemainingAge(Run run);
     bool Ambiguous(string run);
@@ -99,7 +99,7 @@ public interface IBlockState
     void StageQuestion(string run, string visit, string block, string kind, string title, string description, string[] choices);
     void PutBlockValue(string run, string key, string value);
     void VisitOutput(string visit, string output);
-    void SetReply(string run, string visit, string output);
+    void SetReply(string run, string visit);
     void RouteInput(string run, string source, string target, string value, string[]? grants);
     string QuestionAnswer(string visit);
     bool HaveQuestions(string run, IEnumerable<string> visits);
@@ -125,4 +125,11 @@ public interface IToolOperations : IResourceUse
     void Propose(string run, string callId);
     void ExecuteProposed(string run);
     Task<string> ApprovedServiceNameAsync(string run, CancellationToken cancellationToken);
+}
+
+// The optional local tool module supplies this capability to activity adapters.
+public interface ILocalToolRunner
+{
+    bool Contains(string name);
+    Task<string> Invoke(string prompt, string run, IToolOperations store, CancellationToken ct, string? toolName = null);
 }
