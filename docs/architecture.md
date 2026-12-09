@@ -2,7 +2,7 @@
 
 ## Implemented architecture
 
-The base and AI executables each compose one local service. Both use the same HTTP and RPC host, Elsa runtime and application ledger. The AI executable adds the AI module. Starting either binary and upgrading a populated state directory use the existing deployment procedure.
+The base and AI executables each compose one local service. Both use the same HTTP and RPC host, Elsa runtime and application ledger. The AI executable adds the AI module. The Dapper branch starts from fresh state. Subsequent restarts reuse the Elsa Dapper database and its paired Xin ledger.
 
 | Project | Responsibility |
 | --- | --- |
@@ -34,10 +34,15 @@ One writer coordinates the application transactions for idempotency, admission, 
 
 Persisted activity names such as `Xin.InvokePinned` and `Xin.WorkflowBlock` are explicit Elsa identifiers. The historical row dispatcher, bounded sequence importer and original child lookup remain necessary for pinned definitions and instances. Extension assemblies using the former CLR namespaces must update imports and rebuild. The integration namespace is `Xin.Agent.Workflows`. Custom host composition registers Elsa activities through `IXinModule.RegisterActivities`. A custom invocation adapter must implement `Consume` as one transaction returning the receipts it marked delivered.
 
-The legacy native Agent uses a session binding and staged checkpoint. Authored Agents reconstruct the requested history from completed turns. An Agent awaiting workflow tools also persists its in-progress framework session with its Elsa bookmark. For upgrade tests, set `XIN_UPGRADE_FROM_BINARY` and `XIN_UPGRADE_FROM_CORE_BINARY` to the previous AI and base executables. Keep the same deployment profile across restarts.
+The legacy native Agent uses a session binding and staged checkpoint. Authored Agents reconstruct the requested history from completed turns. An Agent awaiting workflow tools also persists its in-progress framework session with its Elsa bookmark. For upgrade tests, set `XIN_UPGRADE_FROM_BINARY` and `XIN_UPGRADE_FROM_CORE_BINARY` to previous AI and base executables using the same database provider. Keep the same deployment profile across restarts.
 
 Each host creates its own Elsa feature module. This avoids the pinned umbrella package’s process-wide service-collection registry. The host selects Elsa's native runtime, management, flowchart and execution pipelines explicitly. Built-in descriptors cover the workflow wrapper, sequence, parallel, condition, flowchart and bookmark event activities. Modules register their own activities and any additional native activity types their definitions use. The host does not scan the entire Elsa core activity assembly. It does not install the Elsa HTTP API, Studio, scripting-language packages, external schedulers or a distributed runtime. The native literal evaluator, runtime maintenance, version store and execution evidence remain in service.
 
 Published bodies and historical pins live in SQLite. A host retains the installed capability metadata, the active workflow-to-version map and a bounded FIFO of validated revisions. An evicted pin is retrieved by exact content hash. Eviction performs no database writes. Active callable discovery and exact historical binding resolution both pass through the resource and publication checks at invocation. Custom implementations of the definition store must support exact-version body and publication lookups and lightweight active-file references.
 
 Extensions built against the earlier inference provider interface must implement `Prepare(ModelConfig)` and rebuild. This validates the configuration and returns a client factory and revision suffix for the configured alias. Resource discovery uses validated metadata. The first authorised use constructs the client once, concurrent calls share it, and host shutdown disposes it. A construction failure remains scoped to that alias until restart. HTTP request failures on an initialised client retain the ordinary per-request handling.
+
+
+## Elsa persistence on the Dapper branch
+
+Elsa’s management and runtime stores use `Elsa.Persistence.Dapper` 3.11.0 with its SQLite connection provider and FluentMigrator. Xin’s application ledger continues to use its own SQLite transactions. In this provider version Elsa serializes the parent instance ID inside `WorkflowState` and uses a relational column for its parent filter. A branch-local migration adds an indexed virtual column derived from the serialized ID. Native parent queries work across suspension and restart. Extensions reading a returned Elsa entity should use `instance.WorkflowState.ParentWorkflowInstanceId`. The pinned provider’s top-level `instance.ParentWorkflowInstanceId` projection omits that value. Xin’s public execution tree uses the ledger. Recheck this workaround when changing Elsa versions.

@@ -1,5 +1,7 @@
 # Running Xin Agent
 
+This branch uses Elsa Dapper SQLite. On first launch use a new private state directory, as in the example below. The service creates both databases. To recreate baseline workflows, copy their published JSON into the new state directory’s `workflows/` folder or enable the bundled examples. Recreate sessions and runs against this new host. Keep existing EF state intact for use with the EF executable. For an isolated TUI demo, run `XDG_STATE_HOME="$(mktemp -d)" uv run --script clients/xin_tui.py`.
+
 Use the Linux SDK pinned in global.json. Restore and build with the checked-in lock files.
 
 ```sh

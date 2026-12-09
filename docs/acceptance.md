@@ -2,6 +2,8 @@
 
 The implementation includes a core service, optional AI service, native workflow definitions, local clients, systemd example and deterministic tests. Release evidence below refers to the Linux x64 test host. The release checklist remains open where a requirement has only partial evidence.
 
+The fresh-schema Dapper experiment is recorded separately. [Dapper comparison and qualification](dapper-comparison.md)
+
 ## Architectural cleanup qualification
 
 Linux x64 qualification uses the SDK pinned in global.json. Both hosts restored from NuGet.org into an empty package cache, built in Debug and Release and loaded the same native SQLite 3.53.4 library. Independent probes exercise Elsa bookmarks and typed values across three processes, Agent Framework tool calls and sessions, and a compiled module through the production editor. The invocation tests cover pinning, nested and parallel calls with one worker, tree cancellation, grant denial and an upgrade from pre-cleanup binaries.
@@ -30,7 +32,7 @@ The automated provider checks use local fixtures and simulators. Native ARM64 re
 
 ## Memory qualification
 
-In the matched x64 run without diagnostic attachment, five-minute RSS fell from 182.9 to 158.0 MiB for core and from 187.9 to 163.6 MiB for AI. Both remain above the initial 125 MiB objective. The x64 memory suite measures fresh readiness, 60- and 300-second idle residency, proportional memory, managed counters, workload peaks and durable suspension. Separate runs exercise 128 historical revisions and first use of a loopback HTTP model. A one-entry workflow cache test replaces a suspended child’s definition repeatedly, inspects the original revision and resumes across restart. A counting inference provider tests discovery, failure isolation, concurrent first use and host disposal. A 512-revision restart and a real SDK loopback latency comparison supplement the idle samples. Elsa EF SQLite remains the production provider. [Measurements and compatibility evidence](performance.md)
+In the matched x64 run without diagnostic attachment, five-minute RSS fell from 182.9 to 158.0 MiB for core and from 187.9 to 163.6 MiB for AI. Both remain above the initial 125 MiB objective. The x64 memory suite measures fresh readiness, 60- and 300-second idle residency, proportional memory, managed counters, workload peaks and durable suspension. Separate runs exercise 128 historical revisions and first use of a loopback HTTP model. A one-entry workflow cache test replaces a suspended child’s definition repeatedly, inspects the original revision and resumes across restart. A counting inference provider tests discovery, failure isolation, concurrent first use and host disposal. A 512-revision restart and a real SDK loopback latency comparison supplement the idle samples. This earlier qualification used Elsa EF SQLite. [Measurements and compatibility evidence](performance.md)
 
 ## Historical Linux x64 release measurements
 

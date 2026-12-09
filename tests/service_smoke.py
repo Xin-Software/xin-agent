@@ -38,9 +38,12 @@ def exercise(binary, directory):
         json.dump(dict(definitionId="long-trace", root=dict(type="Elsa.Sequence", id="sequence", activities=[
             dict(type="Xin.Echo", id=f"echo-{i}", version=1) for i in range(63)])), f)
     ai_host = "Xin.Agent.AI" in binary
+    with open(binary + ".deps.json") as deps:
+        packages = json.load(deps)["libraries"]
+    assert any(pkg.startswith("Elsa.Persistence.Dapper/") for pkg in packages)
+    assert not any("EntityFrameworkCore" in pkg or "Persistence.EFCore" in pkg for pkg in packages)
     if not ai_host:
-        with open(binary + ".deps.json") as deps:
-            assert not any(pkg.startswith(("Microsoft.Agents.AI/", "Microsoft.Extensions.AI", "OpenAI/")) for pkg in json.load(deps)["libraries"])
+        assert not any(pkg.startswith(("Microsoft.Agents.AI/", "Microsoft.Extensions.AI", "OpenAI/")) for pkg in packages)
     if ai_host:
         env["XIN_PROFILES"] = os.path.abspath("examples/profiles.json")
         with open(os.path.join(workflows, "budget.json"), "w") as f:

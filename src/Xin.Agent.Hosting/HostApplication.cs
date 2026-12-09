@@ -10,9 +10,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Elsa.Extensions;
-using Elsa.Persistence.EFCore.Extensions;
-using Elsa.Persistence.EFCore.Modules.Management;
-using Elsa.Persistence.EFCore.Modules.Runtime;
+using Elsa.Persistence.Dapper.Extensions;
+using Elsa.Persistence.Dapper.Services;
+using FluentMigrator.Runner;
 using Microsoft.Data.Sqlite;
 
 namespace Xin.Agent.Hosting;
@@ -49,7 +49,19 @@ public static class HostApplication
         if ((File.GetUnixFileMode(directory) & (UnixFileMode)63) != 0)
             throw new InvalidOperationException("The state directory must be private (0700)");
         using var writer = new FileStream(Path.Combine(directory, "writer.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        var connection = new SqliteConnectionStringBuilder { DataSource = Path.Combine(directory, "elsa.db") }.ToString();
+        var database = Path.Combine(directory, "elsa.db");
+        if (File.Exists(database))
+        {
+            using var existing = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = database, Mode = SqliteOpenMode.ReadOnly, Pooling = false }.ToString());
+            existing.Open();
+            using var schema = existing.CreateCommand();
+            schema.CommandText = "SELECT 1 FROM sqlite_schema WHERE name='__EFMigrationsHistory'";
+            if (schema.ExecuteScalar() != null)
+                throw new InvalidDataException("EF workflow database detected. Start the Dapper host with a fresh XIN_STATE directory.");
+        }
+        else if (File.Exists(Path.Combine(directory, "xin.db")))
+            throw new InvalidDataException("Application ledger without its Elsa database. Restore the pair or use a fresh XIN_STATE directory.");
+        var connection = new SqliteConnectionStringBuilder { DataSource = database }.ToString();
         foreach (var gate in new[] { "choice", "text", "structured" }) catalog.Register(gate, $"xin-{gate}-v1");
         InvokePinned.Register(catalog);
         catalog.RegisterLegacyCall("echo", "xin-echo-v1", []);
@@ -137,8 +149,14 @@ public static class HostApplication
         elsa.AddActivity<ReadEvidence>();
         foreach (var module in modules) module.RegisterActivities(elsa);
         elsa.AddActivity<ReadSkill>();
-        elsa.UseWorkflowManagement(m => m.UseEntityFrameworkCore(s => s.UseSqlite(connection)));
-        elsa.UseWorkflowRuntime(m => m.UseEntityFrameworkCore(s => s.UseSqlite(connection)));
+        elsa.UseDapper(store =>
+        {
+            store.DbConnectionProvider = _ => new SqliteDbConnectionProvider(connection);
+            store.UseMigrations(runner => runner.AddSQLite().WithGlobalConnectionString(connection)
+                .ScanIn(typeof(Elsa.Persistence.Dapper.Migrations.Management.Initial).Assembly, typeof(WorkflowParentIndex).Assembly).For.Migrations());
+        });
+        elsa.UseWorkflowManagement(management => management.UseDapper());
+        elsa.UseWorkflowRuntime(runtime => runtime.UseDapper());
         elsa.Apply();
         var databaseMiB = int.Parse(config["XIN_DATABASE_MIB"] ?? "512");
         builder.Services.AddSingleton<ActiveRunRegistry>();

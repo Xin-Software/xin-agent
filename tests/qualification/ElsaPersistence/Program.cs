@@ -1,11 +1,13 @@
 using Elsa.Common.Models;
 using Elsa.Extensions;
-using Elsa.Persistence.EFCore.Extensions;
-using Elsa.Persistence.EFCore.Modules.Management;
-using Elsa.Persistence.EFCore.Modules.Runtime;
+using Elsa.Persistence.Dapper.Extensions;
+using Elsa.Persistence.Dapper.Services;
+using FluentMigrator.Runner;
 using Elsa.Workflows;
 using Elsa.Workflows.Management;
 using Elsa.Workflows.Management.Models;
+using Elsa.Workflows.Management.Filters;
+using Xin.Agent.Hosting;
 using Elsa.Workflows.Models;
 using Elsa.Workflows.Runtime;
 using Elsa.Workflows.Runtime.Messages;
@@ -43,10 +45,14 @@ builder.Services.AddElsa(elsa =>
     elsa.AddTypeAlias<ResourceReference>("ResourceReference");
     elsa.AddActivity<SelectResource>();
     elsa.AddActivity<ReadResource>();
-    elsa.UseWorkflowManagement(management =>
-        management.UseEntityFrameworkCore(store => store.UseSqlite(connection)));
-    elsa.UseWorkflowRuntime(runtime =>
-        runtime.UseEntityFrameworkCore(store => store.UseSqlite(connection)));
+    elsa.UseDapper(store =>
+    {
+        store.DbConnectionProvider = _ => new SqliteDbConnectionProvider(connection);
+        store.UseMigrations(runner => runner.AddSQLite().WithGlobalConnectionString(connection)
+            .ScanIn(typeof(Elsa.Persistence.Dapper.Migrations.Management.Initial).Assembly, typeof(WorkflowParentIndex).Assembly).For.Migrations());
+    });
+    elsa.UseWorkflowManagement(management => management.UseDapper());
+    elsa.UseWorkflowRuntime(runtime => runtime.UseDapper());
 });
 
 using var host = builder.Build();
@@ -66,7 +72,7 @@ try
             await RunAsync(gate, WorkflowDefinitionHandle.ByDefinitionVersionId(gateVersion), WorkflowSubStatus.Suspended, ["gate-root"]);
             var versionOne = WorkflowDefinitionHandle.ByDefinitionVersionId(await PublishAsync("parallel-v1"));
             string[] branchGates = ["left-gate", "right-gate"];
-            await RunAsync(parallel, versionOne, WorkflowSubStatus.Suspended, branchGates, "review");
+            await RunAsync(parallel, versionOne, WorkflowSubStatus.Suspended, branchGates, "review", parentId: "qualification-gate-instance");
             await RunAsync(draft, versionOne, WorkflowSubStatus.Suspended, branchGates, "draft");
             await RunAsync(await runtime.CreateClientAsync(), versionOne, WorkflowSubStatus.Faulted, [], "missing");
             var versionTwo = await PublishAsync("parallel-v2");
@@ -87,6 +93,12 @@ try
             break;
     }
 
+    var store = services.GetRequiredService<IWorkflowInstanceStore>();
+    var children = await store.FindManyAsync(new WorkflowInstanceFilter { ParentWorkflowInstanceIds = ["qualification-gate-instance"] });
+    var child = children.Single();
+    if (child.Id != "qualification-parallel-instance" || child.WorkflowState.ParentWorkflowInstanceId != "qualification-gate-instance")
+        throw new InvalidDataException("Native parent filter did not return the pinned child.");
+
     async Task<string> PublishAsync(string name)
     {
         var serializer = services.GetRequiredService<IActivitySerializer>();
@@ -106,9 +118,9 @@ finally
 return 0;
 
 static async Task RunAsync(IWorkflowClient client, WorkflowDefinitionHandle definition, WorkflowSubStatus expected,
-    string[]? bookmarks = null, string? alias = null)
+    string[]? bookmarks = null, string? alias = null, string? parentId = null)
 {
-    var request = new CreateAndRunWorkflowInstanceRequest { WorkflowDefinitionHandle = definition };
+    var request = new CreateAndRunWorkflowInstanceRequest { WorkflowDefinitionHandle = definition, ParentId = parentId };
     if (alias != null)
         request.Input = new Dictionary<string, object> { ["alias"] = alias };
     var result = await client.CreateAndRunInstanceAsync(request);

@@ -2,6 +2,8 @@
 
 Measured on 9 December 2026. The baseline is commit `3cd6ba02391b40d74bdbbaf6ada3317201a2aa6a`. Both hosts are self-contained Linux x64 Release publishes, built with SDK 10.0.405 and runtime 10.0.16. The machine was an Intel Core i5-8400 with six logical CPUs and 47 GiB RAM, running Fedora 45 and kernel 7.3.6-300.fc45.x86_64. These processes ran on a shared development machine with a warm OS file cache. ARM64 publishes were cross-built.
 
+This page records the optimized EF baseline. The fresh-schema Dapper branch has a separate [comparison](dapper-comparison.md).
+
 ## Production results
 
 This matched comparison started the baseline and shipped versions of both hosts in the same batch, with runtime diagnostics detached. RSS and PSS are shown together in MiB. Peak is the high-water mark through the suspended confirmation. CPU is the percentage of one core during the settled idle window.
@@ -92,7 +94,7 @@ First HTTP inference took 250–251 ms at baseline and 242–252 ms with the shi
 
 The isolated baseline build changed the management and runtime stores to Elsa.Persistence.Dapper 3.11.0, used SqliteDbConnectionProvider for elsa.db and ran the provider’s migration assembly with FluentMigrator.Runner.SQLite 8.0.1. It worked on fresh state, including a callable child and a suspended confirmation. The experimental publish removed the Entity Framework libraries, improved readiness and RSS, and added about four MiB to each publish. The EF and Dapper migrations have different histories and representations of workflow state. Starting the prototype on a disposable copy of an EF database containing a suspended workflow failed on a duplicate IsSystem column. In the pinned Dapper store, a parent-instance filter refers to a field absent from its record and instance mapping. An offline conversion would also have to prove bookmark, execution, version and parent-query equivalence. [Pinned store source](https://github.com/elsa-workflows/elsa-core/blob/7383ba9312889e89f39bd2d14ef688f9434d6f11/extensions/src/persistence/Elsa.Persistence.Dapper/Modules/Management/Stores/DapperWorkflowInstanceStore.cs) · [Provider setup](https://docs.elsaworkflows.io/guides/persistence/dapper-setup)
 
-Production continues to use Elsa EF SQLite and the independent Xin SQLite ledger with their existing schemas. There is no database conversion step in this release. The production dependency reduction is the Elsa umbrella package. The EF integration still brings its transitive dependencies. Uncompressed package sizes were effectively flat.
+The optimized baseline retained Elsa EF SQLite and the independent Xin SQLite ledger with their existing schemas. There is no database conversion step in this release. The production dependency reduction is the Elsa umbrella package. The EF integration still brings its transitive dependencies. Uncompressed package sizes were effectively flat.
 
 ## Qualification
 

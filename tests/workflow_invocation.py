@@ -242,6 +242,8 @@ def exercise(directory, kind, *, crash=False):
             e["traceId"] == rid for e in api("execution/trace", runId=child["child"])
         )
         assert child["output"] == "Approved" and child["state"] == "completed"
+        with sqlite3.connect(directory / "elsa.db") as db:
+            assert db.execute("SELECT Id FROM WorkflowInstances WHERE ParentWorkflowInstanceId=?", (rid,)).fetchall() == [(child["child"],)]
         other = api(
             "run/submit",
             workflow="parent",
