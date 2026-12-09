@@ -63,9 +63,69 @@ jobs:
             artifacts/v*/checksums-*
             artifacts/v*/install-client.sh
           if-no-files-found: error
+  web:
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, rid: linux-x64}
+          - {runner: ubuntu-24.04-arm, rid: linux-arm64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: clients/web/go.mod
+          cache-dependency-path: clients/web/go.sum
+      - run: |
+          cd clients/web
+          go test -race ./...
+          node --test tests/graph.test.mjs
+          version=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' ../../Directory.Build.props)
+          release/package.sh "$version" "$RUNNER_TEMP/web/v$version"
+          tests/install.sh "$RUNNER_TEMP/web/v$version" "$version"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xin-web-${{ matrix.rid }}
+          path: ${{ runner.temp }}/web/
+  web-browser:
+    needs: [qualification, web]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: clients/web/go.mod
+          cache-dependency-path: clients/web/go.sum
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: xin-agent-linux
+          path: server-release
+      - uses: actions/download-artifact@v4
+        with:
+          name: xin-web-linux-x64
+          path: web-release
+      - name: Exercise packaged applications in Chromium
+        run: |
+          set -eu
+          pip install playwright==1.59.0
+          playwright install --with-deps chromium
+          tar xzf server-release/v*/xin-agent-ai-*-linux-x64.tar.gz -C "$RUNNER_TEMP"
+          tar xzf web-release/v*/xin-web-*-linux-x64.tar.gz -C "$RUNNER_TEMP"
+          (cd clients/web; go build -o "$RUNNER_TEMP/tls-gateway" ./tests/tlsgateway)
+          web=$(echo "$RUNNER_TEMP"/xin-web-*/xin-web)
+          python clients/web/tests/browser.py "$web" "$RUNNER_TEMP"/xin-agent-ai-*/bin/Xin.Agent.AI --tls-gateway "$RUNNER_TEMP/tls-gateway"
+          dotnet restore tests/qualification/ModuleAuthoring --locked-mode
+          dotnet build tests/qualification/ModuleAuthoring --no-restore
+          python clients/web/tests/browser.py "$web" tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring --module
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [qualification, client]
+    needs: [qualification, client, web, web-browser]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -80,6 +140,11 @@ jobs:
           pattern: xin-client-linux-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: xin-web-linux-*
+          path: dist
+          merge-multiple: true
       - name: Publish qualified Linux archives
         env:
           GH_TOKEN: ${{ github.token }}
@@ -91,6 +156,6 @@ jobs:
           sha256sum --check SHA256SUMS
           test -f xin-agent-ai-"${TAG#v}"-linux-x64.tar.gz
           test -f xin-agent-service-"${TAG#v}"-linux-arm64.tar.gz
-          for rid in linux-x64 linux-arm64; do sha256sum --check "checksums-$rid"; done
+          for rid in linux-x64 linux-arm64; do sha256sum --check "checksums-$rid" "web-checksums-$rid"; done
           ../../scripts/release-checksums.sh .
-          gh release create "$TAG" --repo "$REPOSITORY" --verify-tag --title "Xin Agent $TAG" --notes-file "../../docs/releases/$TAG.md" install.sh install-client.sh SHA256SUMS *.tar.gz
+          gh release create "$TAG" --repo "$REPOSITORY" --verify-tag --title "Xin Agent $TAG" --notes-file "../../docs/releases/$TAG.md" install.sh install-client.sh install-web.sh SHA256SUMS *.tar.gz

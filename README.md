@@ -2,30 +2,32 @@
 
 Build and run workflows that combine conversations, tools and human decisions. Xin Agent runs as a local Linux service. You can close the terminal, return to a session and answer a pending request after a service restart.
 
-## Install the client
+## Open the web workspace
 
-Install **xin** on the Linux workstation where you want to chat, author workflows and answer requests. It includes its own runtime. You need a server address and runner access, or a local server installation.
+Install **Xin Web** on the workstation where you want to design workflows, have conversations and inspect executions. Connect it to a local or remote Xin Agent server. The web client includes its browser assets and runtime in one Linux executable.
+
+For releases containing the web client:
 
 ```bash
-curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install-client.sh | bash
-xin
+curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install-web.sh | bash
+xin-web
 ```
 
-Choose **Use local server**, or enter a connection name, your remote server's HTTPS address and the runner token from its administrator. Choose **Connect**. The next launch reopens that connection. Press **F8** to manage or switch servers. [Client guide](docs/client.md)
+The published v0.3.0 release predates Xin Web. Use the independent build instructions until a release carries the web installer. [Web client installation and first use](clients/web/README.md)
 
 ## Install the server
 
-Install **xin-agent** on the Linux machine that will execute workflows and store sessions. The default installation includes AI support and runs headless. To install both applications on one machine, append `-s -- --with-client` after `bash`.
+Install **xin-agent** on the Linux machine that will execute workflows and store sessions. The default installation includes AI support and runs headless. Install the web client separately if you also use this machine as a workstation.
 
 ```bash
 curl -fsSL https://github.com/Xin-Software/xin-agent/releases/latest/download/install.sh | bash
 ```
 
-**Private releases** require an authenticated GitHub CLI with repository access. Choose `install-client.sh` for the workstation or `install.sh` for the server. These commands require a release containing the selected installer.
+**Private releases** require an authenticated GitHub CLI with repository access. Choose `install-web.sh` for the workstation or `install.sh` for the server. These commands require a release containing the selected installer.
 
 ```bash
 installer=$(mktemp)
-gh release download --repo Xin-Software/xin-agent --pattern install-client.sh --output "$installer" --clobber && bash "$installer"
+gh release download --repo Xin-Software/xin-agent --pattern install-web.sh --output "$installer" --clobber && bash "$installer"
 rm -f "$installer"
 ```
 
@@ -41,19 +43,23 @@ Setup offers the installed provider types. Press Enter to skip AI setup. If you 
 
 ## Run your first workflow
 
-1. On a machine with both applications, launch `xin --operator` and connect to the local server. Operator access lets you make the approval decision in this example. For ordinary conversations, launch `xin`.
-2. Select **New session**, choose **approve-request**, then **Create session**.
-3. Enter a request and send it. When the workflow pauses, choose **approve** and **Reply**. The result appears in the same conversation. Press **F4** to inspect the activity.
+1. Launch `xin-web`. Choose the discovered local server or enter a remote HTTPS address and runner token.
+2. In **Connections**, unlock operator access. In **Workflows**, create a workflow from **Human approval**, save, validate and publish it.
+3. Open **Conversations**, select the published workflow and create a session. Submit a request, then answer it in the conversation or **Requests**. Open **Executions** to inspect its result.
 
 ## Create a conversational agent
 
-Configure a provider, verify it with `xin-agent provider test NAME`, then restart the service. Open the operator editor and press **F6**. Under **Create or duplicate workflow**, enter a new ID, choose **Conversational agent**, then **Create**. Choose the connection and select or enter a model. Use **Validate** and **Publish**, confirm the revision, then start a session with the new workflow. **Test draft** lets you try it before publication and can incur model or tool costs.
+Configure OpenAI or Ollama on the server. Create a **Conversational agent** workflow, select a provider and discover or enter a model. Publish the draft, open a session and send a message. [Provider setup](docs/administration.md) · [Workflow authoring](clients/web/README.md#build-your-first-workflow)
 
 ## Reuse a workflow
 
-Choose the **Callable workflow** template. Open **Reusable workflow settings** to define its description, input, output and allowed resources. Publish the revision. In another draft, add **Call workflow** and choose the published workflow, or select it in an Agent block’s tools. The activity shows the pinned contract. [Callable workflow guide](docs/workflow-invocation.md)
+Create a **Callable workflow**, edit its **Contract**, then publish. In a parent workflow, choose the pinned child revision in a **Call workflow** block or an Agent's tools. [Callable workflow walkthrough](clients/web/README.md#callable-workflows)
 
-![A two-block approval workflow open in the terminal editor](docs/images/workflow-editor.svg)
+![A conditional approval workflow in the web workspace](clients/web/docs/workflow-editor.png)
+
+## Terminal client
+
+The independently installable Textual client, `xin`, remains available. Feature development is suspended. Existing source, release packaging and qualification are retained. The server installer's `--with-client` option installs this terminal interface. [Terminal client guide](docs/client.md)
 
 ## Next steps
 

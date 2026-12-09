@@ -17,7 +17,7 @@ public static class Protocol
     {
         protocolVersion = 1,
         workflows = Workflows(catalog),
-        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations" },
+        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology" },
         maxReplayPage = 64,
         maxSubscriptions = 4
     };
@@ -158,6 +158,7 @@ public static class Protocol
                 case "session/rename": Fields.Object(p, "sessionId", "title"); break;
                 case "session/archive": Fields.Object(p, "sessionId", "archived"); break;
                 case "usage/get": Fields.Object(p, "runId", "inclusive"); break;
+                case "execution/topology":
                 case "execution/children":
                 case "execution/blocks":
                 case "run/get":
@@ -227,6 +228,24 @@ public static class Protocol
                         !p.TryGetProperty("sessionId", out _) && !p.TryGetProperty("workflow", out _))
                     { return new { selectionRequired = true, workflows = Workflows(db.Catalog) }; }
                 case "run/list": return db.List(owner);
+                case "execution/topology":
+                    var pinned = db.Get(owner, Id("runId"));
+                    var design = db.Catalog.DesignFor(pinned.WorkflowVersion);
+                    return new
+                    {
+                        pinned.WorkflowVersion,
+                        design = design == null ? null : new
+                        {
+                            design.Start,
+                            rows = design.Rows.Select(row => new
+                            {
+                                row.Id,
+                                row.Kind,
+                                row.Title,
+                                routes = row.Routes.Select(route => new { route.Id, route.Label, route.To })
+                            })
+                        }
+                    };
                 case "execution/blocks": return db.Visits(owner, Id("runId"));
                 case "execution/children": return db.Children(owner, Id("runId"));
                 case "usage/get": return db.GetUsage(owner, Id("runId"), !p.TryGetProperty("inclusive", out var inclusive) || inclusive.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiError(422, "invalid_inclusive") });

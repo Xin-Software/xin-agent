@@ -1,0 +1,453 @@
+# /// script
+# dependencies = ["playwright==1.59.0"]
+# ///
+"""Browser qualification using supplied independent production executables."""
+
+import argparse
+from contextlib import ExitStack
+import os
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import secrets
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright, expect
+
+
+class Model(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def send_json(self, body):
+        data = json.dumps(body).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self.send_json({"data": [{"id": "test-chat"}]})
+
+    def do_POST(self):
+        query = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.send_json(
+            {
+                "id": "test",
+                "object": "chat.completion",
+                "created": 1,
+                "model": query["model"],
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": "Recorded reply"},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 8,
+                    "completion_tokens": 2,
+                    "total_tokens": 10,
+                },
+            }
+        )
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def launch(stack, args, **kwargs):
+    proc = subprocess.Popen(args, **kwargs)
+
+    def stop():
+        proc.terminate()
+        proc.wait(timeout=15)
+
+    stack.callback(stop)
+    return proc
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("web", type=Path)
+    parser.add_argument("server", type=Path)
+    parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--chromium")
+    parser.add_argument("--tls-gateway", type=Path)
+    parser.add_argument("--module", action="store_true")
+    parser.add_argument(
+        "--without-topology",
+        action="store_true",
+        help="qualify a previous release without execution-topology",
+    )
+    args = parser.parse_args()
+    with ExitStack() as stack:
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        runner, operator = secrets.token_hex(32), secrets.token_hex(32)
+        port = free_port()
+        endpoint = f"http://127.0.0.1:{port}"
+        log = stack.enter_context((root / "server.log").open("w"))
+        env = dict(
+            os.environ,
+            XIN_STATE=str(root / "state"),
+            XIN_WORKFLOWS=str(root / "workflows"),
+            XIN_RUNNER_TOKEN=runner,
+            XIN_OPERATOR_TOKEN=operator,
+            XIN_PORT=str(port),
+            XIN_PROVIDER="fixture",
+        )
+        endpoint_fixture = ThreadingHTTPServer(("127.0.0.1", 0), Model)
+        threading.Thread(target=endpoint_fixture.serve_forever, daemon=True).start()
+        stack.callback(endpoint_fixture.server_close)
+        stack.callback(endpoint_fixture.shutdown)
+        env.update(
+            Connections__testing__type="ollama",
+            Connections__testing__base_url=f"http://127.0.0.1:{endpoint_fixture.server_port}/v1",
+        )
+        server = launch(
+            stack,
+            [args.server.resolve(), *(["--grant"] if args.module else [])],
+            env=env,
+            cwd=root,
+            stdout=log,
+            stderr=log,
+        )
+        for _ in range(200):
+            try:
+                urlopen(endpoint + "/health/ready", timeout=0.3).close()
+                break
+            except OSError:
+                if server.poll() is not None:
+                    raise RuntimeError((root / "server.log").read_text())
+                time.sleep(0.05)
+        client_env = dict(os.environ, XDG_CONFIG_HOME=str(root / "config"))
+        address = endpoint
+        if args.tls_gateway:
+            cert = root / "gateway.pem"
+            gateway = launch(
+                stack,
+                [args.tls_gateway.resolve(), endpoint, cert],
+                stdout=subprocess.PIPE,
+                text=True,
+            )
+            address = gateway.stdout.readline().strip()
+            client_env["SSL_CERT_FILE"] = str(cert)
+        start = time.monotonic()
+        proc = launch(
+            stack,
+            [args.web.resolve(), "--no-browser", "--port", "0"],
+            env=client_env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        proc.stdout.readline()
+        proc.stdout.readline()
+        entry = proc.stdout.readline().strip()
+
+        def metrics(phase):
+            status = Path(f"/proc/{proc.pid}/status").read_text().splitlines()
+            print(
+                phase,
+                next(line for line in status if line.startswith("VmRSS")),
+                flush=True,
+            )
+
+        print(f"Listening in {(time.monotonic() - start) * 1000:.1f} ms", flush=True)
+        time.sleep(2)
+        metrics("Idle")
+        pw = stack.enter_context(sync_playwright())
+        browser = pw.chromium.launch(executable_path=args.chromium)
+        stack.callback(browser.close)
+        context = browser.new_context(viewport={"width": 1460, "height": 900})
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("dialog", lambda dialog: dialog.accept())
+        page.goto(entry)
+        page.get_by_label("Display name").fill("Development workstation")
+        page.get_by_label("Server address").fill(address)
+        page.get_by_label("Runner token").fill(runner)
+        page.get_by_role("button", name="Save and connect").click()
+        page.get_by_role("link", name="Unlock authoring").click()
+        page.get_by_label("Operator token").fill(operator)
+        page.get_by_role("button", name="Unlock operator access").click()
+
+        def create(id, title, template):
+            page.get_by_role("link", name="Create workflow").click()
+            page.get_by_label("Workflow ID").fill(id)
+            page.get_by_label("Title", exact=True).fill(title)
+            page.get_by_label("Template", exact=True).select_option(template)
+            if template == "Conversational agent":
+                page.get_by_label("Provider connection").select_option("testing")
+                page.get_by_label("Model identifier").fill("test-chat")
+            page.get_by_role("button", name="Create draft").click()
+            expect(page.locator("#feedback")).to_contain_text("Saved draft")
+
+        create("request-review", "Request review", "Human approval")
+        expect(page.locator(".drawflow-node")).to_have_count(2)
+        if args.module:
+            page.get_by_role(
+                "button", name="Qualification.CheckManifest", exact=True
+            ).click()
+            expect(page.get_by_label("maximumBytes")).to_have_attribute(
+                "type", "number"
+            )
+            page.get_by_label("maximumBytes").fill("20")
+            page.get_by_label("allowEmpty").check()
+            page.get_by_role("button", name="Save draft").click()
+            expect(page.locator("#feedback")).to_contain_text("Draft saved")
+            print("Independent module controls passed")
+            return
+        page.get_by_role("button", name="Condition", exact=True).click()
+        page.get_by_label("Activity title").fill("Check request")
+        page.get_by_label("Prompt or value").fill("{{input}}")
+        page.get_by_label("operand", exact=True).fill("Ship")
+        page.locator("summary").filter(has_text="true →").click()
+        page.get_by_label("Destination").first.select_option(label="Review request")
+        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
+        page.locator("summary").filter(has_text="done →").click()
+        source = (
+            page.locator(".drawflow-node")
+            .filter(has_text="Entry · Text input")
+            .locator(".output")
+            .first.bounding_box()
+        )
+        target = (
+            page.locator(".drawflow-node")
+            .filter(has_text="Check request")
+            .locator(".input")
+            .first.bounding_box()
+        )
+        page.mouse.move(
+            source["x"] + source["width"] / 2, source["y"] + source["height"] / 2
+        )
+        page.mouse.down()
+        page.mouse.move(
+            target["x"] + target["width"] / 2,
+            target["y"] + target["height"] / 2,
+            steps=10,
+        )
+        page.mouse.up()
+        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
+        expect(
+            page.locator("#inspect summary").filter(has_text="done → Check request")
+        ).to_be_visible()
+        page.get_by_role("button", name="Save draft").click()
+        page.get_by_role("button", name="Validate", exact=True).click()
+        expect(page.locator("#feedback")).to_contain_text("Validated")
+        # Canvas movement is presentation-only; saving again keeps revision 2.
+        node = page.locator(".drawflow-node").first.bounding_box()
+        page.mouse.move(node["x"] + 40, node["y"] + 20)
+        page.mouse.down()
+        page.mouse.move(node["x"] + 55, node["y"] + 40, steps=6)
+        page.mouse.up()
+        page.get_by_role("button", name="Validate", exact=True).click()
+        expect(page.locator("#feedback")).to_contain_text("revision 2")
+        metrics("Authoring")
+        if args.screenshots:
+            args.screenshots.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=args.screenshots / "workflow-editor.png")
+        page.get_by_role("button", name="Publish", exact=True).click()
+        expect(page.locator("#feedback")).to_contain_text("Published")
+        page.get_by_role("link", name="Conversations", exact=True).click()
+        page.get_by_label("Published workflow").select_option("request-review")
+        page.get_by_role("button", name="New session").click()
+        page.get_by_label("What needs approval?").fill("Ship")
+        page.get_by_role("button", name="Send message").click()
+        page.get_by_role("button", name="approve", exact=True).wait_for(timeout=15000)
+        metrics("Monitoring")
+        page.get_by_role("button", name="approve", exact=True).click()
+        page.get_by_role("link", name="Executions", exact=True).click()
+        page.locator("a.listrow").filter(has_text="request-review").first.click()
+        expect(page.locator("#snapshot")).to_contain_text("completed", timeout=15000)
+        if args.without_topology:
+            expect(page.locator("#snapshot")).to_contain_text(
+                "does not advertise pinned topology"
+            )
+        else:
+            expect(page.locator(".drawflow-node")).to_have_count(3)
+            expect(page.locator(".activity-state").first).to_contain_text("Completed")
+        if args.screenshots:
+            page.screenshot(path=args.screenshots / "execution.png")
+
+        # Stale tabs retain their changes when the server rejects a stale revision.
+        editor_url = page.url.split("/executions")[0] + "/workflows?id=request-review"
+        older = page.context.new_page()
+        older.goto(editor_url)
+        newer = page.context.new_page()
+        newer.goto(editor_url)
+        newer.get_by_label("Workflow title").fill("Request review, updated")
+        newer.get_by_role("button", name="Save draft").click()
+        expect(newer.locator("#feedback")).to_contain_text("Draft saved")
+        older.get_by_label("Workflow title").fill("Competing revision")
+        older.get_by_role("button", name="Save draft").click()
+        expect(older.locator("#feedback")).to_contain_text("workflow changed")
+        expect(older.get_by_label("Workflow title")).to_have_value("Competing revision")
+        older.close()
+        newer.close()
+
+        def library():
+            page.get_by_role("link", name="Workflows", exact=True).click()
+
+        def publish():
+            page.get_by_role("button", name="Publish", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Published")
+
+        library()
+        create("review-child", "Review child", "Callable workflow")
+        page.get_by_role("button", name="Contract", exact=True).click()
+        page.get_by_label("Type", exact=True).first.select_option("object")
+        page.get_by_label("New field name").fill("request")
+        page.get_by_role("button", name="Add field", exact=True).click()
+        expect(
+            page.locator("#inspect summary").filter(has_text="request")
+        ).to_be_visible()
+
+        page.get_by_role("button", name="Text input", exact=True).click()
+        page.get_by_label("Activity title", exact=True).fill("Reviewer")
+        page.get_by_label("Prompt or value").fill("Enter the review")
+        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
+        page.locator("summary").filter(has_text="done →").click()
+        page.get_by_label("Destination").select_option(label="Reviewer")
+        publish()
+        library()
+        create("review-parent", "Parent review", "Callable workflow")
+        page.get_by_role("button", name="Contract", exact=True).click()
+        page.get_by_label("Expose as callable workflow").uncheck()
+        page.get_by_role("button", name="Call workflow", exact=True).click()
+        page.get_by_label("Prompt or value").fill("{{input}}")
+        tools = page.get_by_label("Tools and callable revisions")
+        binding = (
+            tools.locator("option")
+            .filter(has_text="workflow:review-child@")
+            .get_attribute("value")
+        )
+        tools.select_option(binding)
+        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
+        page.locator("summary").filter(has_text="done →").click()
+        page.get_by_label("Destination").select_option(label="Call workflow")
+        publish()
+
+        def start_session(workflow, prompt):
+            page.get_by_role("link", name="Conversations", exact=True).click()
+            page.get_by_label("Published workflow").select_option(workflow)
+            page.get_by_role("button", name="New session").click()
+            page.locator('textarea[name="prompt"]').fill(prompt)
+            page.get_by_role("button", name="Send message").click()
+
+        start_session("review-parent", json.dumps({"request": "Draft"}))
+        page.get_by_label("Answer", exact=True).wait_for(timeout=15000)
+        page.get_by_role("link", name="Execution details", exact=False).click()
+        page.get_by_role("link", name="Child ·", exact=False).click()
+        expect(page.locator("#snapshot h2").first).to_have_text("review-child")
+        # Simulate process loss while the child is at a durable input gate.
+        server.kill()
+        server.wait(timeout=15)
+        server = launch(
+            stack, [args.server.resolve()], env=env, cwd=root, stdout=log, stderr=log
+        )
+        for _ in range(200):
+            try:
+                urlopen(endpoint + "/health/ready", timeout=0.3).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        page.get_by_label("Answer", exact=True).fill("Approved after restart")
+        page.get_by_role("button", name="Submit answer").click()
+        page.get_by_role("link", name="Executions", exact=True).click()
+        page.locator("a.listrow").filter(has_text="review-parent").first.click()
+        expect(page.locator("#snapshot")).to_contain_text(
+            "Approved after restart", timeout=15000
+        )
+        library()
+        create("chat-test", "Test conversation", "Conversational agent")
+        page.locator(".drawflow-node").filter(has_text="Assistant").click()
+        page.get_by_role("button", name="Discover models").click()
+        expect(page.locator("#inspect")).to_contain_text("test-chat")
+        publish()
+        # Use runner authority for the conversation.
+        page.get_by_role("link", name="Connections", exact=True).click()
+        page.get_by_role("button", name="Open workspace").click()
+        start_session("chat-test", "Hello")
+        expect(page.locator(".markdown")).to_contain_text(
+            "Recorded reply", timeout=15000
+        )
+        proc.terminate()
+        proc.wait(timeout=15)
+        proc = launch(
+            stack,
+            [args.web.resolve(), "--no-browser", "--port", "0"],
+            env=client_env,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        proc.stdout.readline()
+        proc.stdout.readline()
+        page.goto(proc.stdout.readline().strip())
+        page.get_by_role("link", name="Conversations", exact=True).click()
+        page.get_by_role("link", name="chat-test", exact=True).click()
+        expect(page.locator(".markdown")).to_contain_text("Recorded reply")
+        # A separately installed local runner can be discovered without copying tokens.
+        previous = page.url
+        second_port = free_port()
+        local_token = secrets.token_hex(32)
+        localenv = dict(
+            env,
+            XIN_STATE=str(root / "second-state"),
+            XIN_WORKFLOWS=str(root / "second-workflows"),
+            XIN_PORT=str(second_port),
+            XIN_RUNNER_TOKEN=local_token,
+            XIN_OPERATOR_TOKEN=secrets.token_hex(32),
+        )
+        launch(
+            stack,
+            [args.server.resolve()],
+            env=localenv,
+            cwd=root,
+            stdout=log,
+            stderr=log,
+        )
+        local = root / "config" / "xin-agent"
+        local.mkdir(mode=0o700)
+        (local / "config.toml").write_text(
+            f"schema_version=1\n[server]\nport={second_port}\n"
+        )
+        (local / "runner.token").write_text(local_token)
+        for file in local.iterdir():
+            file.chmod(0o600)
+        for _ in range(200):
+            try:
+                urlopen(
+                    f"http://127.0.0.1:{second_port}/health/ready", timeout=0.3
+                ).close()
+                break
+            except OSError:
+                time.sleep(0.05)
+        page.get_by_role("link", name="Connections", exact=True).click()
+        page.get_by_role("button", name="Use local workstation").click()
+        expect(page.locator(".top")).to_contain_text("Local workstation · runner")
+        page.goto(previous)
+        expect(page.get_by_role("alert")).to_contain_text("server selection changed")
+        expect(page.locator("body")).not_to_contain_text("Recorded reply")
+        page.get_by_role("link", name="Connections", exact=True).click()
+        page.locator(".item").filter(has_text="Development workstation").get_by_role(
+            "button", name="Open workspace"
+        ).click()
+        page.goto(previous)
+        expect(page.locator(".markdown")).to_contain_text("Recorded reply")
+        assert not errors, errors
+        assert runner not in page.content() and operator not in page.content()
+        print("Author, validate, publish, submit, approve and inspect passed")
+
+
+if __name__ == "__main__":
+    main()

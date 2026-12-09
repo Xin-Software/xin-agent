@@ -1,5 +1,8 @@
 # Using the Xin client
 
+The terminal interface is retained with its existing qualification coverage. New workflow authoring development takes place in the [web workspace](../clients/web/README.md).
+
+
 Install the client on the machine with your terminal. The server can run elsewhere. Releases provide separate native Linux archives for glibc systems. The installer uses Bash, curl, GNU tar, coreutils and flock. It selects a matching archive, verifies the release checksum, checks the staged executable and activates it under `~/.local/lib/xin/current`. The launcher is `~/.local/bin/xin`. Add this directory to your PATH if prompted. [Public and private installation commands](../README.md)
 
 ## Connect

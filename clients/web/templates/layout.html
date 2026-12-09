@@ -1,0 +1,331 @@
+{{ define "layout" }}
+  <!doctype html>
+  <html lang="en" data-theme="light">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width,initial-scale=1" />
+      <meta name="csrf-token" content="{{ .CSRF }}" />
+      <meta
+        name="htmx-config"
+        content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0}'
+      />
+      <title>{{ .Area }} · Xin Web</title>
+      <link rel="stylesheet" href="/static/vendor/bulma.min.css" />
+      <link rel="stylesheet" href="/static/vendor/drawflow.min.css" />
+      <link rel="stylesheet" href="/static/app.css" />
+      <script defer src="/static/vendor/htmx.min.js"></script>
+      <script defer src="/static/vendor/drawflow.min.js"></script>
+      <script type="module" src="/static/app.mjs"></script>
+    </head>
+    <body>
+      <div class="shell">
+        <aside class="rail">
+          <a href="/" class="brand"
+            ><span class="brandmark">χ</span> Xin <strong>Web</strong></a
+          >
+          <nav aria-label="Workspace">
+            {{ if .ID }}
+              <a
+                href="{{ .Base }}/conversations"
+                {{ if eq .Area "Conversations" }}aria-current="page"{{ end }}
+                ><span aria-hidden="true">◫</span>Conversations</a
+              ><a
+                href="{{ .Base }}/workflows"
+                {{ if eq .Area "Workflows" }}aria-current="page"{{ end }}
+                ><span aria-hidden="true">⌘</span>Workflows</a
+              ><a
+                href="{{ .Base }}/executions"
+                {{ if eq .Area "Executions" }}aria-current="page"{{ end }}
+                ><span aria-hidden="true">▷</span>Executions</a
+              ><a
+                href="{{ .Base }}/resources"
+                {{ if eq .Area "Resources" }}aria-current="page"{{ end }}
+                ><span aria-hidden="true">▦</span>Resources</a
+              ><a
+                href="{{ .Base }}/interactions"
+                {{ if eq .Area "Interactions" }}aria-current="page"{{ end }}
+                ><span aria-hidden="true">◷</span>Requests
+                {{ if .PendingCount }}<b>{{ .PendingCount }}</b>{{ end }}</a
+              >
+            {{ end }}<a
+              href="/connections"
+              {{ if eq .Area "Connections" }}aria-current="page"{{ end }}
+              ><span aria-hidden="true">⇄</span>Connections</a
+            >
+          </nav>
+          <div class="rail-foot">Xin Agent workspace</div>
+        </aside>
+        <div class="body">
+          <header class="top">
+            <span>Workspace <i>/</i> {{ .Area }}</span
+            ><a href="/connections"
+              ><span class="dot {{ if .Connected }}online{{ end }}"></span
+              >{{ or .Name "No server selected" }}{{ if .Connected }}
+                · {{ .Role }}
+              {{ end }}</a
+            >
+          </header>
+          {{ template "workspace" . }}
+        </div>
+      </div>
+    </body>
+  </html>
+{{ end }}
+{{ define "workspace" }}
+  <main
+    id="workspace"
+    data-base="{{ .Base }}"
+    data-server="{{ .ID }}"
+    data-area="{{ .Area }}"
+  >
+    <header class="heading">
+      <div>
+        <h1>
+          {{ if .Editor }}
+            {{ or .Heading "Create workflow" }}
+          {{ else }}
+            {{ .Area }}
+          {{ end }}
+        </h1>
+      </div>
+      {{ if and .ID (eq .Area "Workflows") (not .Editor) }}
+        {{ if not .Author }}
+          <span>Authoring unavailable</span>
+        {{ else if eq .Role "operator" }}
+          <a class="primary" href="{{ .Base }}/workflows?id="
+            >＋ Create workflow</a
+          >
+        {{ else if .Operator }}
+          <a class="primary" href="/s/{{ .ID }}/operator/workflows"
+            >Open authoring</a
+          >
+        {{ else }}
+          <a class="primary" href="/connections#operator">Unlock authoring</a>
+        {{ end }}
+      {{ end }}
+    </header>
+    {{ if .Error }}
+      <p class="alert" role="alert">
+        {{ .Error }}. <a href="/connections">Manage connections</a>
+      </p>
+    {{ end }}
+    {{ if eq .Area "Connections" }}
+      {{ template "connections" . }}
+    {{ else if .Connected }}
+      {{ if eq .Area "Workflows" }}
+        {{ template "workflows" . }}
+      {{ else if eq .Area "Conversations" }}
+        {{ template "conversations" . }}
+      {{ else if eq .Area "Executions" }}
+        {{ template "executions" . }}
+      {{ else if eq .Area "Interactions" }}
+        {{ template "requests" . }}
+      {{ else if eq .Area "Resources" }}
+        {{ template "resources" . }}
+      {{ end }}
+    {{ end }}
+  </main>
+{{ end }}
+{{ define "csrf" }}
+  <input type="hidden" name="csrf" value="{{ .CSRF }}" />
+{{ end }}
+{{ define "connections" }}
+  <div class="columns2">
+    <section class="panelbox">
+      <h2>Saved servers</h2>
+      {{ range $id,$c:=.Profiles }}
+        <article class="item">
+          <h3>{{ $c.Name }}</h3>
+          <code>{{ $c.Endpoint }}</code>
+          <p class="muted">
+            {{ if eq $id $.ID }}Selected ·{{ end }}{{ if $c.Last }}
+              Verified {{ $c.Last }}
+            {{ else }}
+              Unverified
+            {{ end }}
+          </p>
+          <form method="post" action="/connections/select">
+            {{ template "csrf" $ }}<input
+              type="hidden"
+              name="id"
+              value="{{ $id }}"
+            /><button>Open workspace</button>
+            <button
+              formaction="/connections/test"
+              hx-post="/connections/test"
+              hx-target="#workspace"
+              hx-select="#workspace"
+              hx-swap="outerHTML"
+            >
+              Test
+            </button>
+            <button
+              formaction="/connections/remove"
+              data-confirm="Remove this saved connection?"
+            >
+              Remove
+            </button>
+          </form>
+          <details>
+            <summary>Edit connection</summary>
+            <form method="post" action="/connections/save">
+              {{ template "csrf" $ }}<input
+                type="hidden"
+                name="id"
+                value="{{ $id }}"
+              /><label
+                >Display name<input
+                  name="name"
+                  value="{{ $c.Name }}"
+                  required /></label
+              >{{ if $c.Local }}
+                <input type="hidden" name="local" value="on" />
+              {{ else }}
+                <label
+                  >Server address<input
+                    name="endpoint"
+                    value="{{ $c.Endpoint }}"
+                    required /></label
+                ><label
+                  >Replacement runner token<input
+                    type="password"
+                    name="token"
+                    autocomplete="off"
+                /></label>
+              {{ end }}<button>Save changes</button>
+            </form>
+          </details>
+        </article>
+      {{ else }}
+        <p>
+          Connect to the server that hosts your workflows. Ask its administrator
+          for the HTTPS address and a runner token.
+        </p>
+      {{ end }}
+      {{ if .ID }}
+        <section id="operator">
+          <h2>Operator access</h2>
+          <p>
+            Authorize workflow editing and operator decisions on {{ .Name }} for
+            this launch.
+          </p>
+          <form
+            method="post"
+            action="/connections/{{ if .Operator }}lock{{ else }}unlock{{ end }}"
+          >
+            {{ template "csrf" . }}<input
+              type="hidden"
+              name="id"
+              value="{{ .ID }}"
+            />{{ if .Operator }}
+              <button>Lock operator access</button>
+            {{ else }}
+              {{ if not (index .Profiles .ID).Local }}
+                <label
+                  >Operator token<input
+                    name="operator"
+                    type="password"
+                    required
+                    autocomplete="off"
+                /></label>
+              {{ end }}<button>Unlock operator access</button>
+            {{ end }}
+          </form>
+        </section>
+      {{ end }}
+    </section>
+    <section class="panelbox">
+      <h2>Add a server</h2>
+      <form method="post" action="/connections/save">
+        {{ template "csrf" . }}<label
+          >Display name<input
+            name="name"
+            placeholder="Development workstation"
+            required
+            maxlength="96" /></label
+        ><label
+          >Server address<input
+            name="endpoint"
+            placeholder="https://agent.example.com"
+            required /></label
+        ><label
+          >Runner token<input
+            type="password"
+            name="token"
+            required
+            autocomplete="off" /></label
+        ><button class="primary">Save and connect</button>
+      </form>
+      {{ if .Local }}
+        <hr />
+        <form action="/connections/save" method="post">
+          {{ template "csrf" . }}<input
+            type="hidden"
+            name="name"
+            value="Local workstation"
+          /><input type="hidden" name="local" value="on" />
+          <p>Local installation discovered.</p>
+          <button>Use local workstation</button>
+        </form>
+      {{ end }}
+    </section>
+  </div>
+{{ end }}
+{{ define "workflows" }}
+  {{ if .Editor }}
+    <div id="author" data-id="{{ .Heading }}">
+      <p role="status" id="feedback">Loading registered activities…</p>
+      <div id="toolbar"></div>
+      <div class="studio">
+        <aside id="palette"></aside>
+        <section class="canvaswrap">
+          <div id="canvas" aria-label="Workflow graph"></div>
+          <div class="zoom">
+            <button id="panels" aria-label="Toggle side panels">Panels</button
+            ><button id="out" aria-label="Zoom out">−</button
+            ><button id="reset">Reset view</button
+            ><button id="in" aria-label="Zoom in">＋</button>
+          </div>
+        </section>
+        <aside id="inspect"></aside>
+      </div>
+    </div>
+  {{ else }}
+    <section class="panelbox">
+      <h2>
+        {{ if eq .Role "operator" }}
+          Workflow library
+        {{ else }}
+          Published workflows
+        {{ end }}
+      </h2>
+      {{ if eq .Role "operator" }}
+        {{ range .Items }}
+          <a class="listrow" href="{{ $.Base }}/workflows?id={{ .name }}"
+            ><strong>{{ .name }}</strong><span>Open editor →</span></a
+          >
+        {{ else }}
+          <p>Create your first workflow to start authoring.</p>
+        {{ end }}
+      {{ else }}
+        {{ range .Workflows }}
+          <form
+            class="listrow"
+            method="post"
+            action="{{ $.Base }}/action/start"
+          >
+            {{ template "csrf" $ }}<strong>{{ .name }}</strong
+            ><input type="hidden" name="workflow" value="{{ .name }}" /><button>
+              Start conversation
+            </button>
+          </form>
+        {{ else }}
+          <p>
+            This server has no published workflows. Unlock authoring to create
+            one.
+          </p>
+        {{ end }}
+      {{ end }}
+    </section>
+  {{ end }}
+{{ end }}

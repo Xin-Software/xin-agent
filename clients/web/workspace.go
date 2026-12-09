@@ -1,0 +1,196 @@
+package main
+
+import (
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
+	area := r.PathValue("area")
+	p := a.page(strings.Title(area))
+	p.Role = r.PathValue("role")
+	p.Base = "/s/" + r.PathValue("server") + "/" + p.Role
+	s, ctx, done, e := a.socket(r)
+	if e != nil {
+		p.Error = e.Error()
+		render(w, r, p)
+		return
+	}
+	defer done()
+	p.Connected = true
+	p.Author = slices.Contains(s.Caps.Features, "workflow-authoring")
+	call := func(method string, params, out any) {
+		if p.Error == "" {
+			if e := s.Call(ctx, method, params, out); e != nil {
+				p.Error = e.Error()
+			}
+		}
+	}
+	var interactions []M
+	call("interaction/list", nil, &interactions)
+	for _, i := range interactions {
+		if i["state"] == "pending" {
+			p.Pending = append(p.Pending, i)
+		}
+	}
+	p.PendingCount = len(p.Pending)
+	q := r.URL.Query()
+	id := q.Get("id")
+	switch area {
+	case "workflows":
+		call("workflow/list", nil, &p.Workflows)
+		if p.Role == "operator" && p.Author {
+			var cat struct{ Workflows []string }
+			call("workflow/manage/list", nil, &cat)
+			for _, n := range cat.Workflows {
+				p.Items = append(p.Items, M{"name": n})
+			}
+			p.Editor = q.Has("id")
+			p.Heading = id
+		}
+	case "conversations":
+		p.Archived = q.Get("archived") == "true"
+		call("session/list", M{"archived": p.Archived}, &p.Items)
+		call("workflow/list", nil, &p.Workflows)
+		if id != "" {
+			args := M{"sessionId": id}
+			call("session/get", args, &p.Session)
+			call("session/transcript", args, &p.Turns)
+			if n := len(p.Turns); n > 0 {
+				p.Run = text(p.Turns[n-1], "runId")
+				if live(text(p.Turns[n-1], "state")) {
+					p.Stream = p.Run
+				}
+			}
+		}
+	case "executions":
+		call("run/list", nil, &p.Items)
+		if id != "" {
+			args := M{"runId": id}
+			call("run/get", args, &p.Detail)
+			call("execution/blocks", args, &p.Visits)
+			call("execution/children", args, &p.Children)
+			call("usage/get", args, &p.Usage)
+			p.Run = id
+			after, _ := strconv.ParseInt(q.Get("after"), 10, 64)
+			call("execution/trace", M{"runId": id, "afterSequence": max(0, after)}, &p.Journal)
+			if live(text(p.Detail, "state")) {
+				p.Stream = id
+			}
+		}
+	case "interactions":
+	case "resources":
+		call("resource/list", nil, &p.Items)
+		if p.Role == "operator" && p.Author {
+			var catalog struct {
+				Blocks []struct {
+					Kind            string
+					Inputs, Outputs []string
+				}
+			}
+			call("workflow/manage/list", nil, &catalog)
+			for _, b := range catalog.Blocks {
+				p.Items = append(p.Items, M{"type": "activity", "id": b.Kind, "description": strings.Join(b.Inputs, ", ") + " → " + strings.Join(b.Outputs, ", ")})
+			}
+		}
+		if id != "" {
+			call("models/list", M{"provider": id}, &p.Detail)
+		}
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	if area == "executions" || area == "conversations" {
+		p.Pending = nil
+		if p.Run != "" {
+			var pending []M
+			call("interaction/list", M{"runId": p.Run}, &pending)
+			for _, req := range pending {
+				if req["state"] == "pending" {
+					p.Pending = append(p.Pending, req)
+				}
+			}
+		}
+	}
+	render(w, r, p)
+}
+func live(s string) bool {
+	return !slices.Contains([]string{"completed", "failed", "cancelled", "interrupted", "uncertain"}, s)
+}
+func (a *app) action(w http.ResponseWriter, r *http.Request) {
+	s, ctx, done, e := a.socket(r)
+	if e != nil {
+		http.Error(w, e.Error(), 409)
+		return
+	}
+	defer done()
+	v := r.PostFormValue
+	id := v("id")
+	args := M{"sessionId": id}
+	dest := "conversations?id=" + url.QueryEscape(id)
+	method := r.PathValue("action")
+	var result M
+	switch method {
+	case "start":
+		method = "session/start"
+		args = M{"workflow": v("workflow")}
+	case "rename":
+		method = "session/rename"
+		args["title"] = v("title")
+	case "archive":
+		method = "session/archive"
+		args["archived"] = v("archive") == "true"
+		dest = "conversations"
+	case "attach":
+		method = "session/attach"
+		args["name"] = v("name")
+		args["text"] = v("text")
+	case "submit", "authorize-entry":
+		if method == "submit" {
+			method = "run/submit"
+		} else {
+			method = "run/authorize-entry"
+			dest = ""
+			if r.PathValue("role") != "operator" {
+				http.Error(w, "Operator required", 403)
+				return
+			}
+		}
+		args["idempotencyKey"] = v("key")
+		if v("prompt") != "" {
+			args["input"] = M{"prompt": v("prompt")}
+		}
+	case "cancel":
+		method = "run/cancel"
+		args = M{"runId": id}
+		dest = "executions?id=" + url.QueryEscape(id)
+	case "respond":
+		method = "interaction/respond"
+		rev, _ := strconv.Atoi(v("revision"))
+		var val any = v("answer")
+		if v("kind") == "structured" {
+			val = M{"answer": val}
+		}
+		args = M{"interactionId": id, "expectedRevision": rev, "idempotencyKey": v("key"), "response": val}
+		dest = "interactions"
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	if e = s.Call(ctx, method, args, &result); e != nil {
+		http.Error(w, e.Error(), 422)
+		return
+	}
+	base := "/s/" + r.PathValue("server") + "/" + r.PathValue("role") + "/"
+	if method == "session/start" {
+		dest = "conversations?id=" + url.QueryEscape(text(result, "sessionId"))
+	}
+	if dest == "" {
+		base = "/s/" + r.PathValue("server") + "/runner/"
+		dest = "conversations?id=" + url.QueryEscape(id)
+	}
+	http.Redirect(w, r, base+dest, 303)
+}

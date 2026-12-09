@@ -1,0 +1,1077 @@
+import { Graph, templates, fromTemplate } from "./graph.mjs";
+
+export function el(tag, text, attrs = {}) {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  return n;
+}
+function button(text, fn) {
+  const b = el("button", text, { type: "button" });
+  b.onclick = async () => {
+    try {
+      await fn();
+    } catch (e) {
+      feedback(e.message);
+    }
+  };
+  return b;
+}
+function feedback(message) {
+  const area = document.querySelector("#feedback");
+  if (area) area.textContent = message;
+}
+function group(parent, title) {
+  const d = el("details");
+  d.append(el("summary", title));
+  parent.append(d);
+  return d;
+}
+function field(
+  parent,
+  name,
+  value,
+  set,
+  { type = "text", options, list, min, max, multiple = false } = {},
+) {
+  const label = el("label", name);
+  const n = el(options ? "select" : type === "long" ? "textarea" : "input");
+  n.setAttribute("aria-label", name);
+  label.append(n);
+  parent.append(label);
+  if (options) {
+    n.multiple = multiple;
+    for (const opt of options) {
+      const [title, v] = Array.isArray(opt) ? opt : [opt, opt];
+      const o = el("option", title);
+      o.value = v;
+      o.selected = multiple ? (value || []).includes(v) : value === v;
+      n.append(o);
+    }
+  } else {
+    if (type !== "long") n.type = type;
+    if (type === "checkbox") n.checked = !!value;
+    else n.value = value ?? "";
+    if (min != null) {
+      if (type === "number") n.min = min;
+      else if (type === "text" || type === "long") n.minLength = min;
+    }
+    if (max != null) {
+      if (type === "number") n.max = max;
+      else if (type === "text" || type === "long") n.maxLength = max;
+    }
+  }
+  if (list) {
+    const dl = el("datalist");
+    dl.id = "values-" + crypto.randomUUID();
+    for (const v of list) dl.append(el("option", null, { value: v }));
+    n.setAttribute("list", dl.id);
+    label.append(dl);
+  }
+  n.onchange = () => {
+    if (!n.reportValidity()) return;
+    set(
+      multiple
+        ? [...n.selectedOptions].map((o) => o.value)
+        : type === "checkbox"
+          ? n.checked
+          : type === "number" && n.value !== ""
+            ? Number(n.value)
+            : n.value,
+    );
+  };
+  return n;
+}
+export async function rpc(base, action, args = {}) {
+  const r = await fetch(base + "/editor/" + action, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": document.querySelector("meta[name=csrf-token]").content,
+    },
+    body: JSON.stringify(args),
+  });
+  if (!r.ok) throw Error(await r.text());
+  return r.json();
+}
+export function canvas(
+  container,
+  graph,
+  positions,
+  onSelect,
+  onRoute,
+  onMove,
+  states = {},
+  onRemove = () => {},
+) {
+  const df = new Drawflow(container);
+  df.reroute = false;
+  df.start();
+  const ids = new Map(),
+    reverse = new Map();
+  let painting = true;
+  const traversal = [],
+    pending = [graph.document.start],
+    seen = new Set();
+  while (pending.length) {
+    const id = pending.shift(),
+      r = graph.row(id);
+    if (!r || seen.has(id)) continue;
+    seen.add(id);
+    traversal.push(id);
+    pending.push(...r.routes.map((x) => x.to));
+  }
+  for (const r of graph.document.rows)
+    if (!seen.has(r.id)) traversal.push(r.id);
+  graph.document.rows.forEach((r) => {
+    const card = el("div");
+    card.append(
+      el("span", (r.id === graph.document.start ? "Entry · " : "") + r.kind, {
+        class: "node-type",
+      }),
+      el("span", r.title, { class: "node-label" }),
+    );
+    if (r.provider && r.model)
+      card.append(el("small", r.provider + " / " + r.model));
+    else if (r.kind === "Call workflow" && r.tools?.length)
+      card.append(el("small", r.tools[0].split("@")[0]));
+    if (states[r.id])
+      card.append(el("span", states[r.id], { class: "node-type" }));
+    for (const x of r.routes)
+      card.append(
+        el(
+          "span",
+          x.label +
+            (x.to === "$finish" ? " → Finish" : !x.to ? " · Unconnected" : ""),
+          { class: "route-label" },
+        ),
+      );
+    const i = traversal.indexOf(r.id);
+    const saved = positions?.[r.id];
+    const pos =
+      Array.isArray(saved) && saved.length === 2 && saved.every(Number.isFinite)
+        ? saved
+        : [35 + (i % 3) * 225, 65 + Math.floor(i / 3) * 175 + (i % 2) * 48];
+    const nid = df.addNode(
+      "activity",
+      1,
+      r.routes.length,
+      ...pos,
+      "activity",
+      {},
+      card.outerHTML,
+    );
+    ids.set(r.id, nid);
+    reverse.set(String(nid), r.id);
+    const node = container.querySelector("#node-" + nid);
+    node.dataset.row = r.id;
+    node.tabIndex = 0;
+    node.setAttribute("role", "button");
+    node.setAttribute("aria-label", r.kind + " · " + r.title);
+    node.onkeydown = (e) => {
+      if (e.key === "Enter") onSelect(r.id);
+    };
+  });
+  for (const route of graph.routes())
+    if (ids.has(route.destination))
+      df.addConnection(
+        ids.get(route.source),
+        ids.get(route.destination),
+        "output_" + route.port,
+        "input_1",
+      );
+  painting = false;
+  df.on("nodeRemoved", (nid) => onRemove(reverse.get(String(nid))));
+  df.on("nodeSelected", (id) => onSelect(reverse.get(String(id))));
+  df.on("nodeMoved", (id) => {
+    const n = df.getNodeFromId(id);
+    onMove(reverse.get(String(id)), [n.pos_x, n.pos_y]);
+  });
+  for (const [event, remove] of [
+    ["connectionCreated", false],
+    ["connectionRemoved", true],
+  ])
+    df.on(event, (c) => {
+      if (painting) return;
+      const row = reverse.get(String(c.output_id)),
+        port = Number(c.output_class.slice(7)),
+        target = reverse.get(String(c.input_id));
+      if (remove && graph.row(row)?.routes[port - 1]?.to !== target) return;
+      onRoute(row, port, remove ? null : target);
+    });
+  return df;
+}
+export async function editor(root, base) {
+  const catalog = await rpc(base, "list");
+  const descriptors = catalog.blocks;
+  const bar = document.querySelector("#toolbar"),
+    palette = document.querySelector("#palette"),
+    panel = document.querySelector("#inspect");
+  let surface = document.querySelector("#canvas"),
+    graph,
+    record = {},
+    revision = 0,
+    selected,
+    dirty = false,
+    generation = 0,
+    df,
+    positions = {},
+    saving = false;
+  const id = root.dataset.id;
+  const load = async () => {
+    record = await rpc(base, "get", { id });
+    revision = record.draft?.revision ?? 0;
+    const design = record.draft?.design ?? record.design;
+    if (!design) {
+      feedback("Native workflow · No editable projection is available.");
+      panel.append(el("pre", record.legacyDefinition));
+      return false;
+    }
+    graph = new Graph(design, descriptors);
+    return true;
+  };
+  const supported = Object.keys(templates).filter((k) =>
+    templates[k].every(([kind]) => descriptors.some((d) => d.kind === kind)),
+  );
+  if (!id) {
+    feedback(
+      "Choose a starting point. All templates create ordinary editable drafts.",
+    );
+    let name = "",
+      title = "",
+      choice = supported.includes("Human approval")
+        ? "Human approval"
+        : supported[0],
+      provider = catalog.providers?.[0]?.id || "",
+      model = "";
+    const f = el("div", null, { class: "panelbox" });
+    root.replaceChildren(f);
+    f.append(el("h2", "New workflow"));
+    field(f, "Workflow ID", "", (v) => (name = v));
+    field(f, "Title", "", (v) => (title = v));
+    let ai;
+    field(
+      f,
+      "Template",
+      choice,
+      (v) => {
+        choice = v;
+        ai.hidden = !needsAI();
+      },
+      { options: supported },
+    );
+    const needsAI = () =>
+      templates[choice].some(([k]) => k === "Agent" || k === "Inference");
+    ai = el("section");
+    f.append(ai);
+    ai.hidden = !needsAI();
+    field(ai, "Provider connection", provider, (v) => (provider = v), {
+      options: (catalog.providers || []).map((p) => p.id),
+    });
+    const pick = field(ai, "Model identifier", model, (v) => (model = v), {
+      list: [],
+    });
+    const available = el("p");
+    ai.append(
+      button("Discover models", async () => {
+        try {
+          const found = await rpc(base, "models", { provider });
+          const dl = document.getElementById(pick.getAttribute("list"));
+          dl.replaceChildren(
+            ...(found.models || []).map((m) =>
+              el("option", null, { value: m.id }),
+            ),
+          );
+          available.textContent =
+            found.status +
+            " · " +
+            (found.models || []).length +
+            " models. Select or enter a model identifier.";
+        } catch (e) {
+          available.textContent = e.message;
+        }
+      }),
+      available,
+    );
+    const notice = el("p");
+    f.append(
+      button("Create draft", async () => {
+        try {
+          if (!/^[a-zA-Z0-9_-]{1,64}$/.test(name))
+            throw Error(
+              "Use a workflow ID of 1–64 letters, digits, underscores or hyphens.",
+            );
+          if (needsAI() && (!provider || !model))
+            throw Error("Choose a provider and enter a model.");
+          const g = fromTemplate(
+            choice,
+            name,
+            title || name,
+            descriptors,
+            provider,
+            model,
+          );
+          await rpc(base, "save", {
+            id: name,
+            revision: 0,
+            published: null,
+            design: g.document,
+          });
+          location.assign(base + "/workflows?id=" + encodeURIComponent(name));
+        } catch (e) {
+          notice.textContent = e.message;
+        }
+      }),
+      notice,
+    );
+    return;
+  }
+  if (!(await load())) return;
+  const layoutKey = "xin-layout:" + base + ":" + id;
+  try {
+    positions = JSON.parse(localStorage.getItem(layoutKey)) || {};
+  } catch {}
+  function changed() {
+    generation++;
+    dirty = true;
+    feedback("Unsaved changes");
+  }
+  function paint() {
+    const fresh = surface.cloneNode(false);
+    surface.replaceWith(fresh);
+    surface = fresh;
+    df = canvas(
+      surface,
+      graph,
+      positions,
+      select,
+      (row, port, to) => {
+        graph.route(row, port, to);
+        changed();
+        queueMicrotask(() => {
+          paint();
+          inspect();
+        });
+      },
+      (id, pos) => {
+        positions[id] = pos;
+        try {
+          localStorage.setItem(layoutKey, JSON.stringify(positions));
+        } catch {}
+      },
+      {},
+      (id) => {
+        graph.remove(id);
+        changed();
+        queueMicrotask(() => {
+          paint();
+          select(null);
+        });
+      },
+    );
+  }
+  function select(id) {
+    selected = id;
+    for (const n of surface.querySelectorAll(".drawflow-node"))
+      n.setAttribute("aria-pressed", String(n.dataset.row === id));
+    inspect();
+  }
+  const arg = () => ({ id, revision, published: record.published ?? null });
+  async function save() {
+    const invalid = root.querySelector(
+      "input:invalid,textarea:invalid,select:invalid",
+    );
+    if (invalid) {
+      invalid.reportValidity();
+      throw Error("Correct the highlighted property before saving.");
+    }
+    if (!dirty && revision) return;
+    if (saving) throw Error("Save in progress");
+    saving = true;
+    const submitted = generation;
+    try {
+      const saved = await rpc(base, "save", {
+        ...arg(),
+        design: graph.document,
+      });
+      revision = saved.revision;
+      dirty = generation !== submitted;
+      feedback(
+        dirty
+          ? "Earlier edits saved · newer changes are unsaved"
+          : "Draft saved · revision " + revision,
+      );
+    } finally {
+      saving = false;
+    }
+  }
+  async function review(action) {
+    await save();
+    if (dirty)
+      throw Error(
+        "The draft changed during saving. Review your changes and try again.",
+      );
+    const validated = arg();
+    const check = await rpc(base, "check", validated);
+    if (dirty || revision !== validated.revision)
+      throw Error("The draft changed during validation. Validate again.");
+    for (const node of surface.querySelectorAll(".drawflow-node"))
+      node.removeAttribute("aria-invalid");
+    if (check.errors.length) {
+      const messages = document.querySelector("#feedback");
+      messages.replaceChildren();
+      for (const issue of check.errors) {
+        const id = issue.split(" · ")[0];
+        const node = [...surface.querySelectorAll(".drawflow-node")].find(
+          (n) => n.dataset.row === id,
+        );
+        if (node) {
+          node.setAttribute("aria-invalid", "true");
+          messages.append(
+            button(issue, () => {
+              select(id);
+              node.focus();
+            }),
+          );
+        } else messages.append(el("p", issue));
+      }
+      const invalid = check.errors[0].split(" · ")[0];
+      if (graph.row(invalid)) select(invalid);
+      return;
+    }
+    feedback("Validated · revision " + revision);
+    if (action === "check") return;
+    if (
+      !confirm(
+        action === "publish"
+          ? "Publish this immutable revision? Existing sessions keep their pinned revision."
+          : "Start a draft test session? Running it may use paid inference, tools or external services.",
+      )
+    )
+      return;
+    const result = await rpc(base, action, validated);
+    if (action === "try")
+      location.assign(
+        base + "/conversations?id=" + encodeURIComponent(result.sessionId),
+      );
+    else {
+      if (dirty) {
+        record = await rpc(base, "get", { id });
+        revision = record.draft?.revision ?? 0;
+        feedback("Published earlier edits · newer changes are unsaved");
+      } else {
+        await load();
+        feedback("Published · existing sessions retain their revision");
+      }
+      toolbar();
+      paint();
+      select(selected);
+    }
+  }
+  function toolbar() {
+    document.querySelector(".heading h1").textContent = graph.document.title;
+    bar.replaceChildren();
+    field(bar, "Workflow title", graph.document.title, (v) => {
+      graph.document.title = v;
+      changed();
+    });
+    bar.append(
+      button("Save draft", save),
+      button("Validate", () => review("check")),
+      button("Test", () => review("try")),
+      button("Publish", () => review("publish")),
+      button("Contract", contract),
+      button("History", history),
+    );
+  }
+  function history() {
+    panel.replaceChildren(el("h2", "Revision history"));
+    for (const v of record.history || [])
+      panel.append(
+        button(v.slice(0, 16), async () => {
+          const snap = await rpc(base, "revision", { id, version: v });
+          const details = el("div");
+          details.append(
+            el("h3", snap.design?.title || "Native revision"),
+            el("code", v),
+          );
+          for (const r of snap.design?.rows || [])
+            details.append(el("p", r.title + " · " + r.kind));
+          const body = group(details, "Revision details");
+          body.append(
+            el(
+              "pre",
+              snap.design
+                ? JSON.stringify(snap.design, null, 2)
+                : snap.native || "No projection available",
+            ),
+          );
+          if (snap.design)
+            details.append(
+              button("Restore as draft", async () => {
+                if (confirm("Replace the editable draft with this revision?")) {
+                  graph = new Graph(snap.design, descriptors);
+                  selected = null;
+                  changed();
+                  await save();
+                  paint();
+                  toolbar();
+                  select(graph.document.start);
+                }
+              }),
+            );
+          panel.append(details);
+        }),
+      );
+    if (!record.history?.length)
+      panel.append(el("p", "No published revisions."));
+  }
+  function schema(parent, node) {
+    const area = el("div", null, { class: "schema-fields" });
+    parent.append(area);
+    field(
+      area,
+      "Type",
+      node.type,
+      (v) => {
+        for (const k of Object.keys(node)) delete node[k];
+        node.type = v;
+        if (v === "object") node.properties = {};
+        if (v === "array") node.items = { type: "string" };
+        changed();
+        contract();
+      },
+      { options: ["string", "number", "boolean", "object", "array"] },
+    );
+    if (node.type === "array") {
+      schema(area, node.items);
+      return;
+    }
+    if (node.type !== "object") return;
+    for (const [name, child] of Object.entries(node.properties || {})) {
+      const section = group(area, name);
+      if (typeof child === "string") {
+        field(
+          section,
+          "Field type",
+          child,
+          (v) => {
+            node.properties[name] = {
+              type: v,
+              ...(v === "array"
+                ? { items: { type: "string" } }
+                : v === "object"
+                  ? { properties: {} }
+                  : {}),
+            };
+            changed();
+            contract();
+          },
+          { options: ["string", "number", "boolean", "object", "array"] },
+        );
+      } else schema(section, child);
+      section.append(
+        button("Remove field", () => {
+          delete node.properties[name];
+          changed();
+          contract();
+        }),
+      );
+    }
+    let name = "";
+    field(area, "New field name", "", (v) => (name = v));
+    area.append(
+      button("Add field", () => {
+        if (
+          !name ||
+          ["__proto__", "constructor", "prototype"].includes(name) ||
+          Object.hasOwn(node.properties, name)
+        )
+          throw Error("Enter a unique field name");
+        node.properties[name] = { type: "string" };
+        changed();
+        contract();
+      }),
+    );
+  }
+  function contract() {
+    panel.replaceChildren(el("h2", "Callable contract"));
+    const doc = graph.document;
+    field(
+      panel,
+      "Expose as callable workflow",
+      !!doc.callable,
+      (v) => {
+        if (v)
+          doc.callable = {
+            description: "",
+            input: { type: "string" },
+            output: { type: "string" },
+            grants: [],
+          };
+        else delete doc.callable;
+        changed();
+        contract();
+      },
+      { type: "checkbox" },
+    );
+    const c = doc.callable;
+    if (!c) return;
+    field(panel, "Description", c.description, (v) => {
+      c.description = v;
+      changed();
+    });
+    for (const k of ["input", "output"]) {
+      panel.append(
+        el("h3", k === "input" ? "Input parameters" : "Output fields"),
+      );
+      schema(panel, c[k]);
+    }
+    field(
+      panel,
+      "Child resources",
+      c.grants,
+      (v) => {
+        c.grants = v;
+        changed();
+      },
+      { options: catalog.resources, multiple: true },
+    );
+  }
+  function inspect() {
+    panel.replaceChildren();
+    const r = graph.row(selected);
+    if (!r) {
+      panel.append(
+        el("h2", "Activity properties"),
+        el("p", "Select a block on the canvas or add one from the palette."),
+      );
+      return;
+    }
+    const d = graph.descriptors.get(r.kind);
+    panel.append(el("small", r.kind), el("h2", r.title));
+    const set = (k, v) => {
+      if (v === "") delete r[k];
+      else r[k] = v;
+      changed();
+    };
+    field(panel, "Activity title", r.title, (v) => {
+      r.title = v;
+      changed();
+      paint();
+    });
+    const refs = [
+      "{{input}}",
+      ...graph.document.rows.flatMap((x) => [
+        "{{" + x.id + ".result}}",
+        ...Object.keys(x.schema || {}).map((k) => "{{" + x.id + "." + k + "}}"),
+        ...(x.variable ? ["{{vars." + x.variable + "}}"] : []),
+      ]),
+    ];
+    const fields = d?.fields || [];
+    if (fields.includes("text")) {
+      const t = field(
+        panel,
+        "Prompt or value",
+        r.text,
+        (v) => {
+          r.text = v;
+          changed();
+        },
+        { type: "long" },
+      );
+      field(
+        panel,
+        "Insert binding",
+        "",
+        (v) => {
+          if (v) {
+            r.text = t.value + v;
+            t.value = r.text;
+            changed();
+          }
+        },
+        { options: [["Choose a binding", ""], ...refs] },
+      );
+    }
+    if (fields.includes("op"))
+      field(panel, "Operation", r.op, (v) => set("op", v), {
+        options: fields.includes("variable")
+          ? ["set", "add"]
+          : ["equals", "greater", "atLeast"],
+      });
+    for (const k of ["variable", "operand"])
+      if (fields.includes(k)) field(panel, k, r[k], (v) => set(k, v));
+    if (fields.includes("model")) {
+      field(
+        panel,
+        "Provider connection",
+        r.provider,
+        (v) => {
+          set("provider", v);
+          inspect();
+        },
+        { list: [...(catalog.providers || []).map((p) => p.id), ...refs] },
+      );
+      const input = field(
+        panel,
+        "Model identifier",
+        r.model,
+        (v) => set("model", v),
+        { list: refs },
+      );
+      const status = el("p", "Model capabilities unknown until reported.");
+      panel.append(
+        button("Discover models", async () => {
+          const result = await rpc(base, "models", { provider: r.provider });
+          const dl = document.getElementById(input.getAttribute("list"));
+          for (const m of result.models || [])
+            dl.append(el("option", null, { value: m.id }));
+          status.textContent =
+            result.status +
+            " · " +
+            (result.models || [])
+              .map(
+                (m) =>
+                  m.id +
+                  " (tools: " +
+                  (m.capabilities?.toolCalling ?? "unknown") +
+                  ", structured: " +
+                  (m.capabilities?.structuredOutput ?? "unknown") +
+                  ")",
+              )
+              .join(", ");
+        }),
+        status,
+      );
+      const advanced = group(panel, "Inference settings");
+      const options = group(advanced, "Provider-specific options");
+      const raw = el("textarea", null, {
+        "aria-label": "Provider options JSON",
+      });
+      raw.value = JSON.stringify(r.providerOptions || {}, null, 2);
+      options.append(
+        raw,
+        button("Apply provider options", () => {
+          const parsed = JSON.parse(raw.value);
+          if (!parsed || Array.isArray(parsed) || typeof parsed !== "object")
+            throw Error("Enter an object of supported provider options.");
+          set("providerOptions", parsed);
+        }),
+      );
+      for (const [k, n, min, max] of [
+        ["maxOutputTokens", "Maximum output tokens", 1, 16384],
+        ["contextBytes", "Context bytes", 256, 16128],
+        ["temperature", "Temperature", 0, 2],
+      ]) {
+        const input = field(advanced, n, r[k], (v) => set(k, v), {
+          type: "number",
+          min,
+          max,
+        });
+        if (k === "temperature") input.step = "any";
+      }
+      if (
+        catalog.providers?.find((p) => p.id === r.provider)?.capabilities
+          ?.supportsReasoning !== false ||
+        r.reasoningEffort
+      )
+        field(
+          advanced,
+          "Reasoning effort",
+          r.reasoningEffort,
+          (v) => set("reasoningEffort", v),
+          { list: ["low", "medium", "high", ...refs] },
+        );
+      field(advanced, "Skills", r.skills || [], (v) => set("skills", v), {
+        options: catalog.resources
+          .filter((k) => k.startsWith("skill/"))
+          .map((k) => k.slice(6)),
+        multiple: true,
+      });
+    }
+    if (fields.includes("memory"))
+      field(
+        panel,
+        "Conversation history",
+        r.history,
+        (v) => set("history", v),
+        { type: "checkbox" },
+      );
+    if (fields.includes("tools")) {
+      const callable = r.kind === "Call workflow" || r.kind === "Inference";
+      field(
+        panel,
+        "Tools and callable revisions",
+        r.tools || [],
+        (v) => {
+          set("tools", v);
+          inspect();
+        },
+        {
+          options: catalog.tools.filter(
+            (t) => !callable || t.startsWith("workflow:"),
+          ),
+          multiple: true,
+        },
+      );
+      for (const key of r.tools || []) {
+        const c = catalog.callables?.[key];
+        if (c) {
+          const summary = group(panel, c.name + " · " + c.version.slice(0, 8));
+          summary.append(
+            el("p", c.description),
+            el("p", "Resources: " + (c.grants || []).join(", ")),
+            el(
+              "pre",
+              JSON.stringify({ input: c.input, output: c.output }, null, 2),
+            ),
+          );
+        }
+      }
+    }
+    if (fields.includes("schema")) {
+      const s = group(panel, "Structured output");
+      for (const [k, v] of Object.entries(r.schema || {})) {
+        s.append(
+          el("p", k + " · " + v),
+          button("Remove " + k, () => {
+            delete r.schema[k];
+            changed();
+            inspect();
+          }),
+        );
+      }
+      let k = "",
+        type = "string";
+      field(s, "Field name", "", (v) => (k = v));
+      field(s, "Field type", type, (v) => (type = v), {
+        options: ["string", "number", "boolean"],
+      });
+      s.append(
+        button("Add result field", () => {
+          if (!k || k === "__proto__") return;
+          r.schema = { ...r.schema, [k]: type };
+          changed();
+          inspect();
+        }),
+      );
+    }
+    for (const f of d?.configuration || []) {
+      field(
+        panel,
+        f.label || f.name,
+        r.configuration?.[f.name] ?? f.default,
+        (v) => {
+          r.configuration = { ...r.configuration, [f.name]: v };
+          changed();
+        },
+        {
+          type:
+            { Boolean: "checkbox", Int32: "number", Float: "number" }[f.type] ||
+            "text",
+          min: f.minimum,
+          max: f.maximum,
+          options: f.options,
+        },
+      );
+    }
+    panel.append(el("h3", "Outcome routes"));
+    for (const [i, x] of r.routes.entries()) {
+      const box = group(
+        panel,
+        x.label +
+          " → " +
+          (graph.row(x.to)?.title ||
+            (x.to === "$finish" ? "Finish" : "Unconnected")),
+      );
+      if (d?.dynamicExits)
+        field(box, "Outcome name", x.label, (v) => {
+          x.label = v;
+          changed();
+          paint();
+          inspect();
+        });
+      field(
+        box,
+        "Destination",
+        x.to || "",
+        (v) => {
+          graph.route(r.id, i + 1, v || null);
+          changed();
+          paint();
+          inspect();
+        },
+        {
+          options: [
+            ["Unconnected", ""],
+            ["Finish", "$finish"],
+            ...graph.document.rows.map((n) => [n.title, n.id]),
+          ],
+        },
+      );
+      field(
+        box,
+        "Route value",
+        x.value,
+        (v) => {
+          x.value = v;
+          changed();
+        },
+        { list: refs },
+      );
+      field(
+        box,
+        "Inherit resources",
+        x.grants == null,
+        (v) => {
+          if (v) delete x.grants;
+          else x.grants = [];
+          changed();
+          inspect();
+        },
+        { type: "checkbox" },
+      );
+      if (x.grants != null)
+        field(
+          box,
+          "Granted resources",
+          x.grants,
+          (v) => {
+            x.grants = v;
+            changed();
+          },
+          { multiple: true, options: catalog.resources },
+        );
+      if (d?.dynamicExits)
+        box.append(
+          button("Remove outcome", () => {
+            r.routes.splice(i, 1);
+            changed();
+            paint();
+            inspect();
+          }),
+        );
+    }
+    if (d?.dynamicExits)
+      panel.append(
+        button("Add outcome", () => {
+          r.routes.push({
+            id: crypto.randomUUID().slice(0, 8),
+            label: "New outcome",
+            to: null,
+          });
+          changed();
+          paint();
+          inspect();
+        }),
+      );
+    const actions = group(panel, "Block actions");
+    actions.append(
+      button("Set as entry", () => {
+        graph.document.start = r.id;
+        changed();
+        paint();
+      }),
+      button("Duplicate block", () => {
+        const copy = structuredClone(r);
+        copy.id = crypto.randomUUID().slice(0, 8);
+        copy.title += " copy";
+        graph.document.rows.push(copy);
+        changed();
+        paint();
+        select(copy.id);
+      }),
+      button("Remove block", () => {
+        if (confirm("Remove this block and disconnect incoming routes?")) {
+          graph.remove(r.id);
+          changed();
+          paint();
+          select(null);
+        }
+      }),
+    );
+  }
+  palette.append(el("h2", "Activities"));
+  const search = el("input", null, {
+    type: "search",
+    placeholder: "Find activity",
+    "aria-label": "Find activity",
+  });
+  palette.append(search);
+  const category = (d) =>
+    d.category ||
+    (d.human
+      ? "Human interaction"
+      : d.fields.includes("model")
+        ? "Inference"
+        : d.configuration?.length
+          ? "Module activities"
+          : "Workflow");
+  let filter = "";
+  const filterActivities = () =>
+    palette
+      .querySelectorAll(".palette-item")
+      .forEach(
+        (b) =>
+          (b.hidden =
+            !b.textContent.toLowerCase().includes(search.value.toLowerCase()) ||
+            (filter && b.dataset.category !== filter)),
+      );
+  field(
+    palette,
+    "Category",
+    "",
+    (v) => {
+      filter = v;
+      filterActivities();
+    },
+    {
+      options: [["All activities", ""], ...new Set(descriptors.map(category))],
+    },
+  );
+  for (const d of descriptors) {
+    const b = button(d.kind, () => {
+      const r = graph.add(d.kind);
+      changed();
+      paint();
+      select(r.id);
+    });
+    b.className = "palette-item";
+    b.setAttribute("aria-label", d.kind);
+    b.dataset.category = category(d);
+    b.title =
+      d.description ||
+      (d.inputs || []).join(", ") + " → " + (d.outputs || []).join(", ");
+    palette.append(b);
+  }
+  search.oninput = filterActivities;
+  document.querySelector("#panels").onclick = () => {
+    root.querySelector(".studio").classList.toggle("canvas-only");
+    for (const node of surface.querySelectorAll(".drawflow-node"))
+      df.updateConnectionNodes(node.id);
+  };
+  document.querySelector("#out").onclick = () => df.zoom_out();
+  document.querySelector("#in").onclick = () => df.zoom_in();
+  document.querySelector("#reset").onclick = () => {
+    paint();
+  };
+  window.addEventListener("beforeunload", (e) => {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+  toolbar();
+  paint();
+  select(graph.document.start);
+  feedback(
+    record.draft
+      ? record.published &&
+        record.draft.basis === record.published &&
+        JSON.stringify(record.design) === JSON.stringify(record.draft.design)
+        ? "Published · editable draft matches revision"
+        : "Saved draft · revision " + revision
+      : "Published revision",
+  );
+}
