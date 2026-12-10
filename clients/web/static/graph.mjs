@@ -50,6 +50,7 @@ export class Graph {
       row.configuration = Object.fromEntries(
         d.configuration.map((f) => [f.name, f.default]),
       );
+    if (this.document.data) row.text = "";
     if (!this.document.rows.length) this.document.start = id;
     this.document.rows.push(row);
     return row;
@@ -63,6 +64,8 @@ export class Graph {
 }
 export const templates = {
   Blank: [],
+  "Typed workflow": [],
+  "Typed counter": [["Set variable","Increment retry count",""],["Condition","Reached the threshold?",""]],
   "Human approval": [
     ["Text input", "Request", "What needs approval?"],
     ["Confirmation", "Review request", "Approve {{input}}?"],
@@ -92,6 +95,16 @@ export function fromTemplate(name, id, title, descriptors, provider, model) {
       Object.assign(row, { provider, model, history: kind === "Agent" });
     if (previous) previous.routes[0].to = row.id;
     previous = row;
+  }
+  if (name === "Typed workflow" || name === "Typed counter")
+    g.document.data = {version:2,variables:[],result:{type:name === "Typed counter" ? "integer" : "string"}};
+  if (name === "Typed counter") {
+    g.document.data.variables.push({name:"retryCount",scope:"run",schema:{type:"integer"},initialValue:0});
+    const [add,check]=g.document.rows;
+    Object.assign(add,{variable:"retryCount",op:"add",value:{kind:"literal",value:1}});
+    Object.assign(check,{op:"atLeast",value:{kind:"reference",source:"vars.retryCount"},right:{kind:"literal",value:3}});
+    check.routes.find(r=>r.id==="true").return={kind:"reference",source:"vars.retryCount"};
+    check.routes.find(r=>r.id==="false").to=add.id;
   }
   if (name === "Callable workflow")
     g.document.callable = {

@@ -80,7 +80,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                     }
                     if (store.PolicyCurrent(run) && !store.Ambiguous(run.RunId) && run.SessionId == null &&
                         state.DefinitionVersionId == run.WorkflowVersion && state.SubStatus == WorkflowSubStatus.Finished &&
-                        state.Output.TryGetValue("result", out var output) && output is string value)
+                        state.Output.TryGetValue("result", out var output) && WireResult(run, output) is { } value)
                     {
                         store.Observe(run, "completed", value);
                         continue;
@@ -93,6 +93,11 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         Ready = true;
         await Task.WhenAll(Enumerable.Range(0, slots).Select(slot => Work(slot == 0, stoppingToken)));
     }
+
+    private string? WireResult(Run run, object? output) =>
+        catalog.DesignFor(run.WorkflowVersion)?.Data != null
+            ? System.Text.Json.JsonSerializer.Serialize(output)
+            : output as string;
 
     private bool MatchCalls(Run run, IEnumerable<Bookmark> bookmarks) =>
         bookmarks.All(b => calls.MatchesBookmark(run.RunId, b.ActivityInstanceId!, b.Id));
@@ -195,7 +200,8 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
             if (state.SubStatus == WorkflowSubStatus.Finished)
             {
                 var failed = blocks.BlockValues(run.RunId).Keys.Any(k => k.StartsWith("failed."));
-                store.Observe(run, failed ? (store.Ambiguous(run.RunId) ? "uncertain" : "failed") : "completed", failed ? null : state.Output.GetValueOrDefault("result")?.ToString());
+                if (catalog.UsesTypedData(run.WorkflowVersion) && !state.Output.ContainsKey("result")) failed = true;
+                store.Observe(run, failed ? (store.Ambiguous(run.RunId) ? "uncertain" : "failed") : "completed", failed || !state.Output.TryGetValue("result", out var resultValue) ? null : WireResult(run, resultValue));
                 return;
             }
         }
@@ -216,7 +222,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         }
         switch (state.SubStatus)
         {
-            case WorkflowSubStatus.Finished when state.Output.TryGetValue("result", out var result) && result is string value:
+            case WorkflowSubStatus.Finished when state.Output.TryGetValue("result", out var result) && WireResult(run, result) is { } value:
                 store.Observe(run, "completed", value);
                 break;
             case WorkflowSubStatus.Cancelled:

@@ -106,3 +106,5 @@ Named provider blocks also accept a `providerOptions` object for settings declar
 | Service stopped | `status --json` reports installation information and uses null for unavailable metrics. A nonzero status exit indicates the service is not ready. Doctor continues its offline checks. |
 | Model missing from list | Enter its identifier on the block. Discovery is optional. The upstream provider still decides whether the model and settings are available. |
 | Workflow asks for operator approval | Launch the local editor with `--operator`, or enter a separately issued operator credential when prompted. |
+
+See [Typed workflows and shared contracts](typed-workflows.md) for catalogue administration, value semantics, migration and editable examples.

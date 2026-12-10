@@ -38,7 +38,7 @@ public sealed class InvokeTool : ModuleActivity
             if (value.ValueKind != JsonValueKind.String) return value;
             var literal = value.GetString()!;
             var expanded = Expand(literal, values, block);
-            if (expected.GetProperty("type").GetString() != "string" && literal.StartsWith("{{", StringComparison.Ordinal) && literal.EndsWith("}}", StringComparison.Ordinal))
+            if ((expected.GetProperty("type").ValueKind != JsonValueKind.String || !expected.GetProperty("type").ValueEquals("string")) && literal.StartsWith("{{", StringComparison.Ordinal) && literal.EndsWith("}}", StringComparison.Ordinal))
                 return JsonSerializer.Deserialize<JsonElement>(expanded);
             return expanded;
         }
@@ -65,7 +65,17 @@ public sealed class InvokeTool : ModuleActivity
     private async ValueTask ResumeTool(ActivityExecutionContext context)
     {
         var receipt = context.GetRequiredService<IWorkflowInvocations>().Consume(context.ExecutionRunId(), context.Id).Single();
-        if (receipt.State == "completed") await Follow(context, Row(context), receipt.Output!, ["Done"]);
+        if (receipt.State == "completed")
+        {
+            var output = receipt.Output!;
+            var db = context.GetRequiredService<IBlockState>();
+            var catalog = context.GetRequiredService<Catalog>();
+            if (catalog.DesignFor(db.BlockVersion(context.ExecutionRunId()))?.Data != null &&
+                catalog.TryCallable(receipt.Binding, out var target) && target.Output.Type == "string")
+                output = JsonSerializer.Serialize(output);
+            var row = Row(context);
+            await ResumeChecked(context, row, () => Follow(context, row, output, ["Done"]));
+        }
         else await Fail(context, Row(context), "child_" + receipt.State);
     }
 
@@ -77,8 +87,11 @@ public sealed class InvokeTool : ModuleActivity
             await Fail(context, row, "approval_denied");
             return;
         }
-        var result = await InvokeAsync(context, context.GetProperty<string>("proposedInput")!);
-        await Follow(context, row, result.Output, [result.Outcome]);
+        await ResumeChecked(context, row, async () =>
+        {
+            var result = await InvokeAsync(context, context.GetProperty<string>("proposedInput")!);
+            await Follow(context, row, result.Output, [result.Outcome]);
+        });
     }
 
     private IRegisteredTool Resolve(ActivityExecutionContext context) =>
@@ -89,8 +102,9 @@ public sealed class InvokeTool : ModuleActivity
     {
         var tool = Resolve(context);
         using var args = JsonDocument.Parse(input);
-        var result = await tool.InvokeAsync(args.RootElement, context.ExecutionRunId(),
-            context.GetRequiredService<IToolOperations>(), context.CancellationToken);
+        var run = context.ExecutionRunId();
+        var typed = context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run));
+        var result = await tool.InvokeForWorkflowAsync(args.RootElement, run, context.GetRequiredService<IToolOperations>(), context.CancellationToken, typed);
         return (result, "Done");
     }
 }

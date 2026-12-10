@@ -340,6 +340,46 @@ def main():
             output = page.locator(".turn").last.locator(".markdown")
             expect(output).to_be_visible(timeout=15000)
             assert json.loads(output.inner_text()) == {"mean": 6, "median": 6}
+            page.get_by_role("link", name="Workflows", exact=True).click()
+            create("typed-tool-call", "Typed object input and property output", "Typed workflow")
+            page.get_by_role("button", name="Tool Call", exact=True).click()
+            page.get_by_label("Tool", exact=True).select_option("uppercase")
+            page.get_by_label("Tool arguments mode").select_option("object")
+            page.locator("#inspect summary").filter(has_text="text").first.click()
+            page.get_by_label("text mode",exact=True).select_option("literal")
+            # The inspector redraws after a mode switch.
+            page.locator("#inspect details").filter(has=page.get_by_label("text",exact=True)).first.locator("summary").first.click()
+            page.get_by_label("text",exact=True).fill("typed example")
+            page.get_by_label("text",exact=True).press("Tab")
+            node_id = page.locator(".drawflow-node").get_attribute("data-row")
+            page.locator("#inspect summary").filter(has_text="Done →").click()
+            page.get_by_label("Return activity output").uncheck()
+            page.locator("#inspect summary").filter(has_text="Done →").click()
+            page.get_by_label("Return mode").select_option("require")
+
+            def open_done():
+                page.locator("#inspect details:not([open]) > summary").filter(
+                    has_text="Done →"
+                ).click()
+
+            open_done()
+            page.get_by_label("Return object", exact=True).select_option(node_id)
+            open_done()
+            page.get_by_label("Return property", exact=True).select_option("result")
+            page.get_by_role("button", name="Add failure route").click()
+            page.locator("#inspect summary").filter(has_text="Failed →").click()
+            page.get_by_label("Destination").last.select_option("$finish")
+            page.locator("#inspect summary").filter(has_text="Failed →").click()
+            page.get_by_label("Return activity output").last.uncheck()
+            page.locator("#inspect summary").filter(has_text="Failed →").click()
+            page.get_by_label("Return binding").select_option("failure."+node_id+".message")
+            page.get_by_role("button", name="Publish", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Published")
+            page.get_by_role("link", name="Sessions", exact=True).click()
+            page.get_by_label("Published workflow").select_option("typed-tool-call")
+            page.get_by_role("button", name="New session").click()
+            page.get_by_role("button", name="Start workflow").click()
+            expect(page.locator(".turn").last).to_contain_text("TYPED EXAMPLE",timeout=15000)
             assert not errors, errors
             print("Browser tool authoring, package import, typed inputs and governed test executions passed.")
             return
@@ -457,6 +497,7 @@ def main():
         older.get_by_role("button", name="Save draft").click()
         expect(older.locator("#feedback")).to_contain_text("workflow changed")
         expect(older.get_by_label("Workflow title")).to_have_value("Competing revision")
+        supports_types = newer.get_by_role("button", name="Types", exact=True).count() > 0
         older.close()
         newer.close()
 
@@ -466,6 +507,88 @@ def main():
         def publish():
             page.get_by_role("button", name="Publish", exact=True).click()
             expect(page.locator("#feedback")).to_contain_text("Published")
+
+        if supports_types:
+            page.goto(editor_url.split("/workflows")[0] + "/resources?type=type")
+            admin = page.locator("[data-type-admin]")
+            admin.get_by_label("Type identifier", exact=True).fill("BrowserDecision")
+            admin.get_by_label("Description", exact=True).fill("Browser qualification")
+            admin.get_by_label("Property name", exact=True).fill("accepted")
+            admin.get_by_role("button", name="Add property").click()
+            admin.locator("summary").filter(has_text="accepted").click()
+            admin.get_by_label("Property type", exact=True).select_option("boolean")
+            admin.locator("summary").filter(has_text="accepted").click()
+            admin.get_by_label("Required", exact=True).check()
+            admin.get_by_role("button", name="Register revision").click()
+            expect(admin.get_by_label("Edit revision")).to_contain_text("BrowserDecision@1")
+            admin.get_by_label("Edit revision").select_option("BrowserDecision@1")
+            admin.get_by_role("button", name="Inspect dependencies").click()
+            expect(admin).to_contain_text("No registered dependencies")
+            library()
+            create("browser-counter", "Typed retry counter", "Typed counter")
+            page.locator(".drawflow-node").filter(has_text="Increment retry count").click()
+            expect(page.get_by_label("Operand", exact=True)).to_have_value("1")
+            page.get_by_label("Operand", exact=True).fill("2")
+            publish()
+            page.get_by_role("link", name="Sessions", exact=True).click()
+            page.get_by_label("Published workflow").select_option("browser-counter")
+            page.get_by_role("button", name="New session").click()
+            page.get_by_role("button", name="Start workflow").click()
+            expect(page.get_by_text("4", exact=True).first).to_be_visible(timeout=15000)
+
+            library()
+            create(
+                "dynamic-editor", "Configure a model and a question", "Typed workflow"
+            )
+            page.get_by_role("button", name="Inference", exact=True).click()
+            page.get_by_label("Provider connection", exact=True).fill("testing")
+            page.get_by_label("Provider connection", exact=True).press("Tab")
+
+            def open_settings():
+                page.locator("details:not([open]) > summary").filter(
+                    has_text="Dynamic inference settings"
+                ).click()
+
+            open_settings()
+            page.get_by_role("button", name="Bind model", exact=True).click()
+            open_settings()
+            page.get_by_label("model mode", exact=True).select_option("literal")
+            open_settings()
+            page.get_by_label("model", exact=True).fill("test-chat")
+            page.get_by_label("model", exact=True).press("Tab")
+            page.get_by_label("Prompt mode", exact=True).select_option("literal")
+            page.get_by_label("Prompt", exact=True).fill("Produce a proposal")
+            page.get_by_label("Prompt", exact=True).press("Tab")
+            inference_id = page.locator(".drawflow-node").get_attribute("data-row")
+            page.get_by_role("button", name="Confirmation", exact=True).click()
+            page.get_by_label("Question", exact=True).fill("Approve the proposal? ")
+            page.get_by_label("Question", exact=True).press("Tab")
+            page.locator(".drawflow-node").filter(has_text="Inference").click()
+            page.locator("#inspect summary").filter(has_text="done →").click()
+            page.get_by_label("Destination").select_option(label="Confirmation")
+            page.locator(".drawflow-node").filter(has_text="Confirmation").click()
+            page.get_by_label("Question reference", exact=True).select_option(
+                inference_id
+            )
+            assert (
+                "{{" + inference_id + "}}"
+                in page.get_by_label("Question", exact=True).input_value()
+            )
+            for outcome in ("approve", "reject"):
+
+                def route_box():
+                    return page.locator("#inspect details").filter(
+                        has=page.locator("summary").filter(has_text=outcome + " →")
+                    )
+
+                route_box().locator("summary").first.click()
+                route_box().get_by_label("Return activity output").uncheck()
+                route_box().locator("summary").first.click()
+                route_box().get_by_label("Return binding").select_option(inference_id)
+            publish()
+            print(
+                "Published dynamic model configuration and a confirmation template in Chromium."
+            )
 
         # A runner's choice may lead to an operator confirmation in the same session.
         library()
@@ -551,6 +674,49 @@ def main():
         page.locator("summary").filter(has_text="done →").click()
         page.get_by_label("Destination").select_option(label="Reviewer")
         publish()
+        if supports_types:
+            library()
+            create("second-review", "Second review", "Callable workflow")
+            page.get_by_role("button", name="Contract", exact=True).click()
+            page.get_by_label("Type", exact=True).first.select_option("object")
+            page.get_by_label("New field name").fill("collection")
+            page.get_by_role("button", name="Add field", exact=True).click()
+            publish()
+            library()
+            create("multi-review-editor", "Multiple governed tools", "Typed workflow")
+            page.get_by_role("button", name="Variables", exact=True).click()
+            page.get_by_label("New variable name").fill("policy")
+            page.get_by_label("New variable type").select_option("string")
+            page.get_by_role("button", name="Add variable", exact=True).click()
+            page.locator("summary").filter(has_text="policy · run").click()
+            page.get_by_label("Scope", exact=True).select_option("session")
+            page.locator("summary").filter(has_text="policy · session").click()
+            page.get_by_label("Initialise", exact=True).check()
+            page.get_by_role("button", name="Agent", exact=True).click()
+            tools = page.get_by_label("Tools and callable revisions")
+            keys = [tools.locator("option").filter(has_text="workflow:" + name + "@").get_attribute("value")
+                    for name in ("review-child", "second-review")]
+            tools.select_option(keys)
+            for tool, key in [("review-child", "request"), ("second-review", "collection")]:
+                title = page.locator("summary").filter(has_text=tool + " · argument ownership")
+                title.click()
+                page.get_by_label("Workflow supplies " + key).check()
+                title.click()
+                page.get_by_label(key + " binding").select_option("vars.session.policy")
+            page.get_by_role("button", name="Save draft", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Draft saved")
+            page.reload()
+            page.locator(".drawflow-node").filter(has_text="Agent").click()
+            for tool, key in [("review-child", "request"), ("second-review", "collection")]:
+                page.locator("summary").filter(has_text=tool + " · argument ownership").click()
+                expect(page.get_by_label(key + " binding")).to_have_value("vars.session.policy")
+            library()
+            create("infer-contract-editor", "Check Inference output", "Typed workflow")
+            page.get_by_role("button", name="Inference", exact=True).click()
+            page.get_by_label("Tools and callable revisions").select_option(keys[0])
+            page.get_by_label("Structured response", exact=True).check()
+            page.get_by_role("button", name="Validate", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("incompatible with the Inference")
         library()
         create("review-parent", "Parent review", "Callable workflow")
         page.get_by_role("button", name="Contract", exact=True).click()

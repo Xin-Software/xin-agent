@@ -1,0 +1,123 @@
+{
+  "id": "governed-reviews",
+  "title": "Governed review tools",
+  "start": "task",
+  "rows": [
+    {
+      "id": "task",
+      "title": "Task",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "request"
+        }
+      ]
+    },
+    {
+      "id": "request",
+      "title": "Request",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "agent"
+        }
+      ],
+      "op": "set",
+      "variable": "request",
+      "value": {
+        "kind": "object",
+        "properties": {
+          "description": {
+            "kind": "reference",
+            "source": "task"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent",
+      "title": "Agent",
+      "kind": "Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "model": "default",
+      "responseSchema": {
+        "$ref": "global:ReviewResult@1"
+      },
+      "tools": [
+        "workflow:review-with-approval@local-3a5a529d9d74a7894a32f98eff2e9aa75ea4b21e2a5dad685f3579ef1367223f",
+        "workflow:collection-review@local-10fcbe332a9ecb93fc24fe5cbdd71748ba069efd36cec29dfcf8568f553739ff"
+      ],
+      "value": {
+        "kind": "convert",
+        "to": "json-text",
+        "from": {
+          "kind": "reference",
+          "source": "request"
+        }
+      },
+      "toolArguments": {
+        "workflow:review-with-approval@local-3a5a529d9d74a7894a32f98eff2e9aa75ea4b21e2a5dad685f3579ef1367223f": {
+          "requireApproval": {
+            "kind": "reference",
+            "source": "vars.session.requireApproval"
+          }
+        },
+        "workflow:collection-review@local-10fcbe332a9ecb93fc24fe5cbdd71748ba069efd36cec29dfcf8568f553739ff": {
+          "requireApproval": {
+            "kind": "reference",
+            "source": "vars.session.requireApproval"
+          },
+          "collection": {
+            "kind": "literal",
+            "value": "engineering"
+          }
+        }
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "requireApproval",
+        "scope": "session",
+        "schema": {
+          "type": "boolean"
+        },
+        "initialValue": true
+      },
+      {
+        "name": "request",
+        "scope": "run",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "description"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "result": {
+      "$ref": "global:ReviewResult@1"
+    }
+  }
+}

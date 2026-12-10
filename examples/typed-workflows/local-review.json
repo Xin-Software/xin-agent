@@ -1,0 +1,82 @@
+{
+  "id": "local-review",
+  "title": "Local Review",
+  "start": "copy",
+  "rows": [
+    {
+      "id": "copy",
+      "title": "Copy",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "op": "set",
+      "variable": "review",
+      "value": {
+        "kind": "reference",
+        "source": "input"
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "review",
+        "scope": "run",
+        "schema": {
+          "$ref": "local:ReviewResult"
+        }
+      }
+    ],
+    "result": {
+      "$ref": "local:ReviewResult"
+    }
+  },
+  "localTypes": {
+    "ReviewResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "accepted",
+        "summary",
+        "findings"
+      ]
+    }
+  },
+  "callable": {
+    "description": "Return the review unchanged.",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "$ref": "local:ReviewResult"
+      }
+    },
+    "output": {
+      "type": "schema",
+      "contract": {
+        "$ref": "local:ReviewResult"
+      }
+    },
+    "grants": []
+  }
+}

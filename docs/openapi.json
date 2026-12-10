@@ -27,12 +27,22 @@
               "prompt": {
                 "type": "string",
                 "maxLength": 8192
-              }
+              },
+              "value": {}
             },
-            "required": [
-              "prompt"
-            ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "required": [
+                  "prompt"
+                ]
+              },
+              {
+                "required": [
+                  "value"
+                ]
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -56,10 +66,7 @@
             "type": "string"
           },
           "result": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "description": "A JSON value for version 2 workflows. Earlier definitions return text."
           },
           "sessionId": {
             "type": [
@@ -72,6 +79,9 @@
               "string",
               "null"
             ]
+          },
+          "hasTypedResult": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -318,6 +328,9 @@
           },
           "createdAt": {
             "type": "string"
+          },
+          "responseSchema": {
+            "type": "object"
           }
         },
         "required": [
@@ -342,23 +355,7 @@
             "type": "string"
           },
           "response": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "object",
-                "properties": {
-                  "answer": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "answer"
-                ],
-                "additionalProperties": false
-              }
-            ]
+            "description": "The JSON value required by the pending interaction."
           }
         },
         "required": [
@@ -471,6 +468,65 @@
             }
           }
         }
+      },
+      "NamedType": {
+        "type": "object",
+        "required": [
+          "id",
+          "description",
+          "schema"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "schema": {
+            "type": "object",
+            "description": "Bounded Xin value schema. See docs/typed-workflows.md."
+          }
+        },
+        "additionalProperties": false
+      },
+      "TypeRevision": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "schema": {
+            "type": "object",
+            "description": "Bounded Xin value schema. See docs/typed-workflows.md."
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "retired": {
+            "type": "boolean"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "schema",
+          "revision",
+          "retired"
+        ]
       }
     },
     "securitySchemes": {
@@ -1715,6 +1771,7 @@
     "/v1/workflows/manage/{action}": {
       "post": {
         "summary": "Manage the service-owned workflow catalog (operator)",
+        "description": "For typed designs, contracts returns input, output, failure, operators and inferenceSettings. Bindings accepts design, activity, destination schema, optional after and outcome. Set after=true and outcome=failed to discover failure-specific sources for a terminal return.",
         "parameters": [
           {
             "in": "path",
@@ -1730,6 +1787,8 @@
                 "try",
                 "publish",
                 "unpublish",
+                "bindings",
+                "contracts",
                 "tool-test-session",
                 "revision",
                 "discard",
@@ -1792,6 +1851,160 @@
             "description": "Unknown or ungranted provider connection"
           }
         }
+      }
+    },
+    "/v1/types": {
+      "get": {
+        "summary": "List global type revisions",
+        "responses": {
+          "200": {
+            "description": "List global type revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TypeRevision"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Authorisation, conflict, validation or capacity error"
+          }
+        }
+      }
+    },
+    "/v1/types/register": {
+      "post": {
+        "summary": "Register a global type",
+        "responses": {
+          "200": {
+            "description": "Register a global type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TypeRevision"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Authorisation, conflict, validation or capacity error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamedType"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/types/validate": {
+      "post": {
+        "summary": "Validate a global type",
+        "responses": {
+          "200": {
+            "description": "Validate a global type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TypeRevision"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Authorisation, conflict, validation or capacity error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NamedType"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/types/retire": {
+      "post": {
+        "summary": "Retire a global type",
+        "responses": {
+          "200": {
+            "description": "Retire a global type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TypeRevision"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Authorisation, conflict, validation or capacity error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/types/{id}/dependencies": {
+      "get": {
+        "summary": "Inspect global type dependencies",
+        "responses": {
+          "200": {
+            "description": "Inspect global type dependencies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Authorisation, conflict, validation or capacity error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     }
   }

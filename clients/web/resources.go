@@ -9,6 +9,9 @@ import (
 // reachable on a new installation so the first package can be registered.
 func (p *page) selectResourceType(requested string) {
 	groups := make(map[string][]M)
+	if p.ValueSchemas {
+		groups["type"] = nil
+	}
 	if p.ToolRegistration {
 		groups["tool"] = nil
 	}
@@ -19,7 +22,7 @@ func (p *page) selectResourceType(requested string) {
 		}
 	}
 	labels := map[string]string{
-		"tool": "Tools", "activity": "Activities", "model": "Models", "provider": "Providers",
+		"tool": "Tools", "type": "Types", "activity": "Activities", "model": "Models", "provider": "Providers",
 		"skill": "Skills", "command": "Commands", "workflow": "Workflows", "workspace": "Workspaces",
 		"workspace-write": "Workspace write access", "process": "Processes", "sandbox": "Sandboxes",
 	}

@@ -1,0 +1,77 @@
+{
+  "id": "convert-count",
+  "title": "Convert Count",
+  "start": "text",
+  "rows": [
+    {
+      "id": "text",
+      "title": "Text",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "parse"
+        }
+      ]
+    },
+    {
+      "id": "parse",
+      "title": "Parse",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "increment"
+        }
+      ],
+      "op": "set",
+      "variable": "count",
+      "value": {
+        "kind": "convert",
+        "to": "integer",
+        "from": {
+          "kind": "reference",
+          "source": "text"
+        }
+      }
+    },
+    {
+      "id": "increment",
+      "title": "Increment",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "op": "add",
+      "variable": "count",
+      "value": {
+        "kind": "literal",
+        "value": 1
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "count",
+        "scope": "run",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "result": {
+      "type": "integer"
+    }
+  }
+}

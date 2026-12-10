@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace Xin.Agent.Core;
 
 public sealed record ToolDescriptor(string Name, string Version, string Category, string Implementation,
-    JsonElement InputSchema, JsonElement OutputSchema, string Protocol, string Workspace, string Network, int TimeoutSeconds, bool RequiresApproval = false)
+    JsonElement InputSchema, JsonElement OutputSchema, string Protocol, string Workspace, string Network, int TimeoutSeconds, bool RequiresApproval = false,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] int ContractVersion = 0)
 {
     internal bool Exposes(string path)
     {
@@ -15,6 +16,8 @@ public sealed record ToolDescriptor(string Name, string Version, string Category
     }
 }
 
+public sealed record PinnedToolContract(string Binding, string Revision, JsonElement Input, JsonElement Output);
+
 public interface IRegisteredTool
 {
     string Binding => Resource.Type == "command" ? "command:" + Resource.Id : Resource.Id;
@@ -22,6 +25,21 @@ public interface IRegisteredTool
     ToolDescriptor Descriptor { get; }
     void ValidateInput(JsonElement arguments);
     Task<string> InvokeAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation);
+
+    async Task<string> InvokeForWorkflowAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation, bool typedCaller)
+    {
+        if (typedCaller || Descriptor.ContractVersion == 2)
+            return (await InvokeValueAsync(arguments, run, ledger, cancellation)).GetRawText();
+        return await InvokeAsync(arguments, run, ledger, cancellation);
+    }
+
+    async Task<JsonElement> InvokeValueAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation)
+    {
+        ValueSchema.Compile(Descriptor.InputSchema).Validate(arguments, Descriptor.Name + ".input");
+        var result = JsonSerializer.Deserialize<JsonElement>(await InvokeAsync(arguments, run, ledger, cancellation));
+        ValueSchema.Compile(Descriptor.OutputSchema).Validate(result, Descriptor.Name + ".output");
+        return result;
+    }
 }
 
 // Adapter for compiled capabilities whose dispatcher already owns accounting and intents.
@@ -40,11 +58,11 @@ public sealed class NativeTool : IRegisteredTool
         this.output = output;
         this.invoke = invoke;
         Descriptor = new(resource.Id, resource.Revision, resource.Type == "command" ? "process" : "general",
-            "native", input.ToolParameters(), JsonSerializer.SerializeToElement(output.Schema()), "native", workspace, network, 0);
+            "native", input.ToolParameters(), JsonSerializer.SerializeToElement(output.Schema()), "native", workspace, network, 0, ContractVersion: input.Type == "schema" || output.Type == "schema" ? 2 : 0);
         Resource = resource with { Capabilities = Descriptor };
     }
 
-    public void ValidateInput(JsonElement arguments) => input.Validate(arguments.GetRawText());
+    public void ValidateInput(JsonElement arguments) => input.Validate(input.ToolInput(arguments));
 
     public async Task<string> InvokeAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation)
     {

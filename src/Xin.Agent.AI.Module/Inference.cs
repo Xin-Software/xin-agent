@@ -13,6 +13,7 @@ namespace Xin.Agent.AI;
 internal sealed class GuardedClient(IChatClient client, IResourceAccounting store, string run, int outputCap, int inputCap, int contextBytes, Action? release = null, float? temperature = null, string? reasoning = null, bool disableReasoningWithTools = false, Action<ChatOptions>? configure = null) : DelegatingChatClient(client)
 {
     internal ExecutionPreviews? Previews { get; set; }
+    internal JsonElement? ResponseSchema { get; set; }
     internal bool CompactHistory { get; set; }
 
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
@@ -21,11 +22,12 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         var history = messages.ToArray();
         options = options?.Clone() ?? new ChatOptions();
         configure?.Invoke(options);
+        if (ResponseSchema is { } schema) options.ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, "workflow_response");
         // Charge the full qualified input ceiling for every attempt, including framework function-loop calls.
         var overhead = System.Text.Encoding.UTF8.GetByteCount(options.Instructions ?? "") +
             (options.Tools?.OfType<AIFunctionDeclaration>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
                 t.Name + t.Description + t.JsonSchema.GetRawText())) ?? 0);
-        var requestBytes = overhead + JsonSerializer.SerializeToUtf8Bytes(history).Length;
+        var requestBytes = (ResponseSchema?.GetRawText().Length ?? 0) + overhead + JsonSerializer.SerializeToUtf8Bytes(history).Length;
         if (CompactHistory && requestBytes > contextBytes)
         {
             var original = history;
@@ -291,7 +293,14 @@ internal sealed class FixtureClient : IChatClient
             message = new(ChatRole.Assistant, prompt == "fixture.invalid_selection" ? "{}" : JsonSerializer.Serialize(choice));
         }
         else if (last.Role != ChatRole.Tool && options?.Tools?.OfType<AIFunctionDeclaration>().FirstOrDefault(t => t is not AIFunction) is { } callable)
-            message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-workflow", callable.Name, new Dictionary<string, object?> { ["input"] = last.Text })]);
+        {
+            var fields = callable.JsonSchema.GetProperty("properties");
+            var arguments = fields.TryGetProperty("input", out var input) && input.TryGetProperty("type", out var type) &&
+                type.ValueKind == JsonValueKind.String && type.ValueEquals("string")
+                ? new Dictionary<string, object?> { ["input"] = last.Text }
+                : JsonSerializer.Deserialize<Dictionary<string, object?>>(last.Text!)!;
+            message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-workflow", callable.Name, arguments)]);
+        }
         else if (last.Role != ChatRole.Tool && options?.Tools?.OfType<RegisteredFunction>().FirstOrDefault(t => t.FixtureJson) is { } registered)
             message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-registered", registered.Name,
                 JsonSerializer.Deserialize<Dictionary<string, object?>>(last.Text!)!)]);

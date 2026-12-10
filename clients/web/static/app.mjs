@@ -1,6 +1,6 @@
 import { toolBuilder } from "./tool-builder.mjs";
 import { Graph } from "./graph.mjs";
-import { editor, canvas, rpc, toolInputs } from "./editor.mjs";
+import { editor, canvas, rpc, toolInputs, typeAdministration, responseFields } from "./editor.mjs";
 let source,
   refreshTimer,
   epoch = 0;
@@ -142,8 +142,11 @@ function init() {
   const current = ++epoch;
   const root = document.querySelector("#workspace");
   if (!root) return;
-  toolBuilder(root.querySelector("[data-tool-builder]"));
   const base = root.dataset.base;
+  for (const panel of root.querySelectorAll("[data-value-schema]")) responseFields(panel);
+  const typePanel = root.querySelector("[data-type-admin]");
+  if (typePanel) typeAdministration(typePanel, base).catch(error=>{typePanel.textContent=error.message;});
+  toolBuilder(root.querySelector("[data-tool-builder]"));
   for (const panel of root.querySelectorAll("[data-tool-inputs]")) {
     const prompt = panel.closest("form").querySelector("textarea[name=prompt]");
     const row = { text: prompt.value };

@@ -67,4 +67,6 @@ The independently installable Textual client, `xin`, remains available. Use it f
 
 - Check for releases with `xin-agent update --check`. Install a verified update with `xin-agent update`. [Installation, credentials, backups and migration](docs/administration.md)
 - Inspect problems with `xin-agent doctor` and `xin-agent logs`. [Sessions, workflow editing and recovery](docs/operations.md)
-- [Release notes](docs/releases/v0.7.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
+- [Release notes](docs/releases/v0.8.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
+
+See [Typed workflows and shared contracts](docs/typed-workflows.md) for catalogue administration, value semantics, migration and editable examples.

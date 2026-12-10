@@ -1,0 +1,74 @@
+{
+  "id": "optional-summary",
+  "title": "Optional Summary",
+  "start": "summary",
+  "rows": [
+    {
+      "id": "summary",
+      "title": "Summary",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "op": "set",
+      "variable": "summary",
+      "value": {
+        "kind": "coalesce",
+        "source": "input",
+        "property": "summary",
+        "fallback": {
+          "kind": "literal",
+          "value": "No summary available"
+        }
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "result": {
+      "type": "string"
+    },
+    "variables": [
+      {
+        "name": "summary",
+        "scope": "run",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ]
+  },
+  "callable": {
+    "description": "Read an optional summary",
+    "grants": [],
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "output": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    }
+  }
+}

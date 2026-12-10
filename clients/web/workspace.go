@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -160,6 +161,7 @@ func (a *app) renderWorkspace(w http.ResponseWriter, r *http.Request, notice str
 		}
 	case "interactions":
 	case "resources":
+		p.ValueSchemas = slices.Contains(s.Caps.Features, "value-schemas-v1")
 		p.ToolRegistration = slices.Contains(s.Caps.Features, "tool-registration")
 		if tool := q.Get("registered"); tool != "" && p.Role == "operator" {
 			p.Notice = "Registered " + tool + ". Restart the execution server to activate it and configure the tool grant for workflows that need it."
@@ -204,6 +206,12 @@ func (a *app) renderWorkspace(w http.ResponseWriter, r *http.Request, notice str
 			kind = "provider"
 		} // Existing model discovery bookmarks.
 		p.selectResourceType(kind)
+		if p.ResourceType == "type" {
+			call("type/list", nil, &p.Items)
+			for _, item := range p.Items {
+				item["capabilities"] = item["schema"]
+			}
+		}
 		if p.ResourceType == "provider" && id != "" {
 			call("models/list", M{"provider": id}, &p.Detail)
 		}
@@ -312,7 +320,9 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		args["idempotencyKey"] = v("key")
-		if v("prompt") != "" {
+		if v("typedValue") != "" {
+			args["input"] = M{"value": json.RawMessage(v("typedValue"))}
+		} else if v("prompt") != "" {
 			args["input"] = M{"prompt": v("prompt")}
 		}
 	case "cancel":
@@ -323,7 +333,9 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 		method = "interaction/respond"
 		rev, _ := strconv.Atoi(v("revision"))
 		var val any = v("answer")
-		if v("kind") == "structured" {
+		if v("typedValue") != "" {
+			val = json.RawMessage(v("typedValue"))
+		} else if v("kind") == "structured" {
 			val = M{"answer": val}
 		}
 		args = M{"interactionId": id, "expectedRevision": rev, "idempotencyKey": v("key"), "response": val}

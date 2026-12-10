@@ -14,7 +14,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     public IWorkflowDefinitions Definitions { get; }
     private readonly SemaphoreSlim wake = new(0, 8);
     internal const int SupportedSchema = 3;
-    private const string Columns = "id,workflow,version,state,created,result,session";
+    private const string Columns = "id,workflow,version,state,created,result,session,CASE WHEN result IS NOT NULL AND version GLOB 'local-*' THEN (SELECT CASE WHEN json_valid(body) THEN json_type(body,'$.customProperties.xinData') END FROM workflow_revisions WHERE version=runs.version) END";
     private const string DecisionColumns = "i.id,i.run,i.revision,i.state,i.response,i.expires,COALESCE((SELECT kind FROM run_gates WHERE run=i.run),r.workflow),substr(r.prompt,1,512),r.created";
 
     public Catalog Catalog { get; }
@@ -155,6 +155,16 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             input.Workflow, input.Version, input.Prompt, Now(), input.SessionId);
         if (input.SessionId != null)
             writer.Exec("INSERT INTO block_values(run,name,value) SELECT $0,name,value FROM session_variables WHERE session=$1", id, input.SessionId);
+        if (Catalog.DesignFor(input.Version) is { Data: { } data } graph)
+        {
+            if (graph.Callable != null)
+            {
+                var value = graph.Callable.Input.Type == "string" ? JsonSerializer.Serialize(input.Prompt) : input.Prompt;
+                writer.Exec("INSERT INTO block_values VALUES($0,'input',$1)", id, value);
+            }
+            foreach (var variable in data.Variables.Where(v => v.InitialValue.ValueKind != JsonValueKind.Undefined))
+                writer.Exec("INSERT OR IGNORE INTO block_values(run,name,value) VALUES($0,$1,$2)", id, variable.Key, variable.InitialValue.GetRawText());
+        }
         if (Catalog.Revision(input.Version)?.Gate is { } gate)
             writer.Exec("INSERT INTO run_gates VALUES($0,$1,$2)", id, gate.Activity, gate.Kind);
         if (Catalog.SubjectGrants(owner) is { } grants) SaveScope(id, "", grants);
@@ -239,6 +249,12 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         {
             if (interaction.State == "resolved" && interaction.Response == response && revision == 1 && writer.Scalar("SELECT key FROM block_questions WHERE id=$0 AND actor=$1", id, actor) as string == key) return interaction;
             if (interaction.State != "pending" || revision != 1 || DateTimeOffset.Parse(interaction.ExpiresAt) <= DateTimeOffset.UtcNow) throw new ApiError(409, "interaction_closed_or_stale");
+            if (interaction.ResponseSchema is { } schema)
+            {
+                if (response.Length > 8192) throw new ApiError(422, "response_limit");
+                try { ValueSchema.Compile(schema).Validate(JsonSerializer.Deserialize<JsonElement>(response), "response"); }
+                catch (Exception e) when (e is InvalidDataException or JsonException) { throw new ApiError(422, "Response does not match its declared schema."); }
+            }
             if (interaction.Options.Length != 0 && !interaction.Options.Contains(response)) throw new ApiError(422, "invalid_choice");
             writer.Exec("UPDATE block_questions SET answer=$1,state='resolved',key=$2,actor=$3 WHERE id=$0", id, response, key, actor);
             journal.Append(interaction.RunId, "interaction.resolved", new { interactionId = id, actor });
@@ -273,7 +289,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             Change(id, "cancelling");
         }
         var next = writer.Rows($"SELECT {Columns},prompt FROM runs WHERE state IN ('queued','running','resuming','cancelling') AND (state!='queued' OR id NOT IN (SELECT child FROM invocations WHERE armed=0)) AND (state!='cancelling' OR NOT EXISTS(SELECT 1 FROM invocations i JOIN runs c ON c.id=i.child WHERE i.parent=runs.id AND c.state IN ('running','resuming','queued','cancelling','suspended'))) AND id NOT IN (SELECT run FROM dispatching) ORDER BY created LIMIT 1",
-            r => (Run: ReadRun(r), Prompt: r.GetString(7))).SingleOrDefault();
+            r => (Run: ReadRun(r), Prompt: r.GetString(8))).SingleOrDefault();
         if (next.Run == null) return null;
         if (next.Run.State == "queued" || next.Run.State == "resuming" && (Catalog.DesignFor(next.Run.WorkflowVersion) != null || writer.Scalar("SELECT 1 FROM invocations WHERE parent=$0 AND consumed=0", next.Run.RunId) != null))
         {
@@ -392,7 +408,13 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         journal.Append(id, "execution." + (state == "running" ? "started" : state));
     }
 
-    private static Run ReadRun(SqliteDataReader r) => new(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6));
+    private static Run ReadRun(SqliteDataReader r)
+    {
+        var run = new Run(r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6));
+        return run.Result != null && !r.IsDBNull(7)
+            ? run with { TypedResult = JsonSerializer.Deserialize<JsonElement>(run.Result) } : run;
+    }
+
     private static Decision ReadDecision(SqliteDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt64(2), r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), r.GetString(5), r.GetString(6), r.GetString(7), r.GetString(8));
     private static string Now() => DateTimeOffset.UtcNow.ToString("O");
 

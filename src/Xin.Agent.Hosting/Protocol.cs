@@ -17,7 +17,7 @@ public static class Protocol
     {
         protocolVersion = 1,
         workflows = Workflows(catalog),
-        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts", "tool-artifacts", "registered-tools", "assistant-previews" }.Concat(registration ? new[] { "tool-registration" } : []).Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
+        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts", "tool-artifacts", "registered-tools", "assistant-previews", "value-schemas-v1", "per-tool-workflow-bindings" }.Concat(registration ? new[] { "tool-registration" } : []).Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
         maxReplayPage = 64,
         maxSubscriptions = 4
     };
@@ -48,7 +48,12 @@ public static class Protocol
         if (Fields.Text(p, "interactionId", 64) is { } bodyId && bodyId != id)
             throw new ApiError(422, "id_mismatch");
         string response;
-        if (decision.Kind == "structured")
+        if (decision.ResponseSchema != null)
+        {
+            if (!p.TryGetProperty("response", out var answer)) throw new ApiError(422, "response_required");
+            response = answer.GetRawText();
+        }
+        else if (decision.Kind == "structured")
         {
             if (!p.TryGetProperty("response", out var value)) throw new ApiError(422, "invalid_response");
             Fields.Object(value, "answer");
@@ -200,6 +205,15 @@ public static class Protocol
                 case "initialize":
                     initialized = true;
                     return Capabilities(db.Catalog, registration != null);
+                case "type/dependencies":
+                    if (!human) throw new ApiError(403, "operator_required");
+                    Fields.Object(p, "id");
+                    var typeId = Id("id");
+                    if (!WorkflowDesign.Identifier(typeId)) throw new ApiError(422, "invalid_type_id");
+                    return ctx.RequestServices.GetRequiredService<TypeAdministration>().References(typeId);
+                case "type/list": Fields.Object(p); return db.Catalog.Types;
+                case "type/register" or "type/validate" or "type/retire":
+                    return ctx.RequestServices.GetRequiredService<TypeAdministration>().Manage(method[5..], p, human);
                 case "tool/register":
                     if (!human) throw new ApiError(403, "operator_required");
                     return (registration ?? throw new RpcError(-32601, "method_not_found")).Register(p);

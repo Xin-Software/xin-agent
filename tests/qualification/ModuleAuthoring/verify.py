@@ -88,9 +88,111 @@ def execute(call, sid, size, expected, state="completed"):
 
 
 with tempfile.TemporaryDirectory() as state:
+    try:
+        with serve(state, "--unsupported"):
+            raise AssertionError("Unsupported native contract was registered")
+    except RuntimeError as error:
+        assert "Unsupported native workflow contract DateTime" in str(error), error
+
+with tempfile.TemporaryDirectory() as state:
+    try:
+        with serve(state, "--unsupported-attribute"):
+            raise AssertionError("Unsupported validation attribute was ignored")
+    except RuntimeError as error:
+        assert "Unsupported native constraint on label: MinLengthAttribute" in str(error), error
+
+with tempfile.TemporaryDirectory() as state:
     with serve(state, "--omit") as call:
         assert kind not in [b["kind"] for b in call("workflow/manage/list")["blocks"]]
     with serve(state, "--grant") as call:
+        batch = next(
+            d
+            for d in call("workflow/manage/list")["blocks"]
+            if d["kind"] == "Qualification.CountFindings"
+        )["inputSchema"]
+        assert "findings" in batch["required"] and "tags" not in batch["required"], (
+            batch
+        )
+        assert (
+            batch["properties"]["limit"]["minimum"] == 1
+            and batch["properties"]["limit"]["maximum"] == 10
+        ), batch
+        assert batch["properties"]["findings"]["items"]["properties"]["severity"][
+            "enum"
+        ] == [0, 1], batch
+        assert "null" in batch["properties"]["tags"]["type"], batch
+        typed_kind = "Qualification.PositiveCount"
+        descriptor = next(d for d in call("workflow/manage/list")["blocks"] if d["kind"] == typed_kind)
+        assert descriptor["inputSchema"]["type"] == "integer" and descriptor["outputSchema"]["type"] == "boolean", descriptor
+        typed = dict(id="positive",title="Is positive?",start="compare",data=dict(version=2,variables=[],result={"type":"boolean"}),
+            rows=[dict(id="compare",title="Compare",kind=typed_kind,text="",value={"kind":"literal","value":1},
+                routes=[dict(id="Done",label="Done",to="$finish")])])
+        saved = call("workflow/manage/save",id="positive",revision=0,design=typed)
+        call("workflow/manage/publish",id="positive",revision=saved["revision"])
+        rid = call("run/submit",workflow="positive",idempotencyKey="positive-test")["runId"]
+        for _ in range(200):
+            final = call("run/get",runId=rid)
+            if final["state"] not in ("running","queued"): break
+            time.sleep(.05)
+        assert final["result"] is True, final
+        batch_graph = dict(
+            id="limited-findings",
+            title="Bounded findings",
+            start="batch",
+            data=dict(version=2, variables=[], result={"type": "string"}),
+            rows=[
+                dict(
+                    id="batch",
+                    title="Batch",
+                    kind="Qualification.CountFindings",
+                    text="",
+                    value={
+                        "kind": "literal",
+                        "value": {
+                            "limit": 1.0,
+                            "findings": [
+                                {"severity": 0, "message": "one"},
+                                {"severity": 1, "message": "two"},
+                            ],
+                        },
+                    },
+                    routes=[
+                        dict(
+                            id="Done",
+                            label="Done",
+                            to="$finish",
+                            **{"return": {"kind": "literal", "value": "accepted"}},
+                        ),
+                        dict(
+                            id="failed",
+                            label="Failed",
+                            to="$finish",
+                            **{
+                                "return": {
+                                    "kind": "reference",
+                                    "source": "failure.batch.code",
+                                }
+                            },
+                        ),
+                    ],
+                )
+            ],
+        )
+        draft = call(
+            "workflow/manage/save", id=batch_graph["id"], revision=0, design=batch_graph
+        )
+        call(
+            "workflow/manage/publish", id=batch_graph["id"], revision=draft["revision"]
+        )
+        rid = call(
+            "run/submit", workflow=batch_graph["id"], idempotencyKey="batch-failure"
+        )["runId"]
+        for _ in range(200):
+            final = call("run/get", runId=rid)
+            if final["state"] not in ("running", "queued"):
+                break
+            time.sleep(0.05)
+        assert final["state"]=="completed" and final["result"]=="activity_failed",final
         revision = create_draft(call)
     with serve(state) as call:
         errors = call("workflow/manage/check", id="probe", revision=revision)["errors"]

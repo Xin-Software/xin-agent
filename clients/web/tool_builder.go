@@ -35,7 +35,7 @@ func authoredTool(r *http.Request) (M, error) {
 	if err != nil {
 		return nil, err
 	}
-	if input["type"] != "object" {
+	if input["type"] != "object" && input["type"] != "schema" {
 		return nil, errors.New("Tool inputs must be named fields.")
 	}
 	execution := M{"timeout_seconds": timeout}
@@ -109,6 +109,9 @@ func validToolSchema(node map[string]any, depth int) bool {
 		return false
 	}
 	switch node["type"] {
+	case "schema":
+		_, ok := node["contract"].(map[string]any)
+		return depth == 0 && ok && len(node) == 2
 	case "string", "number", "boolean":
 		return len(node) == 1
 	case "array":

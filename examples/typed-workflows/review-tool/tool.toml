@@ -1,0 +1,24 @@
+schema_version = 1
+
+[tool]
+name = "review_changes"
+description = "Check that a change has a nonempty description."
+version = "1"
+
+[execution]
+executable = "python3"
+script = "review.py"
+arguments = ["-I", "review.py"]
+protocol = "json-stdio"
+
+[permissions]
+workspace = "none"
+network = "none"
+
+[input]
+type = "object"
+properties = { description = "string" }
+
+[output]
+type = "schema"
+contract = { "$ref" = "global:ReviewResult" }

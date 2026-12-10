@@ -147,7 +147,7 @@ def text(key, target):
     return row(key, "Text input", "Enter text", [route("done", "Done", target)])
 
 
-def exercise(directory, kind, *, crash=False):
+def exercise(directory, kind, *, crash=False, typed=False):
     ai = kind != "Call workflow"
     with host(directory, ai, binary=os.getenv("XIN_UPGRADE_FROM_BINARY" if ai else "XIN_UPGRADE_FROM_CORE_BINARY")) as api:
         graph = dict(
@@ -169,15 +169,13 @@ def exercise(directory, kind, *, crash=False):
             "invoke", kind, "{{message.answer}}", [route("done", "Done", "$finish")]
         )
         call["tools"] = [binding]
-        publish(
-            api,
-            dict(
-                id="parent",
-                title="Parent",
-                start="message",
-                rows=[text("message", "invoke"), call],
-            ),
-        )
+        parent = dict(id="parent", title="Parent", start="message", rows=[text("message", "invoke"), call])
+        if typed:
+            parent["data"] = dict(version=2, variables=[], result={"type":"string"})
+            call.update(text="", value={"kind":"reference", "source":"message"})
+            call["routes"].append(dict(id="failed", label="Failed", to="$finish",
+                **{"return": {"kind":"reference", "source":"failure.invoke.code"}}))
+        publish(api, parent)
         rid = api(
             "run/submit",
             workflow="parent",
@@ -202,6 +200,17 @@ def exercise(directory, kind, *, crash=False):
             historical = api("workflow/manage/revision", id=graph["id"], version=saved["basis"])
             assert historical["design"]["title"] != graph["title"]
 
+        if typed:
+            interrupted = api("run/submit", workflow="parent", input={"prompt":"Interrupted"},
+                              idempotencyKey="interrupted-child")["runId"]
+            interrupted_child = waiting(api, interrupted)["runId"]
+
+    if typed:
+        # Inject a settled interrupted receipt at the durable delivery boundary with the host offline.
+        with sqlite3.connect(directory / "xin.db") as db:
+            db.execute("UPDATE runs SET state='interrupted' WHERE id=?", (interrupted_child,))
+            db.execute("UPDATE block_questions SET state='invalidated' WHERE run=?", (interrupted_child,))
+            db.execute("UPDATE runs SET state='resuming' WHERE id=?", (interrupted,))
     if crash:
         probe = ROOT / "tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring"
         with host(directory, False, binary=probe, args=["--crash-delivery"], crashed=True) as api:
@@ -223,6 +232,10 @@ def exercise(directory, kind, *, crash=False):
                 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         return
     with host(directory, ai) as api:
+        if typed:
+            assert finish(api, interrupted, "uncertain").get("result") is None
+            edge, = api("execution/children", runId=interrupted)
+            assert edge["child"] == interrupted_child and edge["state"] == "interrupted"
         assert waiting(api, rid)["interactionId"] == prompt["interactionId"]
         api(
             "interaction/respond",
@@ -255,7 +268,7 @@ def exercise(directory, kind, *, crash=False):
         finish(api, other, "cancelled")
         (descendant,) = api("execution/children", runId=other)
         finish(api, descendant["child"], "cancelled")
-        if kind == "Call workflow":
+        if kind == "Call workflow" or typed:
             revoked = api(
                 "run/submit",
                 workflow="parent",
@@ -301,6 +314,20 @@ def agent_failures(directory):
             assert api("usage/get", runId=rid)["calls"] == (1 if invalid_output else 2)
             if not invalid_output:
                 assert "child_failed" in result["result"]
+            # A single-turn typed Inference can recover either child failure through an ordinary edge.
+            infer = dict(id="infer", title="Infer", kind="Inference", text="", tools=agent["tools"],
+                         value=dict(kind="literal", value="question"), routes=[
+                             dict(id="done", label="Done", to="$finish", **{"return":dict(kind="literal", value="unexpected")}),
+                             dict(id="failed", label="Failed", to="$finish", **{"return":dict(kind="reference", source="failure.infer.code")})])
+            if invalid_output:
+                infer["responseSchema"] = {"type": "number"}
+            parent_id = "infer-" + child_id
+            publish(api, dict(id=parent_id, title=parent_id, start="infer", rows=[infer],
+                              data=dict(version=2, variables=[], result={"type":"string"})))
+            rid = api("run/submit", workflow=parent_id, idempotencyKey=parent_id)["runId"]
+            assert finish(api, rid)["result"] == "child_failed"
+            assert api("usage/get", runId=rid)["calls"] == 1
+
 
 
 def parallel_and_faults(directory):
@@ -482,6 +509,9 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory() as temp:
             exercise(Path(temp), kind)
         print(f"{kind} invocation passed", flush=True)
+    with tempfile.TemporaryDirectory() as temp:
+        exercise(Path(temp), "Inference", typed=True)
+    print("Typed Inference recovery, cancellation and uncertain child passed", flush=True)
     with tempfile.TemporaryDirectory() as temp:
         exercise(Path(temp), "Call workflow", crash=True)
     print("Process death after committed delivery recovered as uncertain", flush=True)

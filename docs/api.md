@@ -117,6 +117,8 @@ Call `workflow/manage/{action}` over JSON-RPC or POST the same JSON parameters t
 
 The `published` parameter holds the expected published content revision, or null when the workflow is unpublished. An unexpected draft revision or published base returns a conflict. Duplication saves a copy under a new ID. Restoration saves the projection of a selected revision as a draft. The entry descriptor is returned with workflow and session metadata. For a non-interactive entry omit `input` on run submission. For an interactive entry supply `input.prompt` with the text or selected label. An operator can authorize a Confirmation entry for a runner session with `run/authorize-entry`. Subsequent human requests use the normal interaction API. A graph can have several pending requests per run; consume them in queue order.
 
+Servers advertising `per-tool-workflow-bindings` support per-revision argument ownership. The authoring catalogue exposes each callable’s resolved logical `inputSchema` alongside its input and output descriptors. A typed Agent or Inference row accepts `toolArguments`, a map from selected revision-qualified tool identifiers to maps of property names and typed bindings. The server checks these bindings at publication. Existing single-callable rows can retain `boundArguments`. The Inference publication check also verifies that every selectable callable output fits the declared response contract.
+
 ## Callable workflow runs
 
 RPC `execution/children` takes `runId`. REST provides `GET /v1/runs/{id}/children`. Both return immediate invocation edges in admission order, including parent, root, child, visit, key, binding, state and output. Use the child run ID with the existing inspection and cancellation operations. The run-scoped interaction list includes descendant requests. Usage includes the subtree by default. Set RPC `inclusive` or the REST usage query parameter `inclusive` to false for direct usage. See the [callable workflow guide](workflow-invocation.md).
@@ -144,3 +146,5 @@ With assistant-previews negotiated, execution/subscribe accepts previews=true. T
 Servers with the local tools module advertise `tool-registration`. Authenticated operators may call `tool/register` with a base64 `manifest` (up to 16 KiB decoded) and, for a manifest with an entry file, its plain `filename` and base64 `implementation` (up to 64 KiB decoded). This method accepts an operator frame up to 112 KiB. The existing 64 KiB limit applies to other requests.
 
 The response contains the tool `id`, content `revision` and `restartRequired`. Repeating an identical registration is safe. A different revision under an occupied name is rejected. Registration persists the package without executing it, changing resource grants or restarting the host.
+
+See [Typed workflows and shared contracts](typed-workflows.md) for catalogue administration, value semantics, migration and editable examples.

@@ -103,6 +103,7 @@ public interface IBlockState
     void BlockEvent(string run, string block, string visit, string type, object data);
     void StageQuestion(string run, string visit, string block, string kind, string title, string description, string[] choices);
     string AssignSessionVariable(string run, string visit, string name, string value, bool add);
+    string AssignTypedVariable(string run, string visit, WorkflowVariable variable, JsonElement operand, bool add);
     void PutBlockValue(string run, string key, string value);
     void VisitInput(string visit, string field, string value);
     void VisitOutput(string visit, string output);

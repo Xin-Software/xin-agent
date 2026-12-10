@@ -1,0 +1,127 @@
+{
+  "id": "review-with-approval",
+  "title": "Review With Approval",
+  "start": "policy",
+  "rows": [
+    {
+      "id": "policy",
+      "title": "Policy",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "true",
+          "to": "approve"
+        },
+        {
+          "id": "false",
+          "label": "false",
+          "to": "run-review"
+        }
+      ],
+      "op": "equals",
+      "value": {
+        "kind": "reference",
+        "source": "input.requireApproval"
+      },
+      "right": {
+        "kind": "literal",
+        "value": true
+      }
+    },
+    {
+      "id": "approve",
+      "title": "Approve",
+      "kind": "Confirmation",
+      "text": "",
+      "routes": [
+        {
+          "id": "approve",
+          "label": "approve",
+          "to": "run-review"
+        },
+        {
+          "id": "reject",
+          "label": "reject",
+          "to": "$finish",
+          "return": {
+            "kind": "literal",
+            "value": {
+              "accepted": false,
+              "summary": "Declined",
+              "findings": []
+            }
+          }
+        }
+      ],
+      "value": {
+        "kind": "template",
+        "value": "Approve review of {{input.description}}?"
+      }
+    },
+    {
+      "id": "run-review",
+      "title": "Run-review",
+      "kind": "Xin.InvokeTool",
+      "text": "",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "configuration": {
+        "tool": "review_changes"
+      },
+      "value": {
+        "kind": "object",
+        "properties": {
+          "description": {
+            "kind": "reference",
+            "source": "input.description"
+          }
+        }
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [],
+    "result": {
+      "$ref": "global:ReviewResult@1"
+    }
+  },
+  "callable": {
+    "description": "Review a change subject to optional confirmation.",
+    "grants": [
+      "tool/review_changes"
+    ],
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "object",
+        "properties": {
+          "requireApproval": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requireApproval",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "output": {
+      "type": "schema",
+      "contract": {
+        "$ref": "global:ReviewResult@1"
+      }
+    }
+  }
+}

@@ -1,0 +1,229 @@
+# Typed workflows and shared contracts
+
+A workflow opts into typed data by declaring `data.version = 2`. Its result contract, variable declarations, activity inputs and terminal returns travel with the graph. The wire representation uses JSON values and a bounded subset of JSON Schema. JSON strings retain their spelling and type, including strings such as `"1"` and `"false"`.
+
+## Contracts and compatibility
+
+| Type or feature | Supported contract |
+|---|---|
+| Primitives | string, boolean, integer, number, null |
+| Nullable | A two-element type array containing one base type and null |
+| Number | Inclusive minimum and maximum. Absolute value at most 9,007,199,254,740,991. Values must survive both exact decimal decoding and a shortest decimal representation round trip through binary64. |
+| Integer | A numeric value with no fractional part. Integer contracts can widen to number. |
+| String | maxLength in Unicode scalar values, up to 8,192 |
+| Array | A single items schema, optional maxItems up to 256 |
+| Object | Up to 64 named properties, required property list, boolean additionalProperties (defaults to true) |
+| Enumeration | 1–64 distinct values validated against the enclosing type |
+| Metadata | description |
+| Reference | A schema containing only a qualified $ref |
+
+Unknown keywords are errors. The subset excludes patterns, formats, arbitrary unions, recursive types, external documents and array indexing. Represent a date or a timestamp as a string with a description. Identifiers use ASCII letters, digits, hyphens and underscores, at most 64 characters. Schema compilation limits the graph to depth 12, 256 visits and 128 KiB of cumulative schema text. Validation limits each value to 16 KiB. Individual execution and protocol boundaries impose smaller limits, including 8 KiB tool payloads. The resolved schema cache holds up to 128 small immutable documents.
+
+Assignment is directional. Every source enum member must satisfy the destination. Other source contracts must guarantee destination nullability, type and supported bounds. Arrays check their item contracts. Objects must guarantee every required destination property, type-check overlapping optional properties and respect closed-object restrictions. An open source cannot safely satisfy a closed destination. Independently named objects can therefore compose. The server rejects cases it cannot establish statically. Parsing JSON into a target contract provides an explicit runtime check.
+
+## Variables, expressions and operations
+
+A variable has a stable name, scope, schema, optional initialValue, displayName and description. A missing initialValue means uninitialised. An explicit null is an initial value and requires a nullable schema. Run defaults apply per run. Session defaults apply when the variable has no persisted value. A session keeps its workflow revision. A child can receive selected session data through its callable input. The approval example binds the parent session flag to a callable argument. The model supplies the operation description.
+
+| Binding kind | Example and result |
+|---|---|
+| literal | `{"kind":"literal","value":1}` yields an integer |
+| reference | `{"kind":"reference","source":"build.success"}` yields the declared property value |
+| template | `{"kind":"template","value":"Attempt {{vars.count}}"}` yields text |
+| object | A properties map supplies one binding per constructed field |
+| convert | A from binding and a to operation select the conversion |
+| has | Test whether the source object contains the named property. A present null returns true. |
+| safe | Read the named property. A null parent, absent property or null field produces an explicit JSON null. |
+| require | Read the named property. A null parent, absent property or null field fails the activity. |
+| coalesce | Read the named property, resolving the fallback binding only for a null parent, absent property or null field. |
+
+References can select the complete output by activity ID, required nested properties, `input` for a callable, `vars.NAME`, or `vars.session.NAME`. Reading an optional property directly requires a guarantee of presence. Authors can pass its enclosing object intact. Object construction can omit optional fields. Field omission and an explicit JSON null retain different meanings.
+
+All declared variables support set. Non-null, initialised numeric variables also support add. The runtime checks the sum against the numeric domain and the variable contract. Condition supports scalar equals and numeric greater/atLeast. Conditions and confirmations produce Boolean data independently of their execution routes. The validator checks references on incoming branches and across loops and rejects conflicting concurrent variable access in parallel arms.
+
+Explicit integer and number conversions accept JSON numeric text independent of locale. To convert a number to integer, choose exact, floor, ceiling or truncate. The exact policy fails on a fraction. The parse-json conversion decodes text and validates the destination. The json-text conversion formats a JSON value, including quotes for a string. Invalid conversions fail the activity. Interpolating an object into a text template explicitly requests JSON text.
+
+## Catalogue and revision lifetime
+
+Use `{"$ref":"local:Finding"}`, `{"$ref":"global:ReviewResult"}`, or an exact revision such as `{"$ref":"global:ReviewResult@2"}`. Local definitions live in the workflow's localTypes map. Only the server catalogue supplies global definitions. Resolution performs no network or filesystem lookup from a reference. A workflow may contain up to 32 local definitions and 32 variable declarations. The global catalogue admits up to 256 revisions and 1 MiB of catalogue data.
+
+Publishing or registering resolves the transitive schemas and records the referenced global revisions. Published native definitions, tool snapshots and exposed callable contracts include resolved schema material. A draft using the latest alias can see a new revision at its next check or publication. A running or suspended workflow retains its original revision. A changed or unavailable pinned executable resource can make a workflow unavailable. Retirement removes the latest alias while preserving exact revisions. Export produces a portable, resolved definition.
+
+```sh
+xin-agent types validate examples/typed-workflows/review-result.json
+xin-agent types register examples/typed-workflows/review-result.json
+xin-agent types show ReviewResult
+xin-agent types export ReviewResult 1
+xin-agent types dependencies ReviewResult
+xin-agent tools register examples/typed-workflows/review-tool
+```
+
+Register another definition under the same ID to create a revision. Use `types retire ID` to retire the current revision. Offline `types remove ID` checks that the type is retired and checks dependencies in types, drafts, published revisions and tool snapshots. Use the running server's operator API for changes that should take effect immediately. Local CLI catalogue writes are loaded at startup. Type availability confers no resource grant.
+
+## Execution and integration
+
+The original graph stored text, operands and routed values as strings. The original variable lookup and template expansion returned strings, and arithmetic parsed those strings. Callable workflows and tools already shared the compact CallValue contract. Version 2 extends that contract with a schema form. Existing manifests retain their compact form. For example, a package can declare `[output]`, `type = "schema"` and `contract = { "$ref" = "global:ReviewResult" }`. References work inside an inline schema as well. The executable receives ordinary JSON through the existing tool protocol.
+
+Elsa continues to schedule native activities, route outcomes and persist bookmarks. Generic modules can implement ModuleActivity&lt;TInput,TResult&gt;. The registration adapter projects native contracts into public schema descriptors, and the activity exposes its typed result through an Elsa output. Existing static configuration inputs use the Elsa activity registry. Dynamic tool, callable and response contracts depend on the selected revision. Xin resolves the graph's public binding objects at the activity boundary because the same contracts must be understood by Go, executable tools and clients, and because authorisation, session state, path availability and idempotent updates depend on the durable Xin ledger.
+
+Run and session variables and visit results use the existing SQLite records. The storage representation is serialized JSON for version 2. A direct reference decodes the stored value, traverses properties and passes the resulting JSON element. A template alone formats it as text. Variable mutation and the visit receipt share a transaction. A restart reopens the pinned workflow and its resolved declarations. Model or tool side effects, approval intents, child receipts and human bookmarks continue to use their existing accounting paths.
+
+A tool input is checked before dispatch. Returned JSON is checked before it becomes workflow data. Callable inputs are checked at child admission and outputs at delivery. Agent and Inference can select an inline or named response schema. A provider advertising structured output receives a native JSON-schema response format. The completed response is validated even when the provider only supports text generation. Public results expose JSON values, including false and null. A failed execution has its own state independent of an application's result fields.
+
+## Public API and authoring
+
+The independent Go client uses the public API. Resources → Types supports catalogue search, revisions, definitions, dependencies, import, export and retirement. The workflow editor provides local types, declarations, structured field editors, a typed counter template and activity binding modes. Selecting a tool changes the displayed contract. The editor asks the server for source compatibility. The same checks apply when a non-browser client publishes a draft.
+
+| Operation | Purpose |
+|---|---|
+| GET /v1/types or type/list | List all revisions and resolved schemas |
+| POST /v1/types/{validate,register,retire} or type/{validate,register,retire} | Validate a portable definition, append a revision or retire an ID |
+| GET /v1/types/{id}/dependencies or type/dependencies | Inspect dependencies as an operator |
+| workflow/manage/list | Discover activity descriptors, resources and supported workflow data version |
+| workflow/manage/contracts | Resolve activity input/output schema, configuration and execution outcomes for a draft |
+| workflow/manage/bindings | List available sources and their compatibility at an activity, optionally after its execution |
+| workflow/manage/check | Run authoritative publication checks on the saved draft |
+
+Typed admissions use input.value where the entry declares a shared contract. Older prompt-based entry points remain available. Clients saving an existing typed draft must advertise dataVersion 2. Unknown workflow fields are rejected by the server's strict deserializer. Refer to the machine-readable [REST contract](openapi.json) and [RPC contract](rpc.schema.json).
+
+## Migration and examples
+
+A graph without a data declaration retains its historical string, interpolation and numeric parsing behaviour. Existing drafts, tool snapshots and published revisions can continue in that representation. Migrating is an explicit new draft or revision. Keep existing sessions on their pinned revision and start a new session for the typed definition. A release can retire legacy authoring after active sessions, supported clients and retained definitions have been audited. There is currently no scheduled removal of legacy execution support.
+
+The offline migration helper accepts an exported text-only design and a fresh workflow ID. It writes a candidate to stdout, preserving digit strings as strings. It stops for manual authoring decisions on arithmetic, interpolation, callable contracts, session state and other ambiguous cases. Review the candidate in the editor and run the normal server check before publication.
+
+```sh
+python3 scripts/migrate-workflow-data.py original-design.json my-typed-copy > candidate.json
+```
+
+The [examples directory](../examples/typed-workflows) contains ordinary workflow design documents. Use New workflow → Import draft, or supply one as the design field to workflow/manage/save with its ID, current draft revision and publication basis. Open the saved draft in the web editor to modify, check, try and publish it. For an entirely graphical starting point, choose the Typed counter or blank typed template.
+
+| Example | What to exercise |
+|---|---|
+| counter.json | Increment an integer from zero to three. A string operand fails publication. |
+| review-workflow.json | Register review-result.json and review-tool first. Inspect the Boolean and array property bindings. |
+| local-review.json | Return a local structured variable from a callable workflow. |
+| compose-reviews.json | Register review-tool and summary-tool. Bind one complete result into the next tool. |
+| convert-count.json | Enter decimal integer text and increment it. Invalid text fails conversion. |
+| optional-approval.json and approval-agent.json | Publish the callable first, grant the tool and callable resources, then select the exact callable revision in the parent Agent's tools. The session flag governs the workflow's optional question. Platform restrictions are enforced independently. |
+
+## Refinement engineering report
+
+Reviewing commit 518a245 confirmed that the typed validator rejected dynamic inference settings, bound questions and failure edges. The right operand of a condition inherited the left operand’s assignment bounds. The governed dispatcher selected its final output check from the caller representation, although JSON-stdio packages already checked their declared output in their process adapter.
+
+### Runtime configuration and authority
+
+Agent and Inference accept an optional `inferenceSettings` map keyed by `provider`, `model`, `reasoningEffort`, `temperature`, `maxOutputTokens`, `contextBytes`, `skills` or `tools`. Each entry is an ordinary value binding. A bound setting takes precedence over the corresponding static field. The server checks reachable sources and destination contracts at publication. A provider binding chooses a registered connection by identifier. The provider adapter checks the selected model, available capabilities, grants, credentials, options and request budgets before dispatch. A model binding without a named provider selects an eligible registered model profile. Skill and tool selections can narrow the activity’s configured lists. Workspace selection remains associated with the session and its resource revision. The Elsa visit persists the effective row for a resumed model turn.
+
+A typed human activity accepts its question through `value`. Literal, reference, template and string-producing conversion modes all resolve before the question and bookmark are staged. The existing text field also accepts a template. Entry human activities retain their admission semantics. Confirmation produces a Boolean and routes through approve or reject. An already pending question retains its rendered text.
+
+An Agent or Inference row can declare `toolArguments`, keyed by the exact callable selection from `tools` (including its revision). Each entry maps top-level object properties to ordinary typed bindings. Publication checks every configured entry for availability and type compatibility. A dynamic subset selects which declarations the model sees. The server removes each workflow-owned property from that declaration and its required list. A model call supplying any owned property fails before child admission. The complete object is validated against the original contract. The existing single-tool `boundArguments` spelling remains valid. A row using both spellings is rejected.
+
+Bindings resolve at each proposed invocation, before admission. The resulting child input, pinned binding and call ID persist with the invocation. Consuming its receipt never evaluates its arguments again. Subsequent Agent rounds can make new proposals under the effective selection for that visit. The child receives only its explicit arguments and existing resource scope. Native approvals and resource permissions apply independently.
+
+### Inference with callable tools
+
+Typed Inference performs one provider request. A reply without a function call supplies ordinary text, or one JSON value validated against `responseSchema` when configured. A single callable result supplies the activity output directly. Each configured callable's pinned output schema must be structurally assignable to the Inference output, including nullability. Publication checks the full selectable set. The host decodes a completed receipt using its callable contract, then validates the logical value at the activity boundary. Historical plain text and schema-encoded strings both produce a single string, including text resembling JSON. An application result reporting rejection is a successful value.
+
+If a provider proposes multiple callable invocations in one typed Inference response, the activity fails before admitting any child. Use an Agent when the model should consume one or more receipts and continue. Operational child failure or invalid output can follow the usual failed edge. Cancellation and ambiguous delivery retain their existing safeguards. Historical text-workflow Inference retains its existing single receipt and serialized receipt-list formats. A pre-release typed Inference already suspended with a multi-call batch cannot deliver that batch as a successful scalar on upgrade. Its admitted children are never dispatched again by receipt decoding.
+
+### Final refinement against e328db7
+
+The review confirmed that Inference previously copied receipt wire text into its output and lacked a callable-to-output publication check. Workflow-owned arguments were also shared across an entire row. The changes above reuse the existing callable codec, structural validator, Elsa bookmark and invocation ledger. No database migration is needed.
+
+The closed failure object still contains `code`, `activityId` and `message`. Recognised conversion, tool-output, resource-denial and child failures receive fixed descriptions. Existing codes retain their meaning. Diagnostic text contains no arguments, credentials or provider exception text. Use the authorised run trace for visit evidence. A failure description carries no retry guarantee. Provider outcome uncertainty continues through the existing accounting and recovery path. Richer machine-readable diagnostic fields require a versioned failure contract.
+
+Publish `optional-approval.json` and `collection-review.json` first. The `governed-reviews.json` example includes both exact revisions from qualification. If local tool revisions yield different child hashes, select the two locally published revisions and configure their argument ownership in the inspector. In the visual editor the equivalent setup is to select both callables and open each argument ownership panel. Both children receive the trusted approval mode. Only the collection reviewer receives the workflow-selected collection. The model supplies the proposed description and sees only the wrappers.
+
+The final qualification exercises use the simulated provider, real provider protocol adapter, external tools, SQLite and native Elsa workers. They check ordinary and structured responses, receipt decoding, multi-call refusal before dispatch, publication errors, projected model schemas, a dynamic subset, protected-field spoofing, child restart and a single completed underlying tool operation. A separate recovery test revokes a callable while a typed Inference is waiting and injects an interrupted receipt at the offline durable delivery boundary. Both paths prevent successful output and ordinary failure recovery. Chromium exercises both argument ownership panels, a session binding, saved configuration and the server’s incompatible-output finding. The independent module fixture covers nested records, integral bounds, nullable collections, required properties, unsupported schema features and a rejected validation attribute. The native extension still exposes one structured input and one structured result.
+
+Five interleaved clean starts per binary and 15 warm typed tool runs per binary on the same host produced these medians:
+
+| Measurement | Reviewed e328db7 | Final refinement |
+|---|---:|---:|
+| Startup | 1,005 ms | 1,002 ms |
+| RSS at readiness | 125,600 KiB | 126,824 KiB |
+| Validation | 1.73 ms | 1.63 ms |
+| Binding discovery | 1.67 ms | 1.64 ms |
+| Publication | 15.40 ms | 14.46 ms |
+| Complete tool workflow | 51.42 ms | 52.62 ms |
+| Persisted block value | 79 bytes | 79 bytes |
+
+The end-to-end ranges overlapped (47.45–78.57 ms and 48.72–86.96 ms). These single-host observations include concurrent qualification work and do not establish a statistically significant regression. The workload measures deterministic tool execution. Live model latency and high-concurrency callable batches were outside the measurement.
+
+
+### Failure, comparison and optional data
+
+Connect a `failed` outcome to a recovery activity or a terminal return. On this edge, `failure.ACTIVITY` contains `code`, `activityId` and a safe `message`. Codes include `contract_invalid`, `activity_failed` and `child_failed`. The contract makes no retryability promise. On a success edge the activity ID exposes its ordinary typed output. At a merge, the validator intersects the values guaranteed on each alternative incoming edge. Re-entering an activity in a loop replaces its prior outcome guarantee. Unresolved external intents and interrupted descendants use the existing uncertainty machinery. A valid application rejection or process exit code remains an ordinary result.
+
+Scalar equality compares JSON values. Integers and fractional numbers share the portable numeric domain for comparisons. Ordering requires non-null numeric operands. Bounds and enum membership still constrain assignment. `isNull` and `isNotNull` inspect a nullable reference without a right operand. Conditions support neither object ordering nor structural object equality.
+
+For example, `{"kind":"coalesce","source":"review","property":"summary","fallback":{"kind":"literal","value":"No summary available"}}` reads one declared property of an available parent. All four property operations require the parent binding to be initialised. Ordinary references still require a guaranteed property. The positive branch of a presence check can consume a field with `require`. The server checks the assertion at runtime. Comparing unrelated contracts and indexing arrays remain outside this subset.
+
+### Invocation and extension boundaries
+
+Newly packaged tools carry contract version 2 in their immutable snapshot. The shared governed dispatcher validates the input and returned JSON even for historical callers and administrative tool tests. A snapshot with no version retains the prior execution path and revision digest. Typed callers may request stronger validation from an older tool. The ledger records successful completion only after result validation. A failed result check leaves any existing side-effect intent unresolved.
+
+Callable model functions and deterministic tool calls take an argument object. A non-object logical input uses one `input` member. A non-null object contract uses the object itself. The callable adapter extracts the logical value at child admission. Legacy string contracts use plain text at the child boundary. Shared schema contracts use one JSON encoding, even for strings, arrays and null. The Agent receives the decoded logical result using the original provider call ID.
+
+The generic native activity continues to expose one structured input and one Elsa result. DTOs and collections provide named fields through the ordinary schema-driven inspector. Registration projects integral bounds, enum members, nullability, required properties and supported integer range attributes. Unsupported annotations or schema constructs produce a registration diagnostic. Multiple independent runtime ports and general Elsa expression authoring would need a public identity for each port and durable storage and availability rules for each output. Those remain outside the implementation.
+
+### Protocol and editable workflows
+
+`workflow/manage/contracts` returns inference setting schemas, comparison operators, the right operand contract, the success schema and a failure schema. Binding discovery accepts `after: true` and an optional `outcome` when selecting a terminal return. The browser uses these operations for dynamic configuration, comparison controls, prompt references and failure-specific output selection.
+
+| Editable example | Qualification scenario |
+|---|---|
+| dynamic-model.json | Classify input, choose one of two model IDs, and invoke an Agent. Configure the local provider and replace the example model IDs with models available on that connection. |
+| optional-approval.json and approval-agent.json | Publish the child, then select its exact binding on the parent. A session setting controls the child question. |
+| recover-review.json | Route a tool failure to a typed terminal message. The qualification fixture selects a tool returning a deliberately invalid ReviewResult. |
+| retry-count-input.json | Follow a conversion failure back to a text question and submit a corrected number. |
+| optional-tool-summary.json | Register optional-summary-tool, invoke it, and supply a fallback when its summary is absent. |
+| bounded-comparison.json | Compare an integer bounded to 0–10 against 20.5. |
+| review-workflow.json, agent-review.json and legacy-review.json | Invoke the globally typed review tool directly, expose it to an Agent, or invoke it from a historical workflow. For the fixture Agent and historical caller, supply a JSON object with a string description in the opening message. Resources → Tools provides the administrative test entry point. |
+
+### Refinement qualification and measurements
+
+The full local qualification script passed 60 .NET tests and its service, provider, workflow, module, administration, package and installation journeys. The native systemd user-unit check skipped on this host because a user service manager was unavailable. Go race tests, the graph-adapter test and the independent Chromium journeys passed. Chromium published a dynamic model configuration and a confirmation template. It also published and ran a tool workflow with a property assertion and an outcome-specific failure binding.
+
+The integration tests exercised both model-selection branches, denied and missing providers, unsupported reasoning and an output reservation above the host ceiling. A parent Agent resumed after a server restart with its child confirmation pending. The child retained the same question, and the parent received its structured result. A model attempt to supply the workflow-owned approval flag failed. Explicitly disabling optional approval in trusted state allowed execution. A process interrupted after consuming mandatory approval remained uncertain even with a connected failure route.
+
+The same intentionally invalid external tool revision produced failure evidence from administrative testing, deterministic calls and Agent calls under both workflow representations. Other cases covered scalar, nullable, array and object callable round trips, JSON-looking strings, nested global revision pins, a parallel arm recovering from a conversion error, and a native DTO activity routing an exception. Starting the upgrade qualification on 518a245 and resuming on the refined build passed. Both binaries returned the same installed descriptor for a package originally registered by 518a245.
+
+Measurements used Release builds on the same Linux x64 machine. Five interleaved clean starts per binary measured protocol readiness and RSS. The remaining rows use medians from fifteen warm typed review-tool runs per binary, with an initial warm-up excluded. The tool interval includes the Python process. Stored bytes cover the SQLite block-value payload. They exclude database pages, the journal and Elsa checkpoints.
+
+| Measurement | Reviewed 518a245 | Refined candidate |
+|---|---:|---:|
+| Startup | 0.963 s | 0.965 s |
+| RSS at readiness | 125,864 KiB | 126,024 KiB |
+| Validate workflow | 1.55 ms | 1.42 ms |
+| Discover compatible bindings | 1.70 ms | 1.77 ms |
+| Publish workflow | 13.81 ms | 13.96 ms |
+| Activity start to tool start | 0.78 ms | 0.83 ms |
+| Tool start to completion | 27.82 ms | 28.20 ms |
+| Complete tool workflow | 49.20 ms | 50.70 ms |
+| Stored block values | 79 bytes | 79 bytes |
+
+Complete-workflow samples ranged from 45.09–69.28 ms on the reviewed build and 47.46–69.22 ms on the refinement. This single-host sample cannot establish a statistically significant performance change. Reproduce the warm measurements by running scripts/measure-types.py on each binary with --repetitions 15. Supply --baseline for the interleaved startup comparison.
+
+Provider qualification used local fixtures. Production provider latency and model quality remain unmeasured. Selected workspaces still use session configuration. Workflow-bound arguments currently target top-level properties of non-null callable object contracts. Native and external tool argument projection is deferred. Optional-data handling uses explicit access, fallback or assertion. General branch-based type narrowing and multiple independent native runtime ports remain outside the supported authoring model.
+
+## Initial candidate qualification and measurements
+
+The automated cases cover schema compilation and assignment, native module projection, incompatible publication, Python packages, Agent calls, child confirmation, revision changes, typed session continuation and durable restarts. The browser exercises editing, publishing and running a numeric counter and constructing a tool input and consuming a typed result property. The scripts are in tests, clients/web/tests and scripts/qualify.sh.
+
+The full qualification script passed its 55 .NET tests, service and provider integrations, module registration, administration, package generation and installation checks. The native systemd user-unit test skipped because the environment had no user manager. The workflow authoring and recovery suite also passed when started on revision 8b726f2 and resumed on the new build. The separate Go, graph-adapter and Chromium tests passed, including the global type creation and dependency inspection journey.
+
+Five clean starts per binary, alternating builds, gave median protocol readiness of 0.942 seconds at revision 8b726f2 and 0.963 seconds with typed workflows. Median RSS at readiness was 125,372 and 126,708 KiB respectively. Pass --baseline to scripts/measure-types.py to reproduce the comparison.
+
+The workflow measurements used ten warm runs per representation in the current release build. With the review type and tool registered, readiness took 1.017 seconds and RSS at readiness was 128,484 KiB. This is a single-host measurement under local load. The block-to-tool journal interval includes activity input resolution and dispatch preparation.
+
+| Median measurement | Historical workflow | Typed workflow |
+|---|---:|---:|
+| Publication | 13.41 ms | 14.07 ms |
+| Block start to tool start | 0.72 ms | 0.73 ms |
+| Tool start to completion | 27.96 ms | 28.10 ms |
+| Complete tool workflow | 50.18 ms | 50.25 ms |
+| Stored block value payload | 79 bytes | 79 bytes |
+
+The two execution modes run in the same binary. These measurements do not isolate schema compilation from other work or measure the total size of a SQLite database. These figures describe candidate 518a245.

@@ -1,7 +1,7 @@
 {{ define "tool-builder" }}
 <details class="panelbox" id="create-tool">
   <summary>Create a tool</summary>
-  <form method="post" action="{{ .Base }}/action/tool-create" enctype="multipart/form-data" data-tool-builder>
+  <form method="post" action="{{ .Base }}/action/tool-create" enctype="multipart/form-data" data-tool-builder {{ if .ValueSchemas }}data-value-schemas{{ end }}>
     {{ template "csrf" . }}
     <label>Tool name<input name="name" required pattern="[a-z][a-z0-9_]{0,47}" placeholder="calculate_statistics" title="Start with a lowercase letter. Use lowercase letters, digits and underscores."></label>
     <label>Description<textarea name="description" required maxlength="512" placeholder="What does the tool do?"></textarea></label>

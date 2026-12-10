@@ -1,0 +1,52 @@
+{
+  "id": "bounded-comparison",
+  "title": "Bounded Comparison",
+  "start": "compare",
+  "rows": [
+    {
+      "id": "compare",
+      "title": "Compare",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "true",
+          "to": "$finish"
+        },
+        {
+          "id": "false",
+          "label": "false",
+          "to": "$finish"
+        }
+      ],
+      "op": "greater",
+      "value": {
+        "kind": "reference",
+        "source": "vars.count"
+      },
+      "right": {
+        "kind": "literal",
+        "value": 20.5
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "result": {
+      "type": "boolean"
+    },
+    "variables": [
+      {
+        "name": "count",
+        "scope": "run",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "initialValue": 2
+      }
+    ]
+  }
+}

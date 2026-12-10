@@ -1,0 +1,14 @@
+{
+  "id": "ReviewResult",
+  "description": "An independent review and its findings.",
+  "schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {"type": "boolean"},
+      "summary": {"type": "string"},
+      "findings": {"type": "array", "items": {"type": "string"}}
+    },
+    "required": ["accepted", "summary", "findings"]
+  }
+}

@@ -28,8 +28,10 @@ internal sealed class RegisteredFunction(IRegisteredTool tool, ActivityExecution
 
     protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
-        var result = await tool.InvokeAsync(JsonSerializer.SerializeToElement(arguments), context.ExecutionRunId(),
-            context.GetRequiredService<IToolOperations>(), cancellationToken);
+        var args = JsonSerializer.SerializeToElement(arguments);
+        var run = context.ExecutionRunId();
+        var typed = context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run));
+        var result = await tool.InvokeForWorkflowAsync(args, run, context.GetRequiredService<IToolOperations>(), cancellationToken, typed);
         return JsonSerializer.Deserialize<JsonElement>(result);
     }
 }

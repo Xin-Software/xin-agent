@@ -20,7 +20,7 @@ public static class ToolRegistry
             var revision = System.Text.Encoding.ASCII.GetString(Skills.ReadFile(path, 64));
             if (revision.Length != 64 || !revision.All(char.IsAsciiHexDigitLower))
                 throw new InvalidDataException("Invalid active tool revision.");
-            var bytes = Skills.ReadFile(Path.Combine(directory, revision + ".json"), 128 * 1024);
+            var bytes = Skills.ReadFile(Path.Combine(directory, revision + ".json"), 256 * 1024);
             var snapshot = JsonSerializer.Deserialize<ToolSnapshot>(bytes) ?? throw new InvalidDataException("Missing tool snapshot.");
             var tool = new ToolPackage(snapshot, secrets, slot, state, limits);
             if (tool.Resource.Revision != revision || tool.Resource.Id != Path.GetFileNameWithoutExtension(path))

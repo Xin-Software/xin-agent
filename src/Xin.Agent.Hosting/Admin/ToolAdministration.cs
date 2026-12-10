@@ -76,6 +76,7 @@ internal static partial class Administration
             throw new InvalidDataException("Active tool limit reached.");
         var snapshotPath = Path.Combine(directory, tool.Resource.Revision + ".json");
         var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot);
+        if (bytes.Length > 256 * 1024) throw new InvalidDataException("Resolved tool package exceeds snapshot capacity.");
         if (!PrivateFiles.Check(snapshotPath))
         {
             if (Directory.EnumerateFiles(directory, "*.json").Take(512).Count() >= 512)
@@ -92,7 +93,8 @@ internal static partial class Administration
         if (args is ["tools", "validate" or "register", _] or ["tools", "register", _, "--replace"])
         {
             var source = args[2];
-            var snapshot = ToolPackage.ReadPackage(Path.GetFullPath(source));
+            using var typesLock = PrivateFiles.Lock(Path.Combine(paths.Data, ".types.lock"));
+            var snapshot = ToolPackage.Pin(ToolPackage.ReadPackage(Path.GetFullPath(source)), new TypeAdministration(paths.Data, new()).Read());
             using var slot = new SemaphoreSlim(1);
             var tool = new ToolPackage(snapshot, new(), slot);
             if (args[1] == "register")

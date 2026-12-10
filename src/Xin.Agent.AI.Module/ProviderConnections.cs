@@ -15,7 +15,7 @@ internal sealed class ConnectionCapabilities(INamedInferenceProvider provider, b
     public bool SupportsReasoning => provider.SupportsReasoning;
     public string? Validate(WorkflowRow row)
     {
-        if (row.ReasoningEffort != null && !SupportsReasoning) return "This connection does not support reasoning effort.";
+        if ((row.ReasoningEffort != null || row.InferenceSettings?.ContainsKey("reasoningEffort") == true) && !SupportsReasoning) return "This connection does not support reasoning effort.";
         if (!string.IsNullOrEmpty(row.Model) && !row.Model.Contains("{{", StringComparison.Ordinal))
         {
             if (!ProviderConnections.ModelId(row.Model)) return "Invalid model identifier.";
@@ -76,6 +76,7 @@ internal sealed class ProviderConnections : IModelDiscovery, IDisposable
 
     internal static bool ModelId(string? model) => model is { Length: > 0 and <= 128 } && model.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or ':' or '/');
 
+    internal bool NativeSchema(string name, string model) => connections.TryGetValue(name, out var c) && c.Adapter.Describe(model).StructuredOutput == "supported";
     internal bool Streaming(string name, string model) => connections.TryGetValue(name, out var c) && c.Adapter.Describe(model).Streaming == "supported";
 
     internal GuardedClient Open(string name, string model, int output, int contextBytes, string? reasoning, float? temperature, Dictionary<string, JsonElement>? providerOptions,

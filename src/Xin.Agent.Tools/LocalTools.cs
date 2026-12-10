@@ -210,7 +210,7 @@ public sealed class LocalTools : ILocalToolRunner
 
     internal sealed record ProcessObservation(int ExitCode, string Stdout, string Stderr, long DurationMs)
     {
-        internal static JsonElement Schema => JsonSerializer.SerializeToElement(new { type = "object", properties = new { exitCode = new { type = "integer" }, stdout = new { type = "string" }, stderr = new { type = "string" }, durationMs = new { type = "integer" }, truncated = new { type = "boolean" }, artifact = new { type = new[] { "string", "null" } } } });
+        internal static JsonElement Schema => JsonSerializer.SerializeToElement(new { type = "object", required = new[] { "exitCode", "stdout", "stderr", "durationMs", "truncated", "artifact" }, additionalProperties = false, properties = new { exitCode = new { type = "integer" }, stdout = new { type = "string" }, stderr = new { type = "string" }, durationMs = new { type = "integer" }, truncated = new { type = "boolean" }, artifact = new { type = new[] { "string", "null" } } } });
         internal string Result(IToolOperations ledger, string run, string call)
         {
             var truncated = Stdout.Length + Stderr.Length > 1024;

@@ -59,7 +59,7 @@ public abstract class CallableModelActivity : ModuleActivity
                     AIFunctionFactory.CreateDeclaration(
                         target.Name,
                         target.Description,
-                        target.Input.ToolParameters(),
+                        ModelParameters(target.Input, row.ArgumentsFor(grant)),
                         JsonSerializer.SerializeToElement(target.Output.Schema())
                     )
                 );
@@ -119,6 +119,8 @@ public abstract class CallableModelActivity : ModuleActivity
             await Follow(c, row, text, ["done"]);
             return;
         }
+        if (row.Kind == "Inference" && pending.Length > 1 && catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(run)))
+            throw new InvalidDataException("inference_requires_single_call") { Data = { ["xin.diagnostic"] = "call_count" } };
         if (checkpoint != null)
             catalog.Secrets.Reject(checkpoint);
         if (checkpoint != null && System.Text.Encoding.UTF8.GetByteCount(checkpoint) > 65536)
@@ -132,6 +134,18 @@ public abstract class CallableModelActivity : ModuleActivity
                 )
                     throw new InvalidDataException("unexpected_tool_call");
                 var args = JsonSerializer.SerializeToElement(call.Arguments);
+                if (row.ArgumentsFor(target.Binding) is { } bound)
+                {
+                    var db = c.GetRequiredService<IBlockState>();
+                    var typed = new TypedWorkflow(catalog.DesignFor(db.BlockVersion(run))!, catalog);
+                    var values = db.BlockValues(run);
+                    var fields = args.Deserialize<Dictionary<string, JsonElement>>() ?? throw new InvalidDataException("invalid_tool_arguments");
+                    if (bound.Keys.Any(fields.ContainsKey))
+                        throw new InvalidDataException("workflow_bound_argument");
+                    foreach (var (key, binding) in bound)
+                        fields.Add(key, typed.Resolve(binding, values));
+                    args = JsonSerializer.SerializeToElement(fields);
+                }
                 return new WorkflowCall(
                     round + "/" + call.CallId,
                     target.Binding,
@@ -146,19 +160,52 @@ public abstract class CallableModelActivity : ModuleActivity
         c.CreateBookmark(new CreateBookmarkArgs { BookmarkId = bookmark, Callback = ResumeTools });
     }
 
+    private static JsonElement ModelParameters(CallValue input, Dictionary<string, ValueBinding>? bound)
+    {
+        var parameters = input.ToolParameters();
+        if (bound == null) return parameters;
+        var schema = System.Text.Json.Nodes.JsonNode.Parse(parameters.GetRawText())!.AsObject();
+        if (schema["enum"] != null) throw new InvalidDataException("Cannot project enumerated objects.");
+        foreach (var key in bound.Keys) schema["properties"]!.AsObject().Remove(key);
+        if (schema["required"] is System.Text.Json.Nodes.JsonArray required)
+            for (int i = required.Count - 1; i >= 0; i--)
+                if (bound.ContainsKey(required[i]!.GetValue<string>())) required.RemoveAt(i);
+        return JsonSerializer.SerializeToElement(schema);
+    }
+
     private async ValueTask ResumeTools(ActivityExecutionContext c)
     {
         var row = Row(c);
         var calls = c.GetRequiredService<IWorkflowInvocations>();
         var receipts = calls.Consume(c.ExecutionRunId(), c.Id);
+        if (row.Routes.Any(r => r.Id == "failed") && receipts.Any(r => r.InvalidOutput || r.State == "failed") &&
+            receipts.All(r => r.State is "completed" or "failed") && c.GetRequiredService<Catalog>().UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
+        {
+            await Fail(c, row, "child_failed", "child_failed");
+            return;
+        }
         if (receipts.Count == 0 || receipts.Any(r => r.InvalidOutput || r.State is "uncertain" or "interrupted"))
             throw new InvalidDataException("workflow_tool_integrity_failure");
         try
         {
+            if (receipts.Any(r => r.State == "cancelled")) { await Fail(c, row, "child_cancelled"); return; }
             if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Agent" && r.State == "failed")))
                 throw new InvalidDataException("workflow_tool_failed");
             if (row.Kind == "Inference")
             {
+                var catalog = c.GetRequiredService<Catalog>();
+                if (catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
+                {
+                    if (receipts is not [var receipt] || !catalog.TryCallable(receipt.Binding, out var target))
+                        throw new InvalidDataException("invalid_inference_receipt");
+                    var value = JsonSerializer.SerializeToElement(target.Output.Decode(receipt.Output!));
+                    var response = row.ResponseSchema == null
+                        ? value.ValueKind == JsonValueKind.String ? value.GetString()! : throw new InvalidDataException("expected_string_response")
+                        : value.GetRawText();
+                    c.GetRequiredService<WorkflowModel>().ValidateResult(row, response);
+                    await Follow(c, row, response, ["done"]);
+                    return;
+                }
                 var output =
                     receipts.Count == 1
                         ? receipts[0].Output!
@@ -190,7 +237,7 @@ public abstract class CallableModelActivity : ModuleActivity
                 && !c.CancellationToken.IsCancellationRequested
             )
         {
-            await Fail(c, row, e.GetType().Name);
+            await Fail(c, row, e.GetType().Name, e.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed", e.Data["xin.diagnostic"] as string);
         }
     }
 

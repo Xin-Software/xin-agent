@@ -43,7 +43,53 @@ public sealed class CheckManifest : ModuleActivity
     }
 }
 
-internal sealed class ManifestModule(bool grant) : IXinModule, IConfigurableModule
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class PositiveCount : ModuleActivity<int, bool>
+{
+    protected override ValueTask<(bool Result, string Outcome)> Evaluate(ActivityExecutionContext context, int input) =>
+        ValueTask.FromResult((input > 0, "Done"));
+}
+
+public enum Severity { Info, Warning }
+public sealed record Finding(Severity Severity, string Message);
+public sealed class ReviewBatch
+{
+    public required Finding[] Findings { get; init; }
+    [Range(1, 10)]
+    public int? Limit { get; init; }
+    public List<string>? Tags { get; init; }
+}
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class CountFindings : ModuleActivity<ReviewBatch, int>
+{
+    protected override ValueTask<(int Result, string Outcome)> Evaluate(ActivityExecutionContext context, ReviewBatch input) =>
+        input.Limit is { } limit && input.Findings.Length > limit
+            ? throw new InvalidDataException("Batch exceeds configured limit.")
+            : ValueTask.FromResult((input.Findings.Length, "Done"));
+}
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class UnsupportedDate : ModuleActivity<DateTime, bool>
+{
+    protected override ValueTask<(bool Result, string Outcome)> Evaluate(ActivityExecutionContext context, DateTime input) =>
+        ValueTask.FromResult((true, "Done"));
+}
+
+public sealed record ValidatedLabel([property: MinLength(2)] string Label);
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class CheckLabel : ModuleActivity<ValidatedLabel, bool>
+{
+    protected override ValueTask<(bool Result, string Outcome)> Evaluate(ActivityExecutionContext context, ValidatedLabel input) =>
+        ValueTask.FromResult((true, "Done"));
+}
+
+internal sealed class ManifestModule(bool grant, bool unsupported = false, bool unsupportedAttribute = false) : IXinModule, IConfigurableModule
 {
     public string Section => "manifest";
     public IReadOnlyDictionary<string, ModuleSetting> Settings { get; } = new Dictionary<string, ModuleSetting>
@@ -57,6 +103,12 @@ internal sealed class ManifestModule(bool grant) : IXinModule, IConfigurableModu
             catalog.AddResource(new Resource("validator", "artifact-manifest", 1, "v1", "Validate artifact manifests"));
     }
 
-    public void RegisterActivities(Elsa.Features.Services.IModule elsa) =>
+    public void RegisterActivities(Elsa.Features.Services.IModule elsa)
+    {
+        if (unsupportedAttribute) elsa.AddAuthorableActivity<CheckLabel>();
+        if (unsupported) elsa.AddAuthorableActivity<UnsupportedDate>();
+        elsa.AddAuthorableActivity<PositiveCount>();
+        elsa.AddAuthorableActivity<CountFindings>();
         elsa.AddAuthorableActivity<CheckManifest>("validator", "artifact-manifest");
+    }
 }

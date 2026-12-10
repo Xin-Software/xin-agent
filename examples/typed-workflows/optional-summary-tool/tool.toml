@@ -1,0 +1,24 @@
+schema_version = 1
+
+[tool]
+name = "optional_summary"
+description = "Return a summary when the supplied description has text."
+version = "1"
+
+[execution]
+executable = "python3"
+script = "summary.py"
+arguments = ["-I", "summary.py"]
+protocol = "json-stdio"
+
+[permissions]
+workspace = "none"
+network = "none"
+
+[input]
+type = "object"
+properties = { description = "string" }
+
+[output]
+type = "schema"
+contract = { type = "object", properties = { summary = { type = ["string", "null"] } }, additionalProperties = false }

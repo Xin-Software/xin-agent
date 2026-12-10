@@ -82,7 +82,9 @@
               {{ if .actions }}<details><summary>{{ .lastAction }}</summary><ul>
                 {{ range .actions }}<li>{{ . }}</li>{{ end }}
               </ul></details>{{ end }}
-              {{ if .result }}
+              {{ if .hasTypedResult }}
+                <pre>{{ pretty .result }}</pre>
+              {{ else if .result }}
                 <div class="markdown" hx-disable>{{ markdown .result }}</div>
               {{ end }}<a href="{{ $.Base }}/executions?id={{ .runId }}"
                 >{{ .state }} · Execution details →</a
@@ -112,6 +114,9 @@
             <div data-tool-inputs="{{ pretty .TestTool.capabilities.inputSchema }}"></div>
             <label>Tool arguments<textarea required name="prompt">{}</textarea></label>
             <p>This test executes {{ .TestTool.id }} with your grants and can perform real actions.</p><button>Run tool test</button>
+          {{ else if $entry.inputSchema }}
+            <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty $entry.inputSchema }}"></div>
+            <button class="primary">Start workflow</button>
           {{ else if or (not $entry) (eq $entry.kind "Text input") }}
             <label
               >{{ or $entry.text "Message" }}<textarea
@@ -191,7 +196,10 @@
                 type="hidden"
                 name="kind"
                 value="{{ .kind }}"
-              />{{ if .options }}
+              />{{ if .responseSchema }}
+                <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty .responseSchema }}"></div>
+                <button>Submit answer</button>
+              {{ else if .options }}
                 {{ range .options }}
                   <button name="answer" value="{{ . }}">{{ . }}</button>
                 {{ end }}
@@ -243,10 +251,10 @@
         {{ range .Visits }}
           <details id="visit-{{ .visit }}" data-block="{{ .block }}">
             <summary>{{ .title }} · Visit {{ .number }}</summary>
-            {{ if ne .input nil }}<h4>Resolved input</h4><pre><code>{{ .input }}</code></pre>{{ end }}
-            {{ if ne .operand nil }}<h4>Comparison operand</h4><pre><code>{{ .operand }}</code></pre>{{ end }}
+            {{ if and .typed .hasInput }}<h4>Resolved input</h4><pre><code>{{ pretty .input }}</code></pre>{{ else if ne .input nil }}<h4>Resolved input</h4><pre><code>{{ .input }}</code></pre>{{ end }}
+            {{ if and .typed .hasOperand }}<h4>Comparison operand</h4><pre><code>{{ pretty .operand }}</code></pre>{{ else if ne .operand nil }}<h4>Comparison operand</h4><pre><code>{{ .operand }}</code></pre>{{ end }}
             <h4>Output</h4>
-            {{ if ne .output nil }}<pre><code>{{ .output }}</code></pre>{{ else }}<p>No output recorded.</p>{{ end }}
+            {{ if and .typed .hasOutput }}<pre><code>{{ pretty .output }}</code></pre>{{ else if ne .output nil }}<pre><code>{{ .output }}</code></pre>{{ else }}<p>No output recorded.</p>{{ end }}
           </details>
         {{ else }}
           <p>No authored block visits recorded.</p>
@@ -286,7 +294,9 @@
           {{ .Usage.calls }} calls · {{ .Usage.reportedInput }} input tokens ·
           {{ .Usage.reportedOutput }} output tokens
         </p>
-        {{ if .Detail.result }}
+        {{ if .Detail.hasTypedResult }}
+          <h3>Result</h3><pre>{{ pretty .Detail.result }}</pre>
+        {{ else if .Detail.result }}
           <h3>Result</h3>
           <div class="markdown" hx-disable>{{ markdown .Detail.result }}</div>
         {{ end }}
@@ -342,6 +352,9 @@
     {{ range .ResourceTabs }}<a href="{{ $.Base }}/resources?type={{ .Kind }}" {{ if eq .Kind $.ResourceType }}aria-current="page"{{ end }}>{{ .Label }}</a>{{ end }}
   </nav>
   {{ end }}
+  {{ if and (eq .Role "operator") (eq .ResourceType "type") }}
+    <section class="panelbox" data-type-admin></section>
+  {{ end }}
   {{ if and .ToolRegistration (eq .ResourceType "tool") }}
     {{ if eq .Role "operator" }}
       {{ if .Notice }}<p role="status">{{ .Notice }}</p>{{ end }}
@@ -369,7 +382,7 @@
         placeholder="Filter by name or description" /></label>{{ end }}
     <div class="resource-grid">{{ range .Items }}
       <article class="item" data-filter-item>
-        <h3>{{ .id }}</h3>
+        <h3>{{ .id }}{{ if eq $.ResourceType "type" }} · revision {{ .revision }}{{ if .retired }} · retired{{ end }}{{ end }}</h3>
         <p>{{ .description }}</p>
         {{ if .capabilities }}<details><summary>Capability details</summary><pre>{{ pretty .capabilities }}</pre></details>{{ end }}
         {{ if .testBinding }}

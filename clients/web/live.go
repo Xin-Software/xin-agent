@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Xin-Software/xin-agent/clients/web/internal/protocol"
@@ -32,7 +33,9 @@ func (a *app) editorRPC(w http.ResponseWriter, r *http.Request) {
 		}
 	case "models":
 		m = "models/list"
-	case "get", "list", "save", "check", "try", "publish", "revision":
+	case "type-dependencies", "type-list", "type-validate", "type-register", "type-retire":
+		m = strings.Replace(op, "-", "/", 1)
+	case "bindings", "contracts", "get", "list", "save", "check", "try", "publish", "revision":
 		if r.PathValue("role") != "operator" || !slices.Contains(s.Caps.Features, "workflow-authoring") {
 			http.Error(w, "Workflow authoring requires operator access and a compatible server.", 403)
 			return

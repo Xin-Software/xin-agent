@@ -48,8 +48,9 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
         if (row.Provider != null)
         {
             var db = context.GetRequiredService<IBlockState>();
-            var values = db.BlockValues(run);
-            string Expand(string value) => WorkflowBlock.Expand(value, values, row.Id);
+            var typed = catalog.UsesTypedData(db.BlockVersion(run));
+            var values = typed ? null : db.BlockValues(run);
+            string Expand(string value) => values == null ? value : WorkflowBlock.Expand(value, values, row.Id);
             var provider = Expand(row.Provider);
             var model = Expand(row.Model);
             var reasoning = row.ReasoningEffort == null ? null : Expand(row.ReasoningEffort);
@@ -59,6 +60,9 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
             catalog.Secrets.Reject(model);
             try
             {
+                if (typed && catalog.Resources.FirstOrDefault(r => r.Type == "provider" && r.Id == provider)?.Capabilities is IWorkflowResourceValidation capabilities &&
+                    capabilities.Validate(row with { Provider = provider, Model = model, ReasoningEffort = reasoning }) != null)
+                    throw new InvalidDataException("invalid_model_settings");
                 var client = connections.Open(provider, model, output, size, reasoning, row.Temperature, row.ProviderOptions, run, resources, accounting, revision =>
             {
                 var binding = new { provider, model, revision, maxOutputTokens = output, contextBytes = size, reasoning, row.Temperature, row.ProviderOptions };
@@ -73,6 +77,7 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
                     if (!connections.Streaming(provider, model)) { client.Dispose(); throw new InvalidDataException("streaming_unavailable"); }
                     client.Previews = catalog.Previews;
                 }
+                if (row.ResponseSchema != null && connections.NativeSchema(provider, model)) client.ResponseSchema = row.ResponseSchema;
                 client.CompactHistory = row.History && row.ContextBytes.HasValue;
                 return client;
             }
@@ -85,6 +90,13 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
         }
         var alias =
             row.Model == "session.model" ? sessions.SessionModel(run)?.Id ?? "default" : row.Model;
+        if (row.InferenceSettings?.ContainsKey("model") == true)
+        {
+            var graph = catalog.DesignFor(context.GetRequiredService<IBlockState>().BlockVersion(run))!;
+            if (!catalog.Models.Any(profile => profile.Id == alias && WorkflowDesign.ModelAllowed(profile, graph.Id)))
+                throw new InvalidDataException("model_profile_unavailable");
+            resources.DemandResource(run, "model", alias);
+        }
         return models.Resolve(alias).Open(run, resources, accounting);
     }
 
@@ -95,6 +107,8 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
                 "\nReturn a JSON object with these field types: "
                 + JsonSerializer.Serialize(row.Schema);
         var messages = new List<ChatMessage>();
+        if (row.ResponseSchema is { } contract)
+            messages.Add(new(ChatRole.System, "Return a JSON value matching this schema: " + contract.GetRawText()));
         foreach (var id in row.Skills ?? [])
         {
             resources.DemandResource(run, "skill", id);

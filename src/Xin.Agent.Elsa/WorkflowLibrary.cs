@@ -322,6 +322,70 @@ public sealed class WorkflowLibrary(
         try
         {
             await Refresh();
+            if (action is "bindings" or "contracts")
+            {
+                Fields.Object(p, "design", "activity", "schema", "after", "outcome");
+                var graph = p.GetProperty("design").Deserialize<WorkflowDesign>(WorkflowDesign.Json);
+                if (graph?.Data == null || graph.Rows is not { Length: > 0 and <= 64 } || graph.Rows.Any(r => r == null || r.Routes == null) ||
+                    graph.Rows.Select(r => r.Id).Distinct().Count() != graph.Rows.Length)
+                    throw new ApiError(422, "invalid_typed_design");
+                try
+                {
+                    graph = graph.PinTypes(catalog);
+                    var activity = Fields.Text(p, "activity", 64);
+                    var selected = graph.Rows.SingleOrDefault(r => r.Id == activity) ?? throw new ApiError(422, "unknown_activity");
+                    var typedWorkflow = new TypedWorkflow(graph, catalog);
+                    var allowed = catalog.DiscoverTools(owner).Select(t => t.Id).ToHashSet();
+                    foreach (var r in graph.Rows)
+                        if (catalog.PinTool(r) is { } tool && !allowed.Contains(tool.Binding))
+                            throw new ApiError(403, "tool_unavailable");
+                    if (action == "contracts")
+                    {
+                        var descriptor = catalog.Activities[selected.Kind];
+                        var left = selected.Kind == "Condition" && selected.Value?.Source is { Length: > 0 } key ? typedWorkflow.SourceSchema(key) : null;
+                        return new
+                        {
+                            input = left != null && left.Type is not ("object" or "array") ? TypedWorkflow.Comparison(left).Document : typedWorkflow.Input(selected)?.Document,
+                            operators = left == null ? null : TypedWorkflow.Operators(left),
+                            output = typedWorkflow.Output(selected).Document,
+                            configuration = descriptor.Configuration,
+                            failure = TypedWorkflow.Failure.Document,
+                            inferenceSettings = selected.Kind is "Agent" or "Inference" ? TypedWorkflow.Settings.ToDictionary(k => k.Key, k => k.Value.Document) : null,
+                            outcomes = (descriptor.DynamicExits ? selected.Routes.Select(e => e.Id) : descriptor.Exits).Append("failed").Distinct()
+                        };
+                    }
+                    var destination = ValueSchema.Compile(p.GetProperty("schema"), NamedTypes.Definitions(catalog.Types, graph.LocalTypes));
+                    var bindings = new List<object>();
+                    void Add(string name, ValueSchema source)
+                    {
+                        if (bindings.Count >= 512) return;
+                        bindings.Add(new { source = name, schema = source.Document, compatible = source.AssignableTo(destination) });
+                        if (source.Document.TryGetProperty("properties", out var properties))
+                            foreach (var property in properties.EnumerateObject())
+                                if (source.Property(property.Name) is { } child) Add(name + "." + property.Name, child);
+                    }
+                    var keys = graph.Rows.Select(r => r.Id).ToHashSet();
+                    if (graph.Callable != null) Add("input", ValueSchema.Compile(JsonSerializer.SerializeToElement(graph.Callable.Input.Schema())));
+                    HashSet<string> available = [];
+                    if (keys.Contains(graph.Start) && graph.Rows.All(r => r.Routes.All(e => e != null && (e.To == "$finish" || keys.Contains(e.To!)))))
+                        WorkflowConnections.Validate(graph, catalog, (r, before) =>
+                        {
+                            if (r.Id == activity) available.UnionWith(before);
+                        }).ToArray();
+                    if (p.TryGetProperty("after", out var after) && after.ValueKind == JsonValueKind.True && activity != null)
+                    {
+                        var outcome = Fields.Text(p, "outcome", 64);
+                        if (outcome != null && !selected.Routes.Any(route => route.Id == outcome)) throw new ApiError(422, "unknown_outcome");
+                        available = TypedWorkflow.OnOutcome(selected, outcome ?? "done", available);
+                    }
+                    foreach (var v in graph.Data!.Variables)
+                        if (available.Contains(v.Key) || v.InitialValue.ValueKind != JsonValueKind.Undefined) Add(v.Key, ValueSchema.Compile(v.Schema));
+                    foreach (var r in graph.Rows.Where(r => available.Contains(r.Id))) Add(r.Id, typedWorkflow.Output(r));
+                    foreach (var r in graph.Rows.Where(r => available.Contains("failure." + r.Id))) Add("failure." + r.Id, TypedWorkflow.Failure);
+                    return bindings;
+                }
+                catch (InvalidDataException e) { throw new ApiError(422, e.Message); }
+            }
             if (action == "list")
                 return new
                 {
@@ -331,11 +395,13 @@ public sealed class WorkflowLibrary(
                     providers = catalog.Discover(owner).Where(r => r.Type == "provider" && r.Capabilities != null),
                     models = catalog.Models,
                     assistantPreviews = true,
+                    dataVersion = 2,
+                    types = catalog.Types,
                     toolDescriptors = catalog.DiscoverTools(owner),
                     tools = catalog.ActiveToolGrants.Where(t => catalog.TryCallable(t, out var target)
                         ? catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version
                         : catalog.Permits(owner, t.StartsWith("command:", StringComparison.Ordinal) ? "command/" + t[8..] : "tool/" + t)),
-                    callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Output, c.Grants }),
+                    callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Output, inputSchema = c.Input.Schema(), c.Grants }),
                     callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output.Schema()),
                     resources = catalog.Discover(owner).Select(r => r.Type + "/" + r.Id),
                 };
@@ -400,6 +466,10 @@ public sealed class WorkflowLibrary(
             if (action == "save")
             {
                 var data = p.GetProperty("design");
+                var previous = draft?.Design.Deserialize<WorkflowDesign>(WorkflowDesign.Json) ?? catalog.DesignFor(active);
+                if ((previous?.Data != null || previous?.LocalTypes != null || previous?.Callable?.Output?.Contract != null ||
+                    previous?.Callable?.Input?.Contract != null) && Fields.Number(p, "dataVersion", 0) != 2)
+                    throw new ApiError(409, "typed_workflow_editor_required");
                 var graph =
                     data.Deserialize<WorkflowDesign>(WorkflowDesign.Json)
                     ?? throw new ApiError(422, "invalid_draft");

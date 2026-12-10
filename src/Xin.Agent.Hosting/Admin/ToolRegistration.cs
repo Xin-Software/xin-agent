@@ -24,7 +24,7 @@ internal sealed class ToolRegistration(string state, Catalog catalog)
             throw new ApiError(409, "Registered tools require Bubblewrap, prlimit and a non-root service account.");
         try
         {
-            var snapshot = ToolPackage.FromUpload(manifest, filename, implementation);
+            var snapshot = ToolPackage.Pin(ToolPackage.FromUpload(manifest, filename, implementation), catalog.Types);
             using var slot = new SemaphoreSlim(1);
             var tool = new ToolPackage(snapshot, catalog.Secrets, slot);
             var resource = tool.Resource;

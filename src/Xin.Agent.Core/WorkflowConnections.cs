@@ -2,7 +2,7 @@ namespace Xin.Agent.Core;
 
 internal static class WorkflowConnections
 {
-    internal static IEnumerable<string> Validate(WorkflowDesign graph, Catalog catalog)
+    internal static IEnumerable<string> Validate(WorkflowDesign graph, Catalog catalog, Action<WorkflowRow, HashSet<string>>? inspect = null)
     {
         var rows = graph.Rows.ToDictionary(r => r.Id);
         var forward = graph.Rows.ToDictionary(
@@ -29,6 +29,8 @@ internal static class WorkflowConnections
                 graph.Rows.Where(r => r.Kind == "Set variable").Select(r => r.VariableKey())
             )
             .ToHashSet();
+        facts.UnionWith(graph.Data?.Variables.Select(v => v.Key) ?? []);
+        if (graph.Data != null) facts.UnionWith(rows.Keys.Select(id => "failure." + id));
         var before = rows.Keys.ToDictionary(
             id => id,
             id => id == graph.Start ? new HashSet<string>() : facts.ToHashSet()
@@ -36,6 +38,7 @@ internal static class WorkflowConnections
         var after = rows.Keys.ToDictionary(id => id, id => facts.ToHashSet());
         var groups = new Dictionary<string, List<string[]>>();
         Dictionary<string, List<HashSet<string>>> arms = [];
+        Dictionary<string, List<HashSet<string>>> concurrent = [];
         foreach (var fork in graph.Rows.Where(r => r.Kind == "Parallel"))
         {
             var forkRoutes = fork.Routes.Where(r => r.Id != "failed").ToArray();
@@ -43,6 +46,7 @@ internal static class WorkflowConnections
                 .Select(r => r.To == "$finish" ? [] : Reach(r.To!, fork.Id))
                 .ToList();
             arms[fork.Id] = branches;
+            concurrent[fork.Id] = branches;
             foreach (
                 var join in rows.Keys.Where(id =>
                     predecessors[id].Length > 1
@@ -80,8 +84,14 @@ internal static class WorkflowConnections
                 if (
                     incoming.All(g => g.Length > 0)
                     && incoming.SelectMany(g => g).Distinct().Count() == predecessors[join].Length
+                    && (graph.Data == null || incoming.Sum(group => group.Length) == predecessors[join].Length)
                 )
+                {
                     groups[join] = incoming;
+                    var untilJoin = forkRoutes.Select(r => Reach(r.To!, join)).ToList();
+                    if (untilJoin.Sum(a => a.Count) < concurrent[fork.Id].Sum(a => a.Count))
+                        concurrent[fork.Id] = untilJoin;
+                }
             }
         }
         var sessionKeys = graph.Rows.Where(r => r.Kind == "Set variable" && r.VariableScope == "session")
@@ -101,13 +111,23 @@ internal static class WorkflowConnections
                     {
                         if (group.Length == 0)
                             continue;
-                        var common = after[group[0]].ToHashSet();
+                        HashSet<string> Incoming(string id)
+                        {
+                            if (graph.Data == null) return after[id];
+                            var edges = rows[id].Routes.Where(e => e.To == row.Id).Select(e => TypedWorkflow.OnOutcome(rows[id], e.Id, before[id])).ToArray();
+                            var intersection = edges[0];
+                            foreach (var edge in edges.Skip(1)) intersection.IntersectWith(edge);
+                            return intersection;
+                        }
+                        var common = Incoming(group[0]).ToHashSet();
                         foreach (var id in group.Skip(1))
-                            common.IntersectWith(after[id]);
+                            common.IntersectWith(Incoming(id));
                         available.UnionWith(common);
                     }
                 }
-                available.UnionWith(sessionKeys);
+                if (graph.Data == null) available.UnionWith(sessionKeys);
+                else available.UnionWith(graph.Data.Variables.Where(v => v.InitialValue.ValueKind != System.Text.Json.JsonValueKind.Undefined).Select(v => v.Key));
+                if (!before[row.Id].SetEquals(available)) changed = true;
                 before[row.Id] = available;
                 var produced = available.ToHashSet();
                 produced.Add(row.Id);
@@ -123,6 +143,7 @@ internal static class WorkflowConnections
         List<string> errors = [];
         foreach (var row in graph.Rows)
         {
+            inspect?.Invoke(row, before[row.Id]);
             void Check(string? template, HashSet<string> available)
             {
                 foreach (
@@ -155,6 +176,12 @@ internal static class WorkflowConnections
                         errors.Add($"{row.Id} · {source.Title} has no declared field {field}.");
                 }
             }
+            if (graph.Data != null)
+            {
+                try { new TypedWorkflow(graph, catalog).Check(row, before[row.Id]); }
+                catch (InvalidDataException e) { errors.Add($"{row.Id} · {e.Message}"); }
+                continue;
+            }
             Check(row.Text, before[row.Id]);
             Check(row.Provider, before[row.Id]);
             Check(row.Model, before[row.Id]);
@@ -163,8 +190,28 @@ internal static class WorkflowConnections
             foreach (var edge in row.Routes)
                 Check(edge.Value, after[row.Id]);
         }
-        foreach (var branches in arms.Values)
+        foreach (var (forkId, branches) in arms)
         {
+            if (graph.Data != null)
+            {
+                var parallelRows = concurrent[forkId].Select(branch => branch.Select(id => rows[id]).ToArray()).ToArray();
+                for (var i = 0; i < parallelRows.Length; i++)
+                {
+                    var writes = parallelRows[i].Where(r => r.Kind == "Set variable").Select(r => r.VariableKey()).ToHashSet();
+                    foreach (var other in parallelRows.Where((_, index) => index != i).SelectMany(r => r))
+                    {
+                        var bindings = other.Routes.Select(e => e.Return).Append(other.Value).Append(other.Right)
+                            .Concat(other.ToolArguments?.Values.OfType<Dictionary<string, ValueBinding>>().SelectMany(args => args.Values) ?? Enumerable.Empty<ValueBinding>())
+                            .Concat(other.BoundArguments?.Values ?? Enumerable.Empty<ValueBinding>())
+                            .Concat(other.InferenceSettings?.Values ?? Enumerable.Empty<ValueBinding>());
+                        if (WorkflowDesign.Human(other.Kind) && other.Value == null)
+                            bindings = bindings.Append(new ValueBinding("template", System.Text.Json.JsonSerializer.SerializeToElement(other.Text)));
+                        var reads = bindings.OfType<ValueBinding>().SelectMany(b => b.Sources());
+                        if (writes.Contains(other.VariableKey()) || reads.Any(read => writes.Any(key => read == key || read.StartsWith(key + ".", StringComparison.Ordinal))))
+                            errors.Add($"{other.Id} · Concurrent branches access the same variable while one branch writes it.");
+                    }
+                }
+            }
             // A return reached after convergence belongs to the common continuation.
             var owners = new HashSet<int>();
             for (var i = 0; i < branches.Count; i++)
