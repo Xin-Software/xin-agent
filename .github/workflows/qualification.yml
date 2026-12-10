@@ -38,7 +38,7 @@ jobs:
           python-version: '3.12'
       - run: python3 -m pip install websocket-client==1.9.0 textual==8.2.8
       - name: Install isolated process tooling
-        run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap util-linux
+        run: bash .github/scripts/qualify-sandbox.sh
       - run: ./scripts/qualify.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -137,7 +137,7 @@ jobs:
       - name: Exercise packaged applications in Chromium
         run: |
           set -eu
-          sudo apt-get update -qq && sudo apt-get install -y bubblewrap util-linux
+          bash .github/scripts/qualify-sandbox.sh
           pip install playwright==1.59.0
           playwright install --with-deps chromium
           tar xzf server-release/v*/xin-agent-ai-*-linux-x64.tar.gz -C "$RUNNER_TEMP"
