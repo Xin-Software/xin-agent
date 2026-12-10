@@ -455,7 +455,7 @@ export async function editor(root, base) {
     const result = await rpc(base, action, validated);
     if (action === "try")
       location.assign(
-        base + "/conversations?id=" + encodeURIComponent(result.sessionId),
+        base + "/sessions?id=" + encodeURIComponent(result.sessionId),
       );
     else {
       if (dirty) {
@@ -483,9 +483,57 @@ export async function editor(root, base) {
       button("Validate", () => review("check")),
       button("Test", () => review("try")),
       button("Publish", () => review("publish")),
+      ...(graph.descriptors.has("Set variable") ? [button("Variables", variables)] : []),
       button("Contract", contract),
       button("History", history),
     );
+  }
+  const scopeOptions = [["Run", "run"], ["Session", "session"]];
+  const variableBinding = (row) => "{{vars." + (row.variableScope === "session" ? "session." : "") + row.variable + "}}";
+  function variables() {
+    panel.replaceChildren(el("h2", "Workflow variables"));
+    const assignments = graph.document.rows.filter((row) => row.kind === "Set variable");
+    const scoped = graph.descriptors.get("Set variable").fields.includes("variableScope");
+    const bindings = new Map(assignments.filter(row => row.variable).map(row => [variableBinding(row), row]));
+    for (const [binding, assignment] of bindings) {
+      const key = assignment.variable;
+      const section = group(panel, scoped ? key + (assignment.variableScope === "session" ? " · Session" : " · Run") : key);
+      section.append(button("Add increment block", () => {
+        const row = graph.add("Set variable");
+        if (assignment.variableScope === "session") row.variableScope = "session";
+        Object.assign(row, { title: "Increment " + key, variable: key, op: "add", text: "1" });
+        changed();
+        paint();
+        select(row.id);
+        feedback("Connect this block where " + key + " should increase.");
+      }));
+      for (const row of assignments.filter((row) => variableBinding(row) === binding))
+        section.append(button("Edit " + row.title, () => select(row.id)));
+    }
+    for (const row of assignments.filter((row) => !row.variable))
+      panel.append(button(row.title, () => select(row.id)));
+    panel.append(el("p", "Select a variable above to edit an assignment or add an increment. Connect each block where its change should take effect."));
+    const name = field(panel, "New variable name", "", () => {});
+    name.maxLength = 64;
+    let scope = "run";
+    if (scoped) field(panel, "Scope", scope, v => { scope = v; }, { options: scopeOptions });
+    const value = field(panel, "Initial value", "", () => {}, { type: "long" });
+    panel.append(button("Add variable", () => {
+      const key = name.value.trim();
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(key))
+        throw Error("Use 1–64 letters, digits, underscores or hyphens for the variable name.");
+      if (assignments.some((row) => row.variable === key && (row.variableScope || "run") === scope))
+        throw Error("This variable already exists. Select its assignment above to edit it.");
+      const row = graph.add("Set variable");
+      if (scope === "session") row.variableScope = "session";
+      Object.assign(row, { title: "Set " + key, variable: key, text: value.value });
+      changed();
+      paint();
+      select(row.id);
+      feedback(graph.document.start === row.id
+        ? "Variable added as the entry block. Choose its next destination."
+        : "Variable block added. Connect an upstream outcome to it and choose its next destination.");
+    }));
   }
   function history() {
     panel.replaceChildren(el("h2", "Revision history"));
@@ -669,14 +717,36 @@ export async function editor(root, base) {
       ...graph.document.rows.flatMap((x) => [
         "{{" + x.id + ".result}}",
         ...Object.keys(x.schema || {}).map((k) => "{{" + x.id + "." + k + "}}"),
-        ...(x.variable ? ["{{vars." + x.variable + "}}"] : []),
+        ...(x.variable ? [variableBinding(x)] : []),
       ]),
     ];
     const fields = d?.fields || [];
+    if (fields.includes("variable")) {
+      if (fields.includes("variableScope")) {
+        field(panel, "Scope", r.variableScope || "run", v => {
+          set("variableScope", v === "session" ? v : "");
+          inspect();
+        }, { options: scopeOptions });
+        if (r.variableScope === "session")
+          panel.append(el("p", "A successful turn saves this value for the next turn in this session. Set value replaces it each time the block runs."));
+      }
+      field(panel, "Variable name", r.variable, (v) => set("variable", v), {
+        list: [...new Set(graph.document.rows.map((row) => row.variable).filter(Boolean))],
+      });
+      field(panel, "Operation", r.op, (v) => {
+        set("op", v);
+        inspect();
+      }, { options: [["Set value", "set"], ["Add to current value", "add"]] });
+      if (r.op === "add")
+        panel.append(el("p", "Enter 1 to increment by one each time this block runs. An unset variable starts at zero."));
+    }
     if (fields.includes("text")) {
+      const combine = r.kind === "Coalesce";
+      if (combine)
+        panel.append(el("p", "Insert named outputs or variables in the order you want them to appear. Include any labels and spacing in the combined text."));
       const t = field(
         panel,
-        "Prompt or value",
+        fields.includes("variable") ? (r.op === "add" ? "Amount to add" : "New value") : combine ? "Combined output" : "Prompt or value",
         r.text,
         (v) => {
           r.text = v;
@@ -695,17 +765,20 @@ export async function editor(root, base) {
             changed();
           }
         },
-        { options: [["Choose a binding", ""], ...refs] },
+        { options: [["Choose a binding", ""], ...(combine
+          ? [...new Set(refs)].filter(ref => ref !== "{{input}}" && !ref.startsWith("{{" + r.id + ".")).map(ref => {
+              const source = graph.row(ref.slice(2).split(".")[0]);
+              return source ? [source.title + " · " + ref, ref] : ref;
+            })
+          : refs)] },
       );
     }
-    if (fields.includes("op"))
+    if (fields.includes("op") && !fields.includes("variable"))
       field(panel, "Operation", r.op, (v) => set("op", v), {
-        options: fields.includes("variable")
-          ? ["set", "add"]
-          : ["equals", "greater", "atLeast"],
+        options: ["equals", "greater", "atLeast"],
       });
-    for (const k of ["variable", "operand"])
-      if (fields.includes(k)) field(panel, k, r[k], (v) => set(k, v));
+    if (fields.includes("operand"))
+      field(panel, "operand", r.operand, (v) => set("operand", v), { list: refs });
     if (fields.includes("model")) {
       field(
         panel,

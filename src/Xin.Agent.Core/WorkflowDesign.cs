@@ -35,8 +35,12 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasoningEffort = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Temperature = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Skills = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, JsonElement>? ProviderOptions = null
-);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, JsonElement>? ProviderOptions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VariableScope = null
+)
+{
+    internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
+}
 
 public sealed record WorkflowDesign(string Id, string Title, string Start, WorkflowRow[] Rows,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallableContract? Callable = null)
@@ -109,7 +113,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             }
             if (
                 row.Id == Start
-                && (catalog.Activities[row.Kind].Fields.Contains("model") || Binding.IsMatch(row.Text))
+                && (catalog.Activities[row.Kind].Fields.Contains("model") || Binding.Matches(row.Text).Any(m => !m.Value.StartsWith("{{vars.session.", StringComparison.Ordinal)))
             )
                 Error("Entry requires an upstream value.");
             if (catalog.Activities[row.Kind].Fields.Contains("model"))
@@ -156,6 +160,14 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 && (!Identifier(row.Variable) || row.Op is not ("set" or "add"))
             )
                 Error("Choose a variable and set or add.");
+            if (row.VariableScope != null && (row.Kind != "Set variable" || row.VariableScope is not ("run" or "session")))
+                Error("Choose Run or Session scope for a variable assignment.");
+            if (row.Kind == "Coalesce")
+            {
+                var inputs = Binding.Matches(row.Text);
+                if (inputs.Any(m => m.Groups[1].Value == "input") || inputs.Select(m => m.Value).Distinct().Count() < 2)
+                    Error("Choose at least two distinct named bindings for the combined output. A routed input is ambiguous here.");
+            }
             if (row.Kind == "Condition" && row.Op is not ("equals" or "greater" or "atLeast"))
                 Error("Choose a comparison.");
             if (

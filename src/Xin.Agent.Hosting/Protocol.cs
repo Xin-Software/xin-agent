@@ -17,7 +17,7 @@ public static class Protocol
     {
         protocolVersion = 1,
         workflows = Workflows(catalog),
-        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology" },
+        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts" },
         maxReplayPage = 64,
         maxSubscriptions = 4
     };
@@ -158,6 +158,8 @@ public static class Protocol
                 case "session/rename": Fields.Object(p, "sessionId", "title"); break;
                 case "session/archive": Fields.Object(p, "sessionId", "archived"); break;
                 case "usage/get": Fields.Object(p, "runId", "inclusive"); break;
+                case "execution/model-prompt": Fields.Object(p, "runId", "attemptId"); break;
+                case "execution/model-calls":
                 case "execution/topology":
                 case "execution/children":
                 case "execution/blocks":
@@ -246,6 +248,8 @@ public static class Protocol
                             })
                         }
                     };
+                case "execution/model-calls": return db.ModelCalls(owner, Id("runId"));
+                case "execution/model-prompt": return db.ModelPrompt(owner, Id("runId"), Id("attemptId"));
                 case "execution/blocks": return db.Visits(owner, Id("runId"));
                 case "execution/children": return db.Children(owner, Id("runId"));
                 case "usage/get": return db.GetUsage(owner, Id("runId"), !p.TryGetProperty("inclusive", out var inclusive) || inclusive.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiError(422, "invalid_inclusive") });

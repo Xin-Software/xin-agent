@@ -129,8 +129,14 @@ type page struct {
 	Profiles                                                        map[string]profile.Connection
 	Items, Workflows, Pending, Turns, Visits, Children, Journal     []M
 	Detail, Session, Usage                                          M
-	Editor                                                          bool
-	Stream, Run, Filter                                             string
+	ModelCalls                                                      []M
+	Prompt                                                          []struct {
+		Role, Text string
+		Data       *json.RawMessage
+	}
+	Attempt               string
+	PromptSupport, Editor bool
+	Stream, Run, Filter   string
 }
 type M = map[string]any
 

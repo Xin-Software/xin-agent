@@ -10,6 +10,9 @@ import (
 
 func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 	area := r.PathValue("area")
+	if area == "conversations" { // Support bookmarks from v0.4.0.
+		area = "sessions"
+	}
 	p := a.page(strings.Title(area))
 	p.Role = r.PathValue("role")
 	p.Base = "/s/" + r.PathValue("server") + "/" + p.Role
@@ -51,7 +54,7 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 			p.Editor = q.Has("id")
 			p.Heading = id
 		}
-	case "conversations":
+	case "sessions":
 		p.Archived = q.Get("archived") == "true"
 		call("session/list", M{"archived": p.Archived}, &p.Items)
 		call("workflow/list", nil, &p.Workflows)
@@ -75,6 +78,13 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 			call("execution/children", args, &p.Children)
 			call("usage/get", args, &p.Usage)
 			p.Run = id
+			p.PromptSupport = slices.Contains(s.Caps.Features, "model-prompts")
+			if p.PromptSupport {
+				call("execution/model-calls", args, &p.ModelCalls)
+				if p.Attempt = q.Get("attempt"); p.Attempt != "" {
+					call("execution/model-prompt", M{"runId": id, "attemptId": p.Attempt}, &p.Prompt)
+				}
+			}
 			after, _ := strconv.ParseInt(q.Get("after"), 10, 64)
 			call("execution/trace", M{"runId": id, "afterSequence": max(0, after)}, &p.Journal)
 			if live(text(p.Detail, "state")) {
@@ -103,7 +113,7 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if area == "executions" || area == "conversations" {
+	if area == "executions" || area == "sessions" {
 		p.Pending = nil
 		if p.Run != "" {
 			var pending []M
@@ -130,8 +140,9 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 	v := r.PostFormValue
 	id := v("id")
 	args := M{"sessionId": id}
-	dest := "conversations?id=" + url.QueryEscape(id)
+	dest := "sessions?id=" + url.QueryEscape(id)
 	method := r.PathValue("action")
+	returnRole := r.PathValue("role")
 	var result M
 	switch method {
 	case "start":
@@ -143,7 +154,7 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 	case "archive":
 		method = "session/archive"
 		args["archived"] = v("archive") == "true"
-		dest = "conversations"
+		dest = "sessions"
 	case "attach":
 		method = "session/attach"
 		args["name"] = v("name")
@@ -176,6 +187,15 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 		}
 		args = M{"interactionId": id, "expectedRevision": rev, "idempotencyKey": v("key"), "response": val}
 		dest = "interactions"
+		if session := v("session"); identifier.MatchString(session) {
+			dest = "sessions?id=" + url.QueryEscape(session)
+		} else if execution := v("execution"); identifier.MatchString(execution) {
+			dest = "executions?id=" + url.QueryEscape(execution)
+		}
+		// A runner can answer through an explicitly unlocked operator connection.
+		if v("returnRole") == "runner" {
+			returnRole = "runner"
+		}
 	default:
 		http.NotFound(w, r)
 		return
@@ -184,13 +204,13 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, e.Error(), 422)
 		return
 	}
-	base := "/s/" + r.PathValue("server") + "/" + r.PathValue("role") + "/"
+	base := "/s/" + r.PathValue("server") + "/" + returnRole + "/"
 	if method == "session/start" {
-		dest = "conversations?id=" + url.QueryEscape(text(result, "sessionId"))
+		dest = "sessions?id=" + url.QueryEscape(text(result, "sessionId"))
 	}
 	if dest == "" {
 		base = "/s/" + r.PathValue("server") + "/runner/"
-		dest = "conversations?id=" + url.QueryEscape(id)
+		dest = "sessions?id=" + url.QueryEscape(id)
 	}
 	http.Redirect(w, r, base+dest, 303)
 }

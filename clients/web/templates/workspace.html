@@ -1,4 +1,4 @@
-{{ define "conversations" }}
+{{ define "sessions" }}
   <div class="split">
     <aside
       class="panelbox"
@@ -8,7 +8,7 @@
       hx-swap="outerHTML"
       hx-push-url="true"
     >
-      <h2>Sessions</h2>
+      <h2>{{ if .Archived }}Archived sessions{{ else }}Active sessions{{ end }}</h2>
       <form action="{{ .Base }}/action/start" method="post">
         {{ template "csrf" . }}<label
           >Published workflow<select name="workflow" required>
@@ -17,10 +17,10 @@
         ><button class="primary">New session</button>
       </form>
       <hr />
-      <a href="{{ .Base }}/conversations?archived={{ not .Archived }}"
+      <a href="{{ .Base }}/sessions?archived={{ not .Archived }}"
         >Show {{ if .Archived }}active{{ else }}archived{{ end }} sessions</a
       >{{ range .Items }}
-        <a class="listrow" href="{{ $.Base }}/conversations?id={{ .sessionId }}"
+        <a class="listrow" href="{{ $.Base }}/sessions?id={{ .sessionId }}"
           >{{ or .title .workflow }}</a
         >
       {{ end }}
@@ -132,10 +132,9 @@
           {{ end }}
         </form>
       {{ else }}
-        <h2>Open a conversation</h2>
+        <h2>Open a session</h2>
         <p>
-          Select a session to resume its conversation, or start one with a
-          published workflow.
+          Resume an existing session or start one with a published workflow.
         </p>
       {{ end }}
     </section>
@@ -162,6 +161,10 @@
               action="{{ if eq .authority "operator" }}/s/{{ $.ID }}/operator{{ else }}{{ $.Base }}{{ end }}/action/respond"
               method="post"
             >
+              <input type="hidden" name="returnRole" value="{{ $.Role }}" />
+              {{ if $.Session }}<input type="hidden" name="session" value="{{ $.Session.sessionId }}" />
+              {{ else if $.Detail }}<input type="hidden" name="execution" value="{{ $.Run }}" />
+              {{ end }}
               {{ template "csrf" $ }}<input
                 type="hidden"
                 name="key"
@@ -228,9 +231,12 @@
         <div id="execution-graph" data-run="{{ .Run }}"></div>
         <h3>Activity visits</h3>
         {{ range .Visits }}
-          <details data-block="{{ .block }}">
+          <details id="visit-{{ .visit }}" data-block="{{ .block }}">
             <summary>{{ .title }} · Visit {{ .number }}</summary>
-            <pre>{{ .output }}</pre>
+            {{ if ne .input nil }}<h4>Resolved input</h4><pre><code>{{ .input }}</code></pre>{{ end }}
+            {{ if ne .operand nil }}<h4>Comparison operand</h4><pre><code>{{ .operand }}</code></pre>{{ end }}
+            <h4>Output</h4>
+            {{ if ne .output nil }}<pre><code>{{ .output }}</code></pre>{{ else }}<p>No output recorded.</p>{{ end }}
           </details>
         {{ else }}
           <p>No authored block visits recorded.</p>
@@ -239,6 +245,26 @@
           <a class="listrow" href="{{ $.Base }}/executions?id={{ .child }}"
             >Child · {{ .binding }} <span>{{ .state }} →</span></a
           >
+        {{ end }}
+        {{ if .ModelCalls }}
+          <h3>Model calls</h3>
+          <ol>
+          {{ range .ModelCalls }}
+            <li>{{ or .block "Model call" }}{{ if .visit }} · Visit {{ .visit }}{{ end }}
+              {{ if .recorded }}
+                <a href="{{ $.Base }}/executions?id={{ $.Run }}&amp;attempt={{ .attempt }}#model-prompt">View prompt</a>
+              {{ else }} · Prompt unavailable for this call{{ end }}
+            </li>
+          {{ end }}
+          </ol>
+          {{ if .Attempt }}
+            <section id="model-prompt">
+              <h3>Model prompt</h3>
+              {{ range .Prompt }}<h4>{{ .Role }}</h4><pre><code>{{ .Text }}</code></pre>{{ if .Data }}<pre><code>{{ pretty .Data }}</code></pre>{{ end }}{{ else }}<p>No message content.</p>{{ end }}
+            </section>
+          {{ end }}
+        {{ else if and (not .PromptSupport) .Usage.calls }}
+          <p>This server does not provide recorded model prompts.</p>
         {{ end }}
         <h3>Usage including children</h3>
         <p>

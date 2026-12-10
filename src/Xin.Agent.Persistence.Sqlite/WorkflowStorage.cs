@@ -11,6 +11,7 @@ public sealed partial class RunStore
             """
             CREATE TABLE IF NOT EXISTS session_versions(session TEXT PRIMARY KEY REFERENCES sessions(id),version TEXT NOT NULL);
             INSERT OR IGNORE INTO session_versions SELECT session,version FROM runs WHERE session IS NOT NULL ORDER BY created DESC;
+            CREATE TABLE IF NOT EXISTS session_variables(session TEXT NOT NULL REFERENCES sessions(id), name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(session,name));
             CREATE TABLE IF NOT EXISTS workflow_clock(tick INTEGER PRIMARY KEY AUTOINCREMENT);
             CREATE TABLE IF NOT EXISTS workflow_drafts(id TEXT PRIMARY KEY,revision INTEGER NOT NULL,basis TEXT,design TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS workflow_files(id TEXT PRIMARY KEY,version TEXT NOT NULL,path TEXT NOT NULL);
@@ -18,6 +19,7 @@ public sealed partial class RunStore
             CREATE TABLE IF NOT EXISTS workflow_history(id TEXT NOT NULL,version TEXT NOT NULL,published TEXT NOT NULL,PRIMARY KEY(id,version));
             CREATE TABLE IF NOT EXISTS block_questions(id TEXT PRIMARY KEY,run TEXT REFERENCES runs(id),block TEXT,kind TEXT,title TEXT,description TEXT,options TEXT,state TEXT,answer TEXT,key TEXT,actor TEXT,created TEXT,expires TEXT);
             CREATE TABLE IF NOT EXISTS block_visits(run TEXT REFERENCES runs(id),visit TEXT PRIMARY KEY,block TEXT,title TEXT,number INTEGER,output TEXT);
+            CREATE TABLE IF NOT EXISTS visit_inputs(visit TEXT REFERENCES block_visits(visit),field TEXT,value TEXT NOT NULL,PRIMARY KEY(visit,field));
             CREATE TABLE IF NOT EXISTS block_values(run TEXT REFERENCES runs(id),name TEXT,value TEXT,PRIMARY KEY(run,name));
             """
         );
@@ -57,6 +59,9 @@ public sealed partial class RunStore
             return Convert.ToInt32(writer.Scalar("SELECT number FROM block_visits WHERE visit=$0", visit));
         });
 
+    public void VisitInput(string visit, string field, string value) =>
+        writer.Write(() => writer.Exec("INSERT OR IGNORE INTO visit_inputs VALUES($0,$1,$2)", visit, field, Catalog.Secrets.Redact(value)));
+
     public void VisitOutput(string visit, string output) =>
         writer.Write(() =>
             writer.Exec(
@@ -72,13 +77,15 @@ public sealed partial class RunStore
         {
             Get(owner, run);
             return writer.Rows(
-                "SELECT visit,block,title,number,output FROM block_visits WHERE run=$0 ORDER BY rowid",
+                "SELECT v.visit,block,title,number,output,i.value,o.value FROM block_visits v LEFT JOIN visit_inputs i ON i.visit=v.visit AND i.field='input' LEFT JOIN visit_inputs o ON o.visit=v.visit AND o.field='operand' WHERE run=$0 ORDER BY v.rowid",
                 r => new
                 {
                     visit = r.GetString(0),
                     block = r.GetString(1),
                     title = r.GetString(2),
                     number = r.GetInt32(3),
+                    input = r.IsDBNull(5) ? null : r.GetString(5),
+                    operand = r.IsDBNull(6) ? null : r.GetString(6),
                     output = r.IsDBNull(4) ? null : r.GetString(4),
                 },
                 run

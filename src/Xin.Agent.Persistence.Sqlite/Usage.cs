@@ -1,7 +1,8 @@
+using System.Text.Json;
 using Xin.Agent.Core;
 namespace Xin.Agent.Persistence.Sqlite;
 
-internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal journal, ExecutionLimits limits, Func<string, bool> policyCurrent) : IResourceAccounting
+internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal journal, ExecutionLimits limits, Func<string, bool> policyCurrent, Catalog catalog) : IResourceAccounting
 {
     public ExecutionLimits Limits { get; } = limits;
     public void SetReason(string run, string reason) => writer.Write(() => writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,$1)", run, reason));
@@ -10,6 +11,7 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         CREATE TABLE IF NOT EXISTS usage_detail(attempt TEXT PRIMARY KEY,cached INTEGER,reasoning INTEGER);
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id),
           input_cap INTEGER NOT NULL, output_cap INTEGER NOT NULL, input INTEGER, output INTEGER, state TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS model_prompts(attempt TEXT PRIMARY KEY REFERENCES attempts(id),block TEXT,visit TEXT,parts TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS run_attempts ON attempts(run);
         """));
 
@@ -37,7 +39,7 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         COALESCE(sum(output),0),COALESCE(sum(CASE WHEN state<>'settled' THEN 1 ELSE 0 END),0), COALESCE(sum(cached),0),COALESCE(sum(reasoning),0) FROM attempts LEFT JOIN usage_detail ON usage_detail.attempt=attempts.id WHERE run=$0 OR ($1 AND run IN (SELECT child FROM run_tree WHERE ancestor=$0))
         """, r => new Usage(r.GetInt64(0), r.GetInt64(1), r.GetInt64(2), r.GetInt64(3), r.GetInt64(4), r.GetInt64(5), r.GetInt64(6), r.GetInt64(7)), run, inclusive).Single();
 
-    public string Reserve(string run, int inputCap, int outputCap, int? estimatedBytes = null) => writer.Write(() =>
+    public string Reserve(string run, int inputCap, int outputCap, int? estimatedBytes = null, IReadOnlyList<PromptPart>? prompt = null) => writer.Write(() =>
     {
         var root = writer.Scalar("SELECT root FROM invocations WHERE child=$0", run) as string ?? run;
         if (!policyCurrent(run)) throw new InvalidOperationException("invocation_authority_changed");
@@ -51,6 +53,18 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         if (used.ReservedOutput + outputCap > Limits.CumulativeOutput) throw new InvalidOperationException("output_budget_limit");
         var id = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved')", id, run, inputCap, outputCap);
+        if (prompt != null)
+        {
+            var block = catalog.CurrentBlock.Value;
+            var parts = prompt.Select(p => new
+            {
+                role = catalog.Secrets.Redact(p.Role),
+                text = catalog.Secrets.Redact(p.Text),
+                data = p.Data is { } data ? catalog.Secrets.Redact(data) : null
+            });
+            writer.Exec("INSERT INTO model_prompts VALUES($0,$1,$2,$3)", id, block?.Run == run ? block?.Block : null,
+                block?.Run == run ? block?.Visit : null, JsonSerializer.Serialize(parts, JsonSerializerOptions.Web));
+        }
         journal.Append(run, "inference.started", new { attemptId = id, inputCap, outputCap, estimatedBytes });
         return id;
     });
@@ -83,6 +97,36 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
 
 public sealed partial class RunStore
 {
+    public object ModelCalls(string owner, string run)
+    {
+        lock (writer.Sync)
+        {
+            Get(owner, run);
+            return writer.Rows("""
+                SELECT a.id,p.block,v.title,v.number,p.attempt FROM attempts a
+                LEFT JOIN model_prompts p ON p.attempt=a.id LEFT JOIN block_visits v ON v.visit=p.visit
+                WHERE a.run=$0 ORDER BY a.rowid
+                """, r => new
+            {
+                attempt = r.GetString(0),
+                block = r.IsDBNull(2) ? (r.IsDBNull(1) ? null : r.GetString(1)) : r.GetString(2),
+                visit = r.IsDBNull(3) ? (int?)null : r.GetInt32(3),
+                recorded = !r.IsDBNull(4)
+            }, run);
+        }
+    }
+
+    public object ModelPrompt(string owner, string run, string attempt)
+    {
+        lock (writer.Sync)
+        {
+            Get(owner, run);
+            var parts = writer.Scalar("SELECT parts FROM model_prompts JOIN attempts ON id=attempt WHERE run=$0 AND attempt=$1", run, attempt) as string
+                ?? throw new ApiError(404, "prompt_unavailable");
+            return JsonSerializer.Deserialize<JsonElement>(parts);
+        }
+    }
+
     public bool HasAttempts(string run) => accounting.HasAttempts(run);
     public bool HasOpenAttempt(string run) => accounting.HasOpenAttempt(run);
     public Usage GetUsage(string owner, string run, bool inclusive = true) => accounting.GetUsage(owner, run, inclusive);

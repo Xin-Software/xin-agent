@@ -36,12 +36,14 @@ public interface IExecutionJournal
     Evidence Snapshot(string run);
 }
 
+public sealed record PromptPart(string Role, string Text, System.Text.Json.JsonElement? Data = null);
+
 public interface IResourceAccounting
 {
     ExecutionLimits Limits { get; }
     void SetReason(string run, string reason);
     Usage GetUsage(string owner, string run, bool inclusive = true);
-    string Reserve(string run, int inputCap, int outputCap, int? estimatedBytes = null);
+    string Reserve(string run, int inputCap, int outputCap, int? estimatedBytes = null, IReadOnlyList<PromptPart>? prompt = null);
     bool Settle(string run, string attempt, long? input, long? output, long? cached = null, long? reasoning = null, double? elapsedMs = null, string? finish = null);
 }
 
@@ -99,7 +101,9 @@ public interface IBlockState
     Dictionary<string, string> BlockValues(string run);
     void BlockEvent(string run, string block, string visit, string type, object data);
     void StageQuestion(string run, string visit, string block, string kind, string title, string description, string[] choices);
+    string AssignSessionVariable(string run, string visit, string name, string value, bool add);
     void PutBlockValue(string run, string key, string value);
+    void VisitInput(string visit, string field, string value);
     void VisitOutput(string visit, string output);
     void SetReply(string run, string visit);
     void RouteInput(string run, string source, string target, string value, string[]? grants);

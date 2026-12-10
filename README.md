@@ -43,7 +43,7 @@ Setup offers the installed provider types. Press Enter to skip AI setup. If you 
 
 1. Launch `xin-web`. Choose the discovered local server or enter a remote HTTPS address and runner token.
 2. In **Connections**, unlock operator access. In **Workflows**, create a workflow from **Human approval**, save, validate and publish it.
-3. Open **Conversations**, select the published workflow and create a session. Submit a request, then answer it in the conversation or **Requests**. Open **Executions** to inspect its result.
+3. Open **Sessions**, select the published workflow and create a session. Submit a request, then answer it in the conversation or **Requests**. Open **Executions** to inspect its result.
 
 ## Create a conversational agent
 
@@ -63,4 +63,4 @@ The independently installable Textual client, `xin`, remains available. Use it f
 
 - Check for releases with `xin-agent update --check`. Install a verified update with `xin-agent update`. [Installation, credentials, backups and migration](docs/administration.md)
 - Inspect problems with `xin-agent doctor` and `xin-agent logs`. [Sessions, workflow editing and recovery](docs/operations.md)
-- [Release notes](docs/releases/v0.4.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
+- [Release notes](docs/releases/v0.5.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)

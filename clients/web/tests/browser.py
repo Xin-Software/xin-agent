@@ -82,6 +82,7 @@ def main():
     parser.add_argument("--screenshots", type=Path)
     parser.add_argument("--chromium")
     parser.add_argument("--tls-gateway", type=Path)
+    parser.add_argument("--without-model-prompts", action="store_true", help="qualify a server predating model prompt capture")
     parser.add_argument("--module", action="store_true")
     parser.add_argument(
         "--without-topology",
@@ -265,14 +266,17 @@ def main():
             page.screenshot(path=args.screenshots / "workflow-editor.png")
         page.get_by_role("button", name="Publish", exact=True).click()
         expect(page.locator("#feedback")).to_contain_text("Published")
-        page.get_by_role("link", name="Conversations", exact=True).click()
+        page.get_by_role("link", name="Sessions", exact=True).click()
         page.get_by_label("Published workflow").select_option("request-review")
         page.get_by_role("button", name="New session").click()
         page.get_by_label("What needs approval?").fill("Ship")
         page.get_by_role("button", name="Send message").click()
         page.get_by_role("button", name="approve", exact=True).wait_for(timeout=15000)
         metrics("Monitoring")
+        session_url = page.url
         page.get_by_role("button", name="approve", exact=True).click()
+        expect(page).to_have_url(session_url)
+        expect(page.locator("#snapshot")).to_contain_text("completed", timeout=15000)
         page.get_by_role("link", name="Executions", exact=True).click()
         page.locator("a.listrow").filter(has_text="request-review").first.click()
         expect(page.locator("#snapshot")).to_contain_text("completed", timeout=15000)
@@ -308,6 +312,73 @@ def main():
         def publish():
             page.get_by_role("button", name="Publish", exact=True).click()
             expect(page.locator("#feedback")).to_contain_text("Published")
+
+        # A runner's choice may lead to an operator confirmation in the same session.
+        library()
+        create("choice-confirm", "Choice then confirmation", "Human approval")
+        page.get_by_role("button", name="Choice", exact=True).click()
+        page.get_by_label("Prompt or value").fill("Which option for ")
+        coalesce = page.get_by_role("button", name="Coalesce", exact=True)
+        supports_combine = not (args.without_topology or args.without_model_prompts)
+        if supports_combine:
+            coalesce.click()
+            entry_id = page.locator(".drawflow-node").filter(has_text="Entry · Text input").get_attribute("data-row")
+            page.get_by_label("Insert binding").select_option("{{" + entry_id + ".result}}")
+            page.get_by_label("Combined output").press("End")
+            page.get_by_label("Combined output").press_sequentially(" / ")
+            page.locator("summary").filter(has_text="done →").click()
+            page.get_by_label("Destination").select_option(label="Choice")
+        page.get_by_role("button", name="Variables", exact=True).click()
+        page.get_by_label("New variable name").fill("counter")
+        session_scope = page.get_by_label("Scope", exact=True)
+        if supports_combine:
+            session_scope.select_option("session")
+        counter_binding = "{{vars.session.counter}}" if supports_combine else "{{vars.counter}}"
+        page.get_by_label("Initial value").fill("5")
+        page.get_by_role("button", name="Add variable").click()
+        expect(page.get_by_label("Variable name", exact=True)).to_have_value("counter")
+        page.get_by_role("button", name="Variables", exact=True).click()
+        page.locator("#inspect summary").filter(has_text="counter").click()
+        page.get_by_role("button", name="Add increment block").click()
+        expect(page.get_by_label("Amount to add")).to_have_value("1")
+        if supports_combine:
+            expect(page.get_by_label("Scope", exact=True)).to_have_value("session")
+        page.locator("summary").filter(has_text="done →").click()
+        page.get_by_label("Destination").select_option(label="Coalesce" if supports_combine else "Choice")
+        page.get_by_role("button", name="Variables", exact=True).click()
+        page.locator("#inspect summary").filter(has_text="counter").click()
+        page.get_by_role("button", name="Edit Set counter").click()
+        page.locator("summary").filter(has_text="done →").click()
+        page.get_by_label("Destination").select_option(label="Increment counter")
+        page.locator(".drawflow-node").filter(has_text="Choice").filter(has_text="Option A").click()
+        if supports_combine:
+            page.locator(".drawflow-node").filter(has_text="Coalesce").click()
+            page.get_by_label("Insert binding").select_option(counter_binding)
+            page.locator(".drawflow-node").filter(has_text="Choice").filter(has_text="Option A").click()
+        page.get_by_label("Insert binding").select_option("{{input}}" if supports_combine else "{{vars.counter}}")
+        page.locator("summary").filter(has_text="Option A →").click()
+        page.get_by_label("Destination").first.select_option(label="Review request")
+        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
+        page.locator("summary").filter(has_text="done →").click()
+        page.get_by_label("Destination").select_option(label="Set counter")
+        publish()
+        page.goto(page.url.split("/operator/")[0] + "/runner/sessions")
+        page.get_by_label("Published workflow").select_option("choice-confirm")
+        page.get_by_role("button", name="New session").click()
+        page.get_by_label("What needs approval?").fill("Ship")
+        page.get_by_role("button", name="Send message").click()
+        expect(page.locator("#snapshot")).to_contain_text("Which option for Ship / 6" if supports_combine else "Which option for 6", timeout=15000)
+        choice = page.get_by_role("button", name="Option A", exact=True)
+        expect(choice).to_be_visible(timeout=15000)
+        runner_session = page.url
+        choice.click()
+        confirm = page.get_by_role("button", name="approve", exact=True)
+        expect(confirm).to_be_visible(timeout=15000)
+        expect(page).to_have_url(runner_session)
+        confirm.click()
+        expect(page.locator("#snapshot")).to_contain_text("completed", timeout=15000)
+        expect(page).to_have_url(runner_session)
+        page.goto(editor_url)
 
         library()
         create("review-child", "Review child", "Callable workflow")
@@ -345,7 +416,7 @@ def main():
         publish()
 
         def start_session(workflow, prompt):
-            page.get_by_role("link", name="Conversations", exact=True).click()
+            page.get_by_role("link", name="Sessions", exact=True).click()
             page.get_by_label("Published workflow").select_option(workflow)
             page.get_by_role("button", name="New session").click()
             page.locator('textarea[name="prompt"]').fill(prompt)
@@ -369,7 +440,10 @@ def main():
             except OSError:
                 time.sleep(0.05)
         page.get_by_label("Answer", exact=True).fill("Approved after restart")
+        child_url = page.url
         page.get_by_role("button", name="Submit answer").click()
+        expect(page).to_have_url(child_url)
+        expect(page.locator("#snapshot")).to_contain_text("completed", timeout=15000)
         page.get_by_role("link", name="Executions", exact=True).click()
         page.locator("a.listrow").filter(has_text="review-parent").first.click()
         expect(page.locator("#snapshot")).to_contain_text(
@@ -388,6 +462,12 @@ def main():
         expect(page.locator(".markdown")).to_contain_text(
             "Recorded reply", timeout=15000
         )
+        page.get_by_role("link", name="Execution details", exact=False).last.click()
+        if not (args.without_topology or args.without_model_prompts):
+            page.get_by_role("link", name="View prompt").last.click()
+            expect(page.locator("#model-prompt pre").last).to_have_text("Hello")
+            page.locator("details[data-block]").last.locator("summary").click()
+            expect(page.locator("details[data-block]").last).to_contain_text("Resolved input")
         proc.terminate()
         proc.wait(timeout=15)
         proc = launch(
@@ -400,7 +480,7 @@ def main():
         proc.stdout.readline()
         proc.stdout.readline()
         page.goto(proc.stdout.readline().strip())
-        page.get_by_role("link", name="Conversations", exact=True).click()
+        page.get_by_role("link", name="Sessions", exact=True).click()
         page.get_by_role("link", name="chat-test", exact=True).click()
         expect(page.locator(".markdown")).to_contain_text("Recorded reply")
         # A separately installed local runner can be discovered without copying tokens.
