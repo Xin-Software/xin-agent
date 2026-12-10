@@ -1771,6 +1771,7 @@
     "/v1/workflows/manage/{action}": {
       "post": {
         "summary": "Manage the service-owned workflow catalog (operator)",
+        "description": "For typed designs, contracts returns input, output, failure, operators and inferenceSettings. Bindings accepts design, activity, destination schema, optional after and outcome. Set after=true and outcome=failed to discover failure-specific sources for a terminal return.",
         "parameters": [
           {
             "in": "path",

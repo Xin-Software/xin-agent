@@ -36,10 +36,6 @@
           "description": {
             "kind": "reference",
             "source": "task"
-          },
-          "requireApproval": {
-            "kind": "reference",
-            "source": "vars.session.requireApproval"
           }
         }
       }
@@ -68,6 +64,12 @@
           "kind": "reference",
           "source": "request"
         }
+      },
+      "boundArguments": {
+        "requireApproval": {
+          "kind": "reference",
+          "source": "vars.session.requireApproval"
+        }
       }
     }
   ],
@@ -88,15 +90,11 @@
         "schema": {
           "type": "object",
           "properties": {
-            "requireApproval": {
-              "type": "boolean"
-            },
             "description": {
               "type": "string"
             }
           },
           "required": [
-            "requireApproval",
             "description"
           ],
           "additionalProperties": false

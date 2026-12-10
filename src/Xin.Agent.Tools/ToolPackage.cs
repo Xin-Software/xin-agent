@@ -12,7 +12,8 @@ namespace Xin.Agent.Tools;
 public sealed record ToolSnapshot(byte[] Manifest, byte[]? Script, string? ExecutableDigest,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? PinnedInput = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? PinnedOutput = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TypeDependencies = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TypeDependencies = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ContractVersion = 0);
 public sealed class ToolPackage : GovernedTool
 {
     private sealed record Identity(string Name, string Description, string Version, string Category = "general");
@@ -25,6 +26,7 @@ public sealed class ToolPackage : GovernedTool
     private readonly string? entryFile;
     private readonly string? state;
     private readonly SandboxLimits limits;
+    protected override bool EnforceContract { get; }
     protected override CallValue Input => manifest.Input;
     public override ToolDescriptor Descriptor { get; }
     public override Resource Resource { get; }
@@ -77,7 +79,7 @@ public sealed class ToolPackage : GovernedTool
         var exec = Parse(bytes).Execution ?? throw new InvalidDataException("Missing execution table.");
         var file = EntryFile(exec);
         var digest = exec.Executable.StartsWith("./", StringComparison.Ordinal) ? null : SystemDigest(exec.Executable);
-        return new(bytes, file == null ? null : read(file), digest);
+        return new(bytes, file == null ? null : read(file), digest, ContractVersion: 2);
     }
 
     private static string? EntryFile(Execution exec)
@@ -104,6 +106,8 @@ public sealed class ToolPackage : GovernedTool
     public ToolPackage(ToolSnapshot snapshot, ProtectedValues secrets, SemaphoreSlim slot, string? state = null, SandboxLimits? sandbox = null) : base(secrets, slot)
     {
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
+        if (snapshot.ContractVersion is not (0 or 2)) throw new InvalidDataException("Unsupported tool contract version.");
+        EnforceContract = snapshot.ContractVersion == 2;
         this.state = state;
         limits = sandbox ?? new();
         manifest = Parse(snapshot.Manifest);
@@ -139,7 +143,7 @@ public sealed class ToolPackage : GovernedTool
         output?.CheckSchema();
         script = snapshot.Script?.ToArray();
         Descriptor = new(tool.Name, tool.Version, tool.Category, "external-process", input.ToolParameters(),
-            output == null ? LocalTools.ProcessObservation.Schema : JsonSerializer.SerializeToElement(output.Schema()), exec.Protocol, permissions.Workspace, permissions.Network, exec.TimeoutSeconds, permissions.Approval);
+            output == null ? LocalTools.ProcessObservation.Schema : JsonSerializer.SerializeToElement(output.Schema()), exec.Protocol, permissions.Workspace, permissions.Network, exec.TimeoutSeconds, permissions.Approval, snapshot.ContractVersion);
         var revision = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(snapshot)));
         Resource = new("tool", tool.Name, 1, revision, tool.Description) { Capabilities = Descriptor };
     }

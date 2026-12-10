@@ -51,7 +51,35 @@ public sealed class PositiveCount : ModuleActivity<int, bool>
         ValueTask.FromResult((input > 0, "Done"));
 }
 
-internal sealed class ManifestModule(bool grant) : IXinModule, IConfigurableModule
+public enum Severity { Info, Warning }
+public sealed record Finding(Severity Severity, string Message);
+public sealed class ReviewBatch
+{
+    public required Finding[] Findings { get; init; }
+    [Range(1, 10)]
+    public int? Limit { get; init; }
+    public List<string>? Tags { get; init; }
+}
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class CountFindings : ModuleActivity<ReviewBatch, int>
+{
+    protected override ValueTask<(int Result, string Outcome)> Evaluate(ActivityExecutionContext context, ReviewBatch input) =>
+        input.Limit is { } limit && input.Findings.Length > limit
+            ? throw new InvalidDataException("Batch exceeds configured limit.")
+            : ValueTask.FromResult((input.Findings.Length, "Done"));
+}
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class UnsupportedDate : ModuleActivity<DateTime, bool>
+{
+    protected override ValueTask<(bool Result, string Outcome)> Evaluate(ActivityExecutionContext context, DateTime input) =>
+        ValueTask.FromResult((true, "Done"));
+}
+
+internal sealed class ManifestModule(bool grant, bool unsupported = false) : IXinModule, IConfigurableModule
 {
     public string Section => "manifest";
     public IReadOnlyDictionary<string, ModuleSetting> Settings { get; } = new Dictionary<string, ModuleSetting>
@@ -67,7 +95,9 @@ internal sealed class ManifestModule(bool grant) : IXinModule, IConfigurableModu
 
     public void RegisterActivities(Elsa.Features.Services.IModule elsa)
     {
+        if (unsupported) elsa.AddAuthorableActivity<UnsupportedDate>();
         elsa.AddAuthorableActivity<PositiveCount>();
+        elsa.AddAuthorableActivity<CountFindings>();
         elsa.AddAuthorableActivity<CheckManifest>("validator", "artifact-manifest");
     }
 }

@@ -54,7 +54,11 @@
             }
           }
         }
-      ]
+      ],
+      "value": {
+        "kind": "template",
+        "value": "Approve review of {{input.description}}?"
+      }
     },
     {
       "id": "run-review",

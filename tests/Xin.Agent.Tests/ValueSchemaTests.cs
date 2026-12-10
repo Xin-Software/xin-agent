@@ -43,6 +43,43 @@ public sealed class ValueSchemaTests
         Assert.Equal(expected, Compile(source).AssignableTo(Compile(target)));
 
     [Fact]
+    public void AssignmentGuaranteesAcceptanceForRepresentativeValues()
+    {
+        string[] types = ["null", "boolean", "integer", "number", "string", "object"];
+        var schemas = types.Select(t => Compile($$"""{"type":"{{t}}"}""")).ToList();
+        schemas.AddRange(types.Where(t => t != "null").Select(t => Compile($$"""{"type":["{{t}}","null"]}""")));
+        schemas.AddRange(new[] {
+            """{"type":["integer","null"],"enum":[null,1]}""",
+            """{"type":"number","minimum":-1,"maximum":1}""",
+            """{"type":"object","properties":{"x":{"type":"number"}}}""",
+            """{"type":"object","properties":{"x":{"type":"integer"}},"required":["x"],"additionalProperties":false}""",
+            """{"type":"array","items":{"type":["number","null"]}}""",
+            """{"type":"array","items":{"type":"integer"},"maxItems":1}"""
+        }.Select(Compile));
+        var values = new[] { "null", "false", "true", "0", "1", "1.5", "-1", "20", "\"1\"", "{}", "[]", "[1]", "[null,1]", """{"x":1}""", """{"x":false}""", """{"extra":[]}""" }.Select(Json).ToArray();
+        foreach (var source in schemas)
+            foreach (var value in values)
+            {
+                try { source.Validate(value); } catch (InvalidDataException) { continue; }
+                foreach (var target in schemas.Where(source.AssignableTo)) target.Validate(value);
+            }
+    }
+
+    [Theory]
+    [InlineData("string", "\"[42]\"")]
+    [InlineData("integer", "42")]
+    [InlineData("boolean", "false")]
+    [InlineData("null", "null")]
+    public void ModelArgumentEnvelopePreservesLogicalValue(string type, string data)
+    {
+        var contract = new CallValue("schema", Contract: Json($$"""{"type":"{{type}}"}"""));
+        var arguments = JsonSerializer.SerializeToElement(new { input = Json(data) });
+        var wire = contract.ToolInput(arguments);
+        contract.Validate(wire);
+        Assert.True(JsonElement.DeepEquals(Json(data), (JsonElement)contract.Decode(wire)));
+    }
+
+    [Fact]
     public void ReferencesFreezeTheResolvedRevisionAndPreserveOptionalNull()
     {
         var definitions = new Dictionary<string, JsonElement> { ["global:Outcome"] = Json("""{"type":["boolean","null"]}""") };

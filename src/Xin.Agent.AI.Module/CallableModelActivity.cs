@@ -59,7 +59,7 @@ public abstract class CallableModelActivity : ModuleActivity
                     AIFunctionFactory.CreateDeclaration(
                         target.Name,
                         target.Description,
-                        target.Input.ToolParameters(),
+                        ModelParameters(target.Input, row.BoundArguments),
                         JsonSerializer.SerializeToElement(target.Output.Schema())
                     )
                 );
@@ -132,6 +132,16 @@ public abstract class CallableModelActivity : ModuleActivity
                 )
                     throw new InvalidDataException("unexpected_tool_call");
                 var args = JsonSerializer.SerializeToElement(call.Arguments);
+                if (row.BoundArguments != null)
+                {
+                    var db = c.GetRequiredService<IBlockState>();
+                    var typed = new TypedWorkflow(catalog.DesignFor(db.BlockVersion(run))!, catalog);
+                    var values = db.BlockValues(run);
+                    var fields = args.Deserialize<Dictionary<string, JsonElement>>() ?? throw new InvalidDataException("invalid_tool_arguments");
+                    foreach (var (key, binding) in row.BoundArguments)
+                        if (!fields.TryAdd(key, typed.Resolve(binding, values))) throw new InvalidDataException("workflow_bound_argument");
+                    args = JsonSerializer.SerializeToElement(fields);
+                }
                 return new WorkflowCall(
                     round + "/" + call.CallId,
                     target.Binding,
@@ -146,15 +156,35 @@ public abstract class CallableModelActivity : ModuleActivity
         c.CreateBookmark(new CreateBookmarkArgs { BookmarkId = bookmark, Callback = ResumeTools });
     }
 
+    private static JsonElement ModelParameters(CallValue input, Dictionary<string, ValueBinding>? bound)
+    {
+        var parameters = input.ToolParameters();
+        if (bound == null) return parameters;
+        var schema = System.Text.Json.Nodes.JsonNode.Parse(parameters.GetRawText())!.AsObject();
+        if (schema["enum"] != null) throw new InvalidDataException("Cannot project enumerated objects.");
+        foreach (var key in bound.Keys) schema["properties"]!.AsObject().Remove(key);
+        if (schema["required"] is System.Text.Json.Nodes.JsonArray required)
+            for (int i = required.Count - 1; i >= 0; i--)
+                if (bound.ContainsKey(required[i]!.GetValue<string>())) required.RemoveAt(i);
+        return JsonSerializer.SerializeToElement(schema);
+    }
+
     private async ValueTask ResumeTools(ActivityExecutionContext c)
     {
         var row = Row(c);
         var calls = c.GetRequiredService<IWorkflowInvocations>();
         var receipts = calls.Consume(c.ExecutionRunId(), c.Id);
+        if (row.Routes.Any(r => r.Id == "failed") && receipts.Any(r => r.InvalidOutput || r.State == "failed") &&
+            receipts.All(r => r.State is "completed" or "failed") && c.GetRequiredService<Catalog>().UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
+        {
+            await Fail(c, row, "child_failed", "child_failed");
+            return;
+        }
         if (receipts.Count == 0 || receipts.Any(r => r.InvalidOutput || r.State is "uncertain" or "interrupted"))
             throw new InvalidDataException("workflow_tool_integrity_failure");
         try
         {
+            if (receipts.Any(r => r.State == "cancelled")) { await Fail(c, row, "child_cancelled"); return; }
             if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Agent" && r.State == "failed")))
                 throw new InvalidDataException("workflow_tool_failed");
             if (row.Kind == "Inference")

@@ -355,7 +355,24 @@ def main():
             page.locator("#inspect summary").filter(has_text="Done →").click()
             page.get_by_label("Return activity output").uncheck()
             page.locator("#inspect summary").filter(has_text="Done →").click()
-            page.get_by_label("Return binding").select_option(node_id+".result")
+            page.get_by_label("Return mode").select_option("require")
+
+            def open_done():
+                page.locator("#inspect details:not([open]) > summary").filter(
+                    has_text="Done →"
+                ).click()
+
+            open_done()
+            page.get_by_label("Return object", exact=True).select_option(node_id)
+            open_done()
+            page.get_by_label("Return property", exact=True).select_option("result")
+            page.get_by_role("button", name="Add failure route").click()
+            page.locator("#inspect summary").filter(has_text="Failed →").click()
+            page.get_by_label("Destination").last.select_option("$finish")
+            page.locator("#inspect summary").filter(has_text="Failed →").click()
+            page.get_by_label("Return activity output").last.uncheck()
+            page.locator("#inspect summary").filter(has_text="Failed →").click()
+            page.get_by_label("Return binding").select_option("failure."+node_id+".message")
             page.get_by_role("button", name="Publish", exact=True).click()
             expect(page.locator("#feedback")).to_contain_text("Published")
             page.get_by_role("link", name="Sessions", exact=True).click()
@@ -518,6 +535,60 @@ def main():
             page.get_by_role("button", name="New session").click()
             page.get_by_role("button", name="Start workflow").click()
             expect(page.get_by_text("4", exact=True).first).to_be_visible(timeout=15000)
+
+            library()
+            create(
+                "dynamic-editor", "Configure a model and a question", "Typed workflow"
+            )
+            page.get_by_role("button", name="Inference", exact=True).click()
+            page.get_by_label("Provider connection", exact=True).fill("testing")
+            page.get_by_label("Provider connection", exact=True).press("Tab")
+
+            def open_settings():
+                page.locator("details:not([open]) > summary").filter(
+                    has_text="Dynamic inference settings"
+                ).click()
+
+            open_settings()
+            page.get_by_role("button", name="Bind model", exact=True).click()
+            open_settings()
+            page.get_by_label("model mode", exact=True).select_option("literal")
+            open_settings()
+            page.get_by_label("model", exact=True).fill("test-chat")
+            page.get_by_label("model", exact=True).press("Tab")
+            page.get_by_label("Prompt mode", exact=True).select_option("literal")
+            page.get_by_label("Prompt", exact=True).fill("Produce a proposal")
+            page.get_by_label("Prompt", exact=True).press("Tab")
+            inference_id = page.locator(".drawflow-node").get_attribute("data-row")
+            page.get_by_role("button", name="Confirmation", exact=True).click()
+            page.get_by_label("Question", exact=True).fill("Approve the proposal? ")
+            page.get_by_label("Question", exact=True).press("Tab")
+            page.locator(".drawflow-node").filter(has_text="Inference").click()
+            page.locator("#inspect summary").filter(has_text="done →").click()
+            page.get_by_label("Destination").select_option(label="Confirmation")
+            page.locator(".drawflow-node").filter(has_text="Confirmation").click()
+            page.get_by_label("Question reference", exact=True).select_option(
+                inference_id
+            )
+            assert (
+                "{{" + inference_id + "}}"
+                in page.get_by_label("Question", exact=True).input_value()
+            )
+            for outcome in ("approve", "reject"):
+
+                def route_box():
+                    return page.locator("#inspect details").filter(
+                        has=page.locator("summary").filter(has_text=outcome + " →")
+                    )
+
+                route_box().locator("summary").first.click()
+                route_box().get_by_label("Return activity output").uncheck()
+                route_box().locator("summary").first.click()
+                route_box().get_by_label("Return binding").select_option(inference_id)
+            publish()
+            print(
+                "Published dynamic model configuration and a confirmation template in Chromium."
+            )
 
         # A runner's choice may lead to an operator confirmation in the same session.
         library()

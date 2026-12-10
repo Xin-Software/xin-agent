@@ -117,6 +117,23 @@ def measure(binary, directory, repetitions, startup_only=False):
                     draft = rpc(
                         "workflow/manage/save", id=key, revision=0, design=graph
                     )
+                    if typed:
+                        start = time.perf_counter()
+                        check = rpc(
+                            "workflow/manage/check", id=key, revision=draft["revision"]
+                        )
+                        assert not check["errors"], check
+                        if i:
+                            record("typed validation ms", start)
+                        start = time.perf_counter()
+                        rpc(
+                            "workflow/manage/bindings",
+                            design=graph,
+                            activity="tool",
+                            schema={"type": "string"},
+                            after=True,
+                        )
+                        if i: record("typed binding discovery ms",start)
                     start = time.perf_counter()
                     rpc("workflow/manage/publish", id=key, revision=draft["revision"])
                     if i:

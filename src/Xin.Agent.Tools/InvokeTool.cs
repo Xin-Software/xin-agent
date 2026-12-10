@@ -73,7 +73,8 @@ public sealed class InvokeTool : ModuleActivity
             if (catalog.DesignFor(db.BlockVersion(context.ExecutionRunId()))?.Data != null &&
                 catalog.TryCallable(receipt.Binding, out var target) && target.Output.Type == "string")
                 output = JsonSerializer.Serialize(output);
-            await Follow(context, Row(context), output, ["Done"]);
+            var row = Row(context);
+            await ResumeChecked(context, row, () => Follow(context, row, output, ["Done"]));
         }
         else await Fail(context, Row(context), "child_" + receipt.State);
     }
@@ -86,8 +87,11 @@ public sealed class InvokeTool : ModuleActivity
             await Fail(context, row, "approval_denied");
             return;
         }
-        var result = await InvokeAsync(context, context.GetProperty<string>("proposedInput")!);
-        await Follow(context, row, result.Output, [result.Outcome]);
+        await ResumeChecked(context, row, async () =>
+        {
+            var result = await InvokeAsync(context, context.GetProperty<string>("proposedInput")!);
+            await Follow(context, row, result.Output, [result.Outcome]);
+        });
     }
 
     private IRegisteredTool Resolve(ActivityExecutionContext context) =>
@@ -99,13 +103,8 @@ public sealed class InvokeTool : ModuleActivity
         var tool = Resolve(context);
         using var args = JsonDocument.Parse(input);
         var run = context.ExecutionRunId();
-        if (context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run)))
-        {
-            var value = await tool.InvokeValueAsync(args.RootElement, run, context.GetRequiredService<IToolOperations>(), context.CancellationToken);
-            return (value.GetRawText(), "Done");
-        }
-        var result = await tool.InvokeAsync(args.RootElement, run,
-            context.GetRequiredService<IToolOperations>(), context.CancellationToken);
+        var typed = context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run));
+        var result = await tool.InvokeForWorkflowAsync(args.RootElement, run, context.GetRequiredService<IToolOperations>(), context.CancellationToken, typed);
         return (result, "Done");
     }
 }

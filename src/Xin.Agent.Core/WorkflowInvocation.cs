@@ -116,10 +116,15 @@ public sealed record CallValue(
     {
         if (ObjectParameters())
             return arguments.GetRawText();
-        Fields.Object(arguments, "input");
-        var arg = arguments.GetProperty("input");
+        if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty("input", out var arg) || arguments.EnumerateObject().Count() != 1)
+            throw new InvalidDataException("expected_single_tool_input");
+        return Encode(arg);
+    }
+
+    public string Encode(JsonElement arg)
+    {
         return Type == "string"
-            ? arg.GetString() ?? throw new InvalidDataException("missing_tool_input")
+            ? arg.ValueKind == JsonValueKind.String ? arg.GetString()! : throw new InvalidDataException("expected_string_input")
             : arg.GetRawText();
     }
 

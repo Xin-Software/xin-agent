@@ -15,7 +15,7 @@ internal sealed class ConnectionCapabilities(INamedInferenceProvider provider, b
     public bool SupportsReasoning => provider.SupportsReasoning;
     public string? Validate(WorkflowRow row)
     {
-        if (row.ReasoningEffort != null && !SupportsReasoning) return "This connection does not support reasoning effort.";
+        if ((row.ReasoningEffort != null || row.InferenceSettings?.ContainsKey("reasoningEffort") == true) && !SupportsReasoning) return "This connection does not support reasoning effort.";
         if (!string.IsNullOrEmpty(row.Model) && !row.Model.Contains("{{", StringComparison.Ordinal))
         {
             if (!ProviderConnections.ModelId(row.Model)) return "Invalid model identifier.";

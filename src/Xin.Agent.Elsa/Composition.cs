@@ -114,7 +114,7 @@ public sealed class CallWorkflow : WorkflowBlock
         var calls = context.GetRequiredService<IWorkflowInvocations>();
         var receipt = calls.Consume(context.ExecutionRunId(), context.Id).Single();
         if (receipt.State == "completed")
-            await Follow(context, Row(context), receipt.Output!, ["done"]);
+            await ResumeChecked(context, Row(context), () => Follow(context, Row(context), receipt.Output!, ["done"]));
         else
             await Fail(context, Row(context), "child_" + receipt.State);
     }

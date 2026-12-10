@@ -43,7 +43,9 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? Right = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? ResponseSchema = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PinnedToolContract? ToolContract = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolRevisions = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolRevisions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? InferenceSettings = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? BoundArguments = null
 )
 {
     internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
@@ -150,6 +152,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             void Error(string message) => errors.Add($"{row.Id} · {message}");
             if (
                 !Identifier(row.Id)
+                || Data != null && row.Id == "failure" && Rows.Any(r => r.Routes?.Any(e => e.Id == "failed") == true)
                 || row.Id is "input" or "vars" or "root"
                 || !catalog.Activities.ContainsKey(row.Kind)
                 || string.IsNullOrWhiteSpace(row.Title)
@@ -171,28 +174,29 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     Error("Connect an upstream input in the prompt.");
                 if (row.Skills is { Length: > 16 } || row.Skills?.Any(id => !catalog.Resources.Any(r => r.Type == "skill" && r.Id == id)) == true)
                     Error("Unknown skill or too many skills.");
-                if (row.Provider != null)
+                var dynamicProvider = row.InferenceSettings?.ContainsKey("provider") == true;
+                var dynamicModel = row.InferenceSettings?.ContainsKey("model") == true;
+                if (row.Provider != null || dynamicProvider)
                 {
-                    if (!Binding.IsMatch(row.Provider))
+                    if (!dynamicProvider && row.Provider != null && !Binding.IsMatch(row.Provider))
                     {
                         var resource = catalog.Resources.FirstOrDefault(r => r.Type == "provider" && r.Id == row.Provider);
                         if (resource?.Capabilities == null) Error("Unknown provider connection.");
-                        else if (resource.Capabilities is IWorkflowResourceValidation validation && validation.Validate(row) is { } message)
+                        else if (resource.Capabilities is IWorkflowResourceValidation validation && validation.Validate(dynamicModel ? row with { Model = "{{model}}" } : row) is { } message)
                             Error(message);
                     }
                     if (row.ProviderOptions?.Count > 16) Error("Too many provider options.");
-                    if (string.IsNullOrWhiteSpace(row.Model) || row.Model == "session.model" ||
-                        row.Model.Length > 128 || row.MaxOutputTokens is < 1 or > 16384 || row.ContextBytes is < 256 or > ExecutionLimits.MaximumContextBytes || row.Temperature is < 0 or > 2)
+                    if (!dynamicModel && (string.IsNullOrWhiteSpace(row.Model) || row.Model == "session.model" || row.Model.Length > 128) || row.MaxOutputTokens is < 1 or > 16384 || row.ContextBytes is < 256 or > ExecutionLimits.MaximumContextBytes || row.Temperature is < 0 or > 2)
                         Error("Invalid model identifier or inference settings.");
                 }
                 else if (
-                    !catalog.Models.Any(m =>
+                    !dynamicModel && !catalog.Models.Any(m =>
                         (row.Model == "session.model" || m.Id == row.Model) && ModelAllowed(m, Id)
                     )
                 )
                     Error(catalog.Models.Count == 0 ? "Select a provider connection and enter a model identifier." : "Model profile unavailable.");
             }
-            if (row.StreamResponse && (row.Provider == null || row.Kind is not ("Agent" or "Inference")))
+            if (row.StreamResponse && (row.Provider == null && row.InferenceSettings?.ContainsKey("provider") != true || row.Kind is not ("Agent" or "Inference")))
                 Error("Live responses require a named provider on an Agent or Inference activity.");
             if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
                 Error("Select exactly one callable workflow.");
@@ -219,7 +223,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 if (inputs.Any(m => m.Groups[1].Value == "input") || inputs.Select(m => m.Value).Distinct().Count() < 2)
                     Error("Choose at least two distinct named bindings for the combined output. A routed input is ambiguous here.");
             }
-            if (row.Kind == "Condition" && row.Op is not ("equals" or "greater" or "atLeast"))
+            if (row.Kind == "Condition" && row.Op is not ("equals" or "greater" or "atLeast") && (Data == null || row.Op is not ("isNull" or "isNotNull")))
                 Error("Choose a comparison.");
             if (
                 row.Schema?.Any(p =>
@@ -232,6 +236,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 && row.Routes.Select(r => r.Label).Distinct().Count() != row.Routes.Length
             )
                 Error("Choice labels must be unique.");
+            if (Data == null && (row.InferenceSettings != null || row.BoundArguments != null)) Error("Inference bindings require typed workflow data.");
             if (Data == null && row.Kind == "Condition" && row.Id == Start)
                 Error("Condition requires an upstream value.");
             var extension = catalog.Activities.GetValueOrDefault(row.Kind);

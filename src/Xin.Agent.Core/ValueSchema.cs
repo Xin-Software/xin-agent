@@ -217,14 +217,19 @@ public sealed class ValueSchema
             foreach (var child in value.EnumerateArray()) ValidateExtra(child, path, depth + 1);
     }
 
-    public bool AssignableTo(ValueSchema destination)
+    internal bool AcceptsNull() => Nullable && (choices == null || choices.Any(c => c.ValueKind == JsonValueKind.Null));
+    internal bool NonNullAssignableTo(ValueSchema destination) => AssignableTo(destination, true);
+    public bool AssignableTo(ValueSchema destination) => AssignableTo(destination, false);
+
+    private bool AssignableTo(ValueSchema destination, bool nonNull)
     {
         if (choices != null)
         {
-            try { foreach (var entry in choices) destination.Validate(entry); return true; }
+            try { foreach (var entry in choices) if (!nonNull || entry.ValueKind != JsonValueKind.Null) destination.Validate(entry); return true; }
             catch (InvalidDataException) { return false; }
         }
-        if (Nullable && !destination.Nullable || destination.choices != null) return false;
+        if (nonNull && Type == "null") return true;
+        if (!nonNull && Nullable && !destination.Nullable || destination.choices != null) return false;
         if (Type == "null") return destination.Nullable;
         if (Type != destination.Type && !(Type == "integer" && destination.Type == "number")) return false;
         if (minimum < destination.minimum || maximum > destination.maximum ||
@@ -240,6 +245,15 @@ public sealed class ValueSchema
             }
             else if (additional) return false;
         }
-        return destination.additional || properties.Keys.All(destination.properties.ContainsKey);
+        return properties.All(p => destination.properties.ContainsKey(p.Key) ||
+            destination.additional && p.Value.FitsExtra(1));
+    }
+
+    private bool FitsExtra(int depth)
+    {
+        if (depth > 12) return false;
+        if (Type == "array") return items!.FitsExtra(depth + 1);
+        if (Type == "object") return !additional && properties.Values.All(p => p.FitsExtra(depth + 1));
+        return true;
     }
 }

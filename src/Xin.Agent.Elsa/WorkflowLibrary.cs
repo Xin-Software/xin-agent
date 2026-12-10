@@ -324,7 +324,7 @@ public sealed class WorkflowLibrary(
             await Refresh();
             if (action is "bindings" or "contracts")
             {
-                Fields.Object(p, "design", "activity", "schema", "after");
+                Fields.Object(p, "design", "activity", "schema", "after", "outcome");
                 var graph = p.GetProperty("design").Deserialize<WorkflowDesign>(WorkflowDesign.Json);
                 if (graph?.Data == null || graph.Rows is not { Length: > 0 and <= 64 } || graph.Rows.Any(r => r == null || r.Routes == null) ||
                     graph.Rows.Select(r => r.Id).Distinct().Count() != graph.Rows.Length)
@@ -342,12 +342,16 @@ public sealed class WorkflowLibrary(
                     if (action == "contracts")
                     {
                         var descriptor = catalog.Activities[selected.Kind];
+                        var left = selected.Kind == "Condition" && selected.Value?.Source is { Length: > 0 } key ? typedWorkflow.SourceSchema(key) : null;
                         return new
                         {
-                            input = selected.Kind == "Condition" && selected.Value?.Source is { } key ? typedWorkflow.SourceSchema(key).Document : typedWorkflow.Input(selected)?.Document,
+                            input = left != null && left.Type is not ("object" or "array") ? TypedWorkflow.Comparison(left).Document : typedWorkflow.Input(selected)?.Document,
+                            operators = left == null ? null : TypedWorkflow.Operators(left),
                             output = typedWorkflow.Output(selected).Document,
                             configuration = descriptor.Configuration,
-                            outcomes = descriptor.DynamicExits ? selected.Routes.Select(e => e.Id) : descriptor.Exits
+                            failure = TypedWorkflow.Failure.Document,
+                            inferenceSettings = selected.Kind is "Agent" or "Inference" ? TypedWorkflow.Settings.ToDictionary(k => k.Key, k => k.Value.Document) : null,
+                            outcomes = (descriptor.DynamicExits ? selected.Routes.Select(e => e.Id) : descriptor.Exits).Append("failed").Distinct()
                         };
                     }
                     var destination = ValueSchema.Compile(p.GetProperty("schema"), NamedTypes.Definitions(catalog.Types, graph.LocalTypes));
@@ -370,12 +374,14 @@ public sealed class WorkflowLibrary(
                         }).ToArray();
                     if (p.TryGetProperty("after", out var after) && after.ValueKind == JsonValueKind.True && activity != null)
                     {
-                        available.Add(activity);
-                        if (selected.Kind == "Set variable") available.Add(selected.VariableKey());
+                        var outcome = Fields.Text(p, "outcome", 64);
+                        if (outcome != null && !selected.Routes.Any(route => route.Id == outcome)) throw new ApiError(422, "unknown_outcome");
+                        available = TypedWorkflow.OnOutcome(selected, outcome ?? "done", available);
                     }
                     foreach (var v in graph.Data!.Variables)
                         if (available.Contains(v.Key) || v.InitialValue.ValueKind != JsonValueKind.Undefined) Add(v.Key, ValueSchema.Compile(v.Schema));
                     foreach (var r in graph.Rows.Where(r => available.Contains(r.Id))) Add(r.Id, typedWorkflow.Output(r));
+                    foreach (var r in graph.Rows.Where(r => available.Contains("failure." + r.Id))) Add("failure." + r.Id, TypedWorkflow.Failure);
                     return bindings;
                 }
                 catch (InvalidDataException e) { throw new ApiError(422, e.Message); }

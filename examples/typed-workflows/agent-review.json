@@ -1,0 +1,112 @@
+{
+  "id": "agent-review",
+  "title": "Invoke the shared review tool from an Agent",
+  "start": "request",
+  "rows": [
+    {
+      "id": "request",
+      "title": "Request",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "review"
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Review",
+      "kind": "Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "accepted"
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "request"
+      },
+      "tools": [
+        "review_changes"
+      ],
+      "model": "default",
+      "responseSchema": {
+        "$ref": "global:ReviewResult@1"
+      }
+    },
+    {
+      "id": "accepted",
+      "title": "Accepted",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "True",
+          "to": "findings"
+        },
+        {
+          "id": "false",
+          "label": "False",
+          "to": "findings"
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "review.accepted"
+      },
+      "op": "equals",
+      "right": {
+        "kind": "literal",
+        "value": true
+      }
+    },
+    {
+      "id": "findings",
+      "title": "Findings",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish",
+          "return": {
+            "kind": "reference",
+            "source": "review"
+          }
+        }
+      ],
+      "variable": "findings",
+      "op": "set",
+      "value": {
+        "kind": "reference",
+        "source": "review.findings"
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "findings",
+        "scope": "run",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "result": {
+      "$ref": "global:ReviewResult@1"
+    }
+  }
+}

@@ -474,6 +474,175 @@ def exercise(state):
                 time.sleep(0.05)
             raise AssertionError((rid, expected))
 
+        bounded = json.loads((examples / "bounded-comparison.json").read_text())
+        publish_typed(bounded)
+        rid = run("run/submit", workflow=bounded["id"], idempotencyKey="bounded")[
+            "runId"
+        ]
+        assert await_state(rid, "completed")["result"] is False
+        bounded["id"] = "invalid-assignment"
+        bounded["rows"][0].update(
+            kind="Set variable",
+            op="set",
+            variable="count",
+            value={"kind": "literal", "value": 20},
+            routes=[route("done", "Done", "$finish")],
+        )
+        del bounded["rows"][0]["right"]
+        assert any("constraints" in e for e in findings_for(bounded))
+        for comparison, expected in (("isNull", True), ("isNotNull", False)):
+            check = json.loads((examples / "bounded-comparison.json").read_text())
+            check["id"] = "nullable-" + comparison
+            check["data"]["variables"][0].update(
+                schema={"type": ["integer", "null"]}, initialValue=None
+            )
+            check["rows"][0]["op"] = comparison
+            del check["rows"][0]["right"]
+            publish_typed(check)
+            rid = run("run/submit", workflow=check["id"], idempotencyKey=comparison)[
+                "runId"
+            ]
+            assert await_state(rid, "completed")["result"] is expected
+        optional = json.loads((examples / "optional-summary.json").read_text())
+        for kind, result_type, cases in [
+            (
+                "coalesce",
+                "string",
+                [
+                    (None, "No summary available"),
+                    ({}, "No summary available"),
+                    ({"summary": None}, "No summary available"),
+                    ({"summary": "present"}, "present"),
+                ],
+            ),
+            ("has", "boolean", [(None, False), ({}, False), ({"summary": None}, True)]),
+            (
+                "safe",
+                ["string", "null"],
+                [
+                    (None, None),
+                    ({}, None),
+                    ({"summary": None}, None),
+                    ({"summary": "present"}, "present"),
+                ],
+            ),
+            ("require", "string", [({}, None), ({"summary": "present"}, "present")]),
+        ]:
+            graph = json.loads(json.dumps(optional))
+            graph["id"] = "optional-" + kind
+            field = graph["rows"][0]["value"]
+            field["kind"] = kind
+            if kind != "coalesce":
+                del field["fallback"]
+            for schema in (
+                graph["data"]["result"],
+                graph["data"]["variables"][0]["schema"],
+                graph["callable"]["output"]["contract"],
+            ):
+                schema["type"] = result_type
+            publish_typed(graph)
+            for i, (value, expected) in enumerate(cases):
+                rid = run(
+                    "run/submit",
+                    workflow=graph["id"],
+                    input={"value": value},
+                    idempotencyKey=kind + str(i),
+                )["runId"]
+                assert (
+                    await_state(
+                        rid,
+                        "failed"
+                        if kind == "require" and expected is None
+                        else "completed",
+                    )["result"]
+                    == expected
+                )
+        invalid_fallback = json.loads(json.dumps(optional))
+        invalid_fallback["id"] = "wrong-fallback"
+        invalid_fallback["rows"][0]["value"]["fallback"] = {
+            "kind": "literal",
+            "value": False,
+        }
+        assert any("fallback" in e for e in findings_for(invalid_fallback))
+        retry = json.loads((examples / "retry-count-input.json").read_text())
+        publish_typed(retry)
+        rid = run(
+            "run/submit",
+            workflow=retry["id"],
+            input={"prompt": "invalid"},
+            idempotencyKey="retry-convert",
+        )["runId"]
+        await_state(rid, "suspended")
+        question = run("interaction/list", runId=rid)[0]
+        run(
+            "interaction/respond",
+            interactionId=question["interactionId"],
+            expectedRevision=1,
+            idempotencyKey="corrected",
+            response="8",
+        )
+        assert await_state(rid, "completed")["result"] == 9
+        retry["id"] = "failure-cannot-read-result"
+        retry["rows"][1]["routes"][-1].update(
+            to="$finish", **{"return": {"kind": "reference", "source": "parse"}}
+        )
+        assert any("not available" in e for e in findings_for(retry))
+        fork_recovery = dict(
+            id="parallel-recovery",
+            title="One arm handles a conversion failure",
+            start="split",
+            data=dict(
+                version=2,
+                result={"type": "integer"},
+                variables=[
+                    dict(name=name, scope="run", schema={"type": "integer"})
+                    for name in ("count", "other", "reply")
+                ],
+            ),
+            rows=[
+                parallel["rows"][0],
+                dict(
+                    retry["rows"][1],
+                    id="left",
+                    value={
+                        "kind": "convert",
+                        "to": "integer",
+                        "from": {"kind": "literal", "value": "bad"},
+                    },
+                    routes=[
+                        route("done", "Done", "join"),
+                        route("failed", "Failed", "fallback"),
+                    ],
+                ),
+                dict(
+                    retry["rows"][1],
+                    id="fallback",
+                    value={"kind": "literal", "value": 7},
+                    routes=[route("done", "Done", "join")],
+                ),
+                dict(
+                    retry["rows"][1],
+                    id="right",
+                    variable="other",
+                    value={"kind": "literal", "value": 1},
+                    routes=[route("done", "Done", "join")],
+                ),
+                dict(
+                    retry["rows"][1],
+                    id="join",
+                    variable="reply",
+                    value={"kind": "reference", "source": "vars.count"},
+                    routes=[route("done", "Done", "$finish")],
+                ),
+            ],
+        )
+        publish_typed(fork_recovery)
+        rid = run(
+            "run/submit",
+            workflow=fork_recovery["id"],
+            idempotencyKey="parallel-recovery",
+        )["runId"]
+        assert await_state(rid,"completed")["result"] == 7
         local = json.loads((examples / "local-review.json").read_text())
         publish_typed(local)
         payload = {"accepted": False, "summary":"", "findings":["needs review"]}
@@ -495,7 +664,7 @@ def exercise(state):
                 result={"type":"integer"}),
             rows=[dict(id="increment", title="Count", kind="Set variable", text="", variable="visits",variableScope="session",op="add",
                 value={"kind":"literal","value":1},routes=[route("done","Continue","question")]),
-                dict(id="question", title="Review?",kind="Text input",text="Review",responseSchema=answer_type,
+                dict(id="question", title="Review?",kind="Text input",text="Review visit {{vars.session.visits}}",responseSchema=answer_type,
                     routes=[dict(id="done",label="Done",to="$finish",**{"return":{"kind":"reference","source":"vars.session.visits"}})])])
         publish_typed(graph)
         turns = run("session/start", workflow=graph["id"])

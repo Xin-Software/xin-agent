@@ -5,6 +5,7 @@
     <!-- The native adapter maintains the pinned definition index and owns execution leases. -->
     <InternalsVisibleTo Include="Xin.Agent.Elsa" />
     <!-- Workspace tools share the internal symlink and filesystem traversal checks. -->
+    <InternalsVisibleTo Include="Xin.Agent.AI.Module" />
     <InternalsVisibleTo Include="Xin.Agent.Tools" />
     <!-- Bootstrap binds principals and seals the deployment policy before admission. -->
     <InternalsVisibleTo Include="Xin.Agent.Hosting" />

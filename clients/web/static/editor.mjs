@@ -911,13 +911,36 @@ export async function editor(root, base) {
         panel.append(el("p", "No tools are available to this connection. Check tool registration and grants in Resources."));
       }
     }
-    if (typed && d.human) field(panel,"Question",r.text,v=>{r.text=v;changed();});
+    if (typed && d.human)
+      typedEditor().binding(panel,"Question",{type:"string"},r.value || {kind:"template",value:r.text},
+        v=>{r.text="";set("value",v);},r,inspect);
     if (typed && r.kind==="Condition") {
       const schema=sourceSchema(r.value?.source);
       typedEditor().binding(panel,"Left operand",schema,r.value,v=>set("value",v),r,inspect,false,true);
-      typedEditor().binding(panel,"Right operand",schema,r.right,v=>set("right",v),r,inspect);
+      if(r.value?.source) {
+        const controls=el("div");
+        panel.append(controls);
+        rpc(base,"contracts",{design:graph.document,activity:r.id}).then(contract=>{
+          if(!controls.isConnected) return;
+          field(controls,"Operation",r.op,v=>{set("op",v);if (["isNull","isNotNull"].includes(v)) delete r.right;inspect();},{options:contract.operators || []});
+          if(contract.input && !["isNull","isNotNull"].includes(r.op))
+            typedEditor().binding(controls,"Right operand",contract.input,r.right,v=>set("right",v),r,inspect);
+        }).catch(error=>controls.append(el("p",error.message)));
+      }
     }
     if (typed && d.inputSchema) typedEditor().binding(panel,"Activity input",d.inputSchema,r.value,v=>set("value",v),r,inspect);
+    if (typed && fields.includes("model")) {
+      const settings = group(panel,"Dynamic inference settings");
+      rpc(base,"contracts",{design:graph.document,activity:r.id}).then(contract=>{
+        if (!settings.isConnected) return;
+        for (const [key,schema] of Object.entries(contract.inferenceSettings || {})) {
+          if (r.inferenceSettings?.[key]) {
+            settings.append(button("Use configured "+key,()=>{delete r.inferenceSettings[key];changed();inspect();}));
+            typedEditor().binding(settings,key,schema,r.inferenceSettings[key],v=>{r.inferenceSettings[key]=v;changed();},r,inspect);
+          } else settings.append(button("Bind "+key,()=>{(r.inferenceSettings ||= {})[key]={kind:"reference",source:""};changed();inspect();}));
+        }
+      }).catch(error=>settings.append(el("p",error.message)));
+    }
     if (typed && fields.includes("model"))
       typedEditor().binding(panel,"Prompt",{type:"string"},r.value,v=>set("value",v),r,inspect);
     if (typed && r.kind==="Call workflow" && r.tools?.length) {
@@ -957,10 +980,8 @@ export async function editor(root, base) {
           : refs)] },
       );
     }
-    if (fields.includes("op") && !fields.includes("variable"))
-      field(panel, "Operation", r.op, (v) => set("op", v), {
-        options: !typed || ["integer","number"].includes(typedEditor().resolve(sourceSchema(r.value?.source)).type) ? ["equals","greater","atLeast"] : ["equals"],
-      });
+    if (!typed && fields.includes("op") && !fields.includes("variable"))
+      field(panel,"Operation",r.op,v=>set("op",v),{options:["equals","greater","atLeast"]});
     if (!typed && fields.includes("operand"))
       field(panel, "operand", r.operand, (v) => set("operand", v), { list: refs });
     if (fields.includes("model")) {
@@ -972,14 +993,14 @@ export async function editor(root, base) {
           set("provider", v);
           inspect();
         },
-        { list: [...(catalog.providers || []).map((p) => p.id), ...refs] },
+        { list: [...(catalog.providers || []).map((p) => p.id), ...(typed?[]:refs)] },
       );
       const input = field(
         panel,
         "Model identifier",
         r.model,
         (v) => set("model", v),
-        { list: refs },
+        { list: typed?[]:refs },
       );
       const status = el("p", "Model capabilities unknown until reported.");
       panel.append(
@@ -1148,7 +1169,21 @@ export async function editor(root, base) {
         },
       );
     }
+    if (typed && fields.includes("model") && r.tools?.length===1) {
+      const callable=catalog.callables[r.tools[0]];
+      const props=callable?.input?.contract?.properties;
+      for (const [key,schema] of Object.entries(props || {})) {
+        field(panel,"Bind callable argument "+key,!!r.boundArguments?.[key],use=>{
+          if(use) (r.boundArguments ||= {})[key]={kind:"reference",source:""};
+          else {delete r.boundArguments[key];if(!Object.keys(r.boundArguments).length) delete r.boundArguments;}
+          changed();inspect();
+        },{type:"checkbox"});
+        if(r.boundArguments?.[key]) typedEditor().binding(panel,key,schema,r.boundArguments[key],v=>{r.boundArguments[key]=v;changed();},r,inspect);
+      }
+    }
     panel.append(el("h3", "Outcome routes"));
+    if (typed && !r.routes.some(x=>x.id==="failed"))
+      panel.append(button("Add failure route",()=>{r.routes.push({id:"failed",label:"Failed",to:null});changed();paint();inspect();}));
     for (const [i, x] of r.routes.entries()) {
       const box = group(
         panel,
@@ -1187,7 +1222,7 @@ export async function editor(root, base) {
           if (use) delete x.return; else x.return={kind:"reference",source:r.id};
           changed();inspect();
         },{type:"checkbox"});
-        if (x.return) typedEditor().binding(box,"Return",graph.document.data.result,x.return,v=>{x.return=v;changed();},r,inspect,true);
+        if (x.return) typedEditor().binding(box,"Return",graph.document.data.result,x.return,v=>{x.return=v;changed();},r,inspect,x.id);
       }
       if (!typed) field(
         box,
@@ -1222,7 +1257,7 @@ export async function editor(root, base) {
           },
           { multiple: true, options: catalog.resources },
         );
-      if (d?.dynamicExits)
+      if (d?.dynamicExits || x.id==="failed")
         box.append(
           button("Remove outcome", () => {
             r.routes.splice(i, 1);

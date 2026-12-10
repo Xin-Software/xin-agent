@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Xin Agent JSON-RPC v1",
+  "description": "Typed workflow authoring uses workflow/manage/contracts for comparison operators, inference settings, success and failure contracts. workflow/manage/bindings accepts an optional outcome with after=true. See docs/typed-workflows.md for binding fields and resource authority.",
   "oneOf": [
     {
       "$ref": "#/$defs/request"

@@ -1,0 +1,65 @@
+{
+  "id": "recover-review",
+  "title": "Recover a review tool failure",
+  "start": "request",
+  "rows": [
+    {
+      "id": "request",
+      "title": "Request",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "review"
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Review",
+      "kind": "Xin.InvokeTool",
+      "text": "",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "$finish",
+          "return": {
+            "kind": "reference",
+            "source": "review.summary"
+          }
+        },
+        {
+          "id": "failed",
+          "label": "failed",
+          "to": "$finish",
+          "return": {
+            "kind": "template",
+            "value": "Review failed at {{failure.review.activityId}} ({{failure.review.code}})."
+          }
+        }
+      ],
+      "configuration": {
+        "tool": "review_changes"
+      },
+      "value": {
+        "kind": "object",
+        "properties": {
+          "description": {
+            "kind": "reference",
+            "source": "request"
+          }
+        }
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [],
+    "result": {
+      "type": "string"
+    }
+  }
+}

@@ -327,6 +327,10 @@ export function dataEditor({
           "reference",
           ...(type === "string" ? ["template"] : []),
           ...(type === "object" ? ["object"] : []),
+          "has",
+          "require",
+          "safe",
+          "coalesce",
           "convert",
         ];
     field(
@@ -356,7 +360,69 @@ export function dataEditor({
       { options: [["Choose a value", ""], ...modes] },
     );
     if (!b) return;
-    if (b.kind === "reference") {
+    if (["has", "require", "safe", "coalesce"].includes(b.kind)) {
+      const selected = field(
+        panel,
+        name + " object",
+        b.source || "",
+        (v) => {
+          b.source = v;
+          delete b.property;
+          save(b);
+          refresh();
+        },
+        { options: b.source ? [b.source] : [""] },
+      );
+      rpc(base, "bindings", {
+        design: doc,
+        activity: row.id,
+        schema: { type: "object" },
+        after: !!after,
+        ...(typeof after === "string" ? { outcome: after } : {}),
+      })
+        .then((items) => {
+          if (!selected.isConnected) return;
+          const objects = items.filter(
+            (item) => primary(item.schema) === "object",
+          );
+          selected.replaceChildren(
+            new Option("Select object", ""),
+            ...objects.map((item) => new Option(item.source, item.source)),
+          );
+          selected.value = b.source || "";
+          const props =
+            objects.find((item) => item.source === b.source)?.schema
+              .properties || {};
+          field(
+            panel,
+            name + " property",
+            b.property || "",
+            (v) => {
+              b.property = v;
+              save(b);
+              refresh();
+            },
+            { options: ["", ...Object.keys(props)] },
+          );
+        })
+        .catch((error) => {
+          selected.title = error.message;
+        });
+      if (b.kind === "coalesce")
+        binding(
+          panel,
+          "Fallback",
+          s,
+          b.fallback,
+          (v) => {
+            b.fallback = v;
+            save(b);
+          },
+          row,
+          refresh,
+          after,
+        );
+    } else if (b.kind === "reference") {
       const control = field(
         panel,
         name + " binding",
@@ -367,7 +433,13 @@ export function dataEditor({
         },
         { options: b.source ? [b.source] : [["Select a source", ""]] },
       );
-      rpc(base, "bindings", { design: doc, activity: row.id, schema: s, after })
+      rpc(base, "bindings", {
+        design: doc,
+        activity: row.id,
+        schema: s,
+        after: !!after,
+        ...(typeof after === "string" ? { outcome: after } : {}),
+      })
         .then((options) => {
           if (!control.isConnected) return;
           control.replaceChildren(new Option("Select a source", ""));
@@ -456,11 +528,49 @@ export function dataEditor({
         after,
         b.to === "json-text",
       );
-    } else if (b.kind === "template")
-      field(panel, name, b.value, (v) => save({ kind: "template", value: v }), {
-        type: "long",
-      });
-    else
+    } else if (b.kind === "template") {
+      const input = field(
+        panel,
+        name,
+        b.value,
+        (v) => save({ kind: "template", value: v }),
+        { type: "long" },
+      );
+      const picker = field(
+        panel,
+        name + " reference",
+        "",
+        (source) => {
+          if (!source) return;
+          input.setRangeText(
+            "{{" + source + "}}",
+            input.selectionStart,
+            input.selectionEnd,
+            "end",
+          );
+          save({ kind: "template", value: input.value });
+          picker.value = "";
+        },
+        { options: [["Insert reference", ""]] },
+      );
+      rpc(base, "bindings", {
+        design: doc,
+        activity: row.id,
+        schema: { type: "string" },
+        after: !!after,
+        ...(typeof after === "string" ? { outcome: after } : {}),
+      })
+        .then((items) =>
+          items.forEach((item) =>
+            picker.add(
+              new Option(item.source + " · " + item.schema.type, item.source),
+            ),
+          ),
+        )
+        .catch((error) => {
+          picker.title = error.message;
+        });
+    } else
       literal(
         panel,
         name,

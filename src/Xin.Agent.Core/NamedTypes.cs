@@ -17,7 +17,7 @@ public static class NamedTypes
             if (schema.TryGetProperty("$ref", out var reference) && reference.ValueKind == JsonValueKind.String &&
                 reference.GetString() is { } key && key.StartsWith("global:", StringComparison.Ordinal))
             {
-                var resolved = revisions.LastOrDefault(t => key == $"global:{t.Id}@{t.Revision}" || key == "global:" + t.Id);
+                var resolved = revisions.Where(t => key == $"global:{t.Id}@{t.Revision}" || key == "global:" + t.Id).MaxBy(t => t.Revision);
                 if (resolved == null) throw new InvalidDataException("Unresolved global type reference.");
                 pins.Add($"global:{resolved.Id}@{resolved.Revision}");
                 pins.UnionWith(resolved.Dependencies ?? []);

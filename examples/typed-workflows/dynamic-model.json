@@ -1,0 +1,162 @@
+{
+  "id": "dynamic-model",
+  "title": "Dynamic Model",
+  "start": "task",
+  "rows": [
+    {
+      "id": "task",
+      "title": "Task",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "classify"
+        }
+      ]
+    },
+    {
+      "id": "classify",
+      "title": "Classify",
+      "kind": "Inference",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "branch"
+        }
+      ],
+      "provider": "local",
+      "model": "classifier",
+      "value": {
+        "kind": "template",
+        "value": "Classify this task as routine or complex: {{task}}"
+      },
+      "responseSchema": {
+        "type": "string",
+        "enum": [
+          "routine",
+          "complex"
+        ]
+      }
+    },
+    {
+      "id": "branch",
+      "title": "Branch",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "true",
+          "to": "large"
+        },
+        {
+          "id": "false",
+          "label": "false",
+          "to": "small"
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "classify"
+      },
+      "right": {
+        "kind": "literal",
+        "value": "complex"
+      },
+      "op": "equals"
+    },
+    {
+      "id": "large",
+      "title": "Large",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "answer"
+        }
+      ],
+      "op": "set",
+      "variable": "model",
+      "value": {
+        "kind": "literal",
+        "value": "deep-model"
+      }
+    },
+    {
+      "id": "small",
+      "title": "Small",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "answer"
+        }
+      ],
+      "op": "set",
+      "variable": "model",
+      "value": {
+        "kind": "literal",
+        "value": "fast-model"
+      }
+    },
+    {
+      "id": "answer",
+      "title": "Answer",
+      "kind": "Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "model": "",
+      "inferenceSettings": {
+        "provider": {
+          "kind": "reference",
+          "source": "vars.provider"
+        },
+        "model": {
+          "kind": "reference",
+          "source": "vars.model"
+        }
+      },
+      "value": {
+        "kind": "reference",
+        "source": "task"
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "result": {
+      "type": "string"
+    },
+    "variables": [
+      {
+        "name": "provider",
+        "scope": "run",
+        "schema": {
+          "type": "string"
+        },
+        "initialValue": "local"
+      },
+      {
+        "name": "model",
+        "scope": "run",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ]
+  }
+}

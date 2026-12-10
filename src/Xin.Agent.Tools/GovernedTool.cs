@@ -8,24 +8,29 @@ public abstract class GovernedTool(ProtectedValues secrets, SemaphoreSlim slot) 
 {
     public abstract Resource Resource { get; }
     public abstract ToolDescriptor Descriptor { get; }
+    protected virtual bool EnforceContract => false;
     protected abstract CallValue Input { get; }
 
     public void ValidateInput(JsonElement arguments)
     {
         var input = arguments.GetRawText();
         if (Encoding.UTF8.GetByteCount(input) > 8192) throw new InvalidDataException("tool_input_limit");
+        if (EnforceContract) ValueSchema.Compile(Descriptor.InputSchema).Validate(arguments, Descriptor.Name + ".input");
         Input.Validate(input);
         RejectSecrets(arguments);
     }
 
     public Task<string> InvokeAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation) =>
-        Invoke(arguments, run, ledger, cancellation, false);
+        Invoke(arguments, run, ledger, cancellation, EnforceContract);
 
-    public async Task<JsonElement> InvokeValueAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation)
+    public Task<string> InvokeForWorkflowAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation, bool typedCaller)
     {
-        ValueSchema.Compile(Descriptor.InputSchema).Validate(arguments, Descriptor.Name + ".input");
-        return JsonSerializer.Deserialize<JsonElement>(await Invoke(arguments, run, ledger, cancellation, true));
+        if (typedCaller && !EnforceContract) ValueSchema.Compile(Descriptor.InputSchema).Validate(arguments, Descriptor.Name + ".input");
+        return Invoke(arguments, run, ledger, cancellation, typedCaller || EnforceContract);
     }
+
+    public async Task<JsonElement> InvokeValueAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation) =>
+        JsonSerializer.Deserialize<JsonElement>(await InvokeForWorkflowAsync(arguments, run, ledger, cancellation, true));
 
     private async Task<string> Invoke(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation, bool typed)
     {

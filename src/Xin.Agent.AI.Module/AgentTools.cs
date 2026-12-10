@@ -30,10 +30,8 @@ internal sealed class RegisteredFunction(IRegisteredTool tool, ActivityExecution
     {
         var args = JsonSerializer.SerializeToElement(arguments);
         var run = context.ExecutionRunId();
-        if (context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run)))
-            return await tool.InvokeValueAsync(args, run, context.GetRequiredService<IToolOperations>(), cancellationToken);
-        var result = await tool.InvokeAsync(args, run,
-            context.GetRequiredService<IToolOperations>(), cancellationToken);
+        var typed = context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run));
+        var result = await tool.InvokeForWorkflowAsync(args, run, context.GetRequiredService<IToolOperations>(), cancellationToken, typed);
         return JsonSerializer.Deserialize<JsonElement>(result);
     }
 }

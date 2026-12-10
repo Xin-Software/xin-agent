@@ -30,6 +30,7 @@ internal static class WorkflowConnections
             )
             .ToHashSet();
         facts.UnionWith(graph.Data?.Variables.Select(v => v.Key) ?? []);
+        if (graph.Data != null) facts.UnionWith(rows.Keys.Select(id => "failure." + id));
         var before = rows.Keys.ToDictionary(
             id => id,
             id => id == graph.Start ? new HashSet<string>() : facts.ToHashSet()
@@ -83,6 +84,7 @@ internal static class WorkflowConnections
                 if (
                     incoming.All(g => g.Length > 0)
                     && incoming.SelectMany(g => g).Distinct().Count() == predecessors[join].Length
+                    && (graph.Data == null || incoming.Sum(group => group.Length) == predecessors[join].Length)
                 )
                 {
                     groups[join] = incoming;
@@ -109,14 +111,23 @@ internal static class WorkflowConnections
                     {
                         if (group.Length == 0)
                             continue;
-                        var common = after[group[0]].ToHashSet();
+                        HashSet<string> Incoming(string id)
+                        {
+                            if (graph.Data == null) return after[id];
+                            var edges = rows[id].Routes.Where(e => e.To == row.Id).Select(e => TypedWorkflow.OnOutcome(rows[id], e.Id, before[id])).ToArray();
+                            var intersection = edges[0];
+                            foreach (var edge in edges.Skip(1)) intersection.IntersectWith(edge);
+                            return intersection;
+                        }
+                        var common = Incoming(group[0]).ToHashSet();
                         foreach (var id in group.Skip(1))
-                            common.IntersectWith(after[id]);
+                            common.IntersectWith(Incoming(id));
                         available.UnionWith(common);
                     }
                 }
                 if (graph.Data == null) available.UnionWith(sessionKeys);
                 else available.UnionWith(graph.Data.Variables.Where(v => v.InitialValue.ValueKind != System.Text.Json.JsonValueKind.Undefined).Select(v => v.Key));
+                if (!before[row.Id].SetEquals(available)) changed = true;
                 before[row.Id] = available;
                 var produced = available.ToHashSet();
                 produced.Add(row.Id);
@@ -169,6 +180,7 @@ internal static class WorkflowConnections
             {
                 try { new TypedWorkflow(graph, catalog).Check(row, before[row.Id]); }
                 catch (InvalidDataException e) { errors.Add($"{row.Id} · {e.Message}"); }
+                continue;
             }
             Check(row.Text, before[row.Id]);
             Check(row.Provider, before[row.Id]);
@@ -188,8 +200,12 @@ internal static class WorkflowConnections
                     var writes = parallelRows[i].Where(r => r.Kind == "Set variable").Select(r => r.VariableKey()).ToHashSet();
                     foreach (var other in parallelRows.Where((_, index) => index != i).SelectMany(r => r))
                     {
-                        var reads = other.Routes.Select(e => e.Return).Append(other.Value).Append(other.Right)
-                            .OfType<ValueBinding>().SelectMany(b => b.Sources());
+                        var bindings = other.Routes.Select(e => e.Return).Append(other.Value).Append(other.Right)
+                            .Concat(other.BoundArguments?.Values ?? Enumerable.Empty<ValueBinding>())
+                            .Concat(other.InferenceSettings?.Values ?? Enumerable.Empty<ValueBinding>());
+                        if (WorkflowDesign.Human(other.Kind) && other.Value == null)
+                            bindings = bindings.Append(new ValueBinding("template", System.Text.Json.JsonSerializer.SerializeToElement(other.Text)));
+                        var reads = bindings.OfType<ValueBinding>().SelectMany(b => b.Sources());
                         if (writes.Contains(other.VariableKey()) || reads.Any(read => writes.Any(key => read == key || read.StartsWith(key + ".", StringComparison.Ordinal))))
                             errors.Add($"{other.Id} · Concurrent branches access the same variable while one branch writes it.");
                     }

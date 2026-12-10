@@ -20,7 +20,7 @@ public class WorkflowBlock : Activity
     public Input<string> Settings { get; set; } = default!;
 
     protected WorkflowRow Row(ActivityExecutionContext c) =>
-        JsonSerializer.Deserialize<WorkflowRow>(Settings.Get(c)!, WorkflowDesign.Json)!;
+        JsonSerializer.Deserialize<WorkflowRow>(c.GetProperty<string>("configuredRow") ?? Settings.Get(c)!, WorkflowDesign.Json)!;
 
     protected override async ValueTask ExecuteAsync(ActivityExecutionContext c)
     {
@@ -39,6 +39,12 @@ public class WorkflowBlock : Activity
                 return;
             }
             var typed = graph.Data == null ? null : new TypedWorkflow(graph, c.GetRequiredService<Catalog>());
+            if (typed != null && row.InferenceSettings is { Count: > 0 } && c.GetProperty<string>("configuredRow") == null)
+            {
+                row = typed.Configure(row, values);
+                c.GetRequiredService<Catalog>().Secrets.Reject(JsonSerializer.Serialize(row, WorkflowDesign.Json));
+                c.SetProperty("configuredRow", JsonSerializer.Serialize(row, WorkflowDesign.Json));
+            }
             var expanded = new Dictionary<string, string>(StringComparer.Ordinal);
             string Input(string text)
             {
@@ -46,15 +52,16 @@ public class WorkflowBlock : Activity
                 string value;
                 string? evidence = null;
                 if (typed == null) value = ResolveInput(c, text, values, row.Id);
-                else if (row.Value == null) value = text;
+                else if (row.Value == null) value = WorkflowDesign.Human(row.Kind)
+                    ? typed.Resolve(new ValueBinding("template", JsonSerializer.SerializeToElement(text)), values).GetString()! : text;
                 else
                 {
                     var input = typed.Resolve(row.Value, values);
                     typed.Input(row)?.Validate(input, row.Id + ".input");
                     evidence = input.GetRawText();
-                    var plain = row.Kind is "Agent" or "Inference" || row.Kind == "Call workflow" &&
-                        c.GetRequiredService<Catalog>().TryCallable(row.Tools![0], out var callable) && callable.Input.Type == "string";
-                    value = plain ? input.GetString()! : input.GetRawText();
+                    if (row.Kind == "Call workflow" && c.GetRequiredService<Catalog>().TryCallable(row.Tools![0], out var callable))
+                        value = callable.Input.Encode(input);
+                    else value = WorkflowDesign.Human(row.Kind) || row.Kind is "Agent" or "Inference" ? input.GetString()! : input.GetRawText();
                     if (value.Length > 8192) throw new InvalidDataException("Activity input exceeds size limit.");
                 }
                 if (text == row.Text) db.VisitInput(c.Id, "input", evidence ?? (typed == null ? value : JsonSerializer.Serialize(value)));
@@ -78,12 +85,14 @@ public class WorkflowBlock : Activity
             if (typed != null && row.Kind == "Condition")
             {
                 var left = typed.Resolve(row.Value!, values);
-                var right = typed.Resolve(row.Right!, values);
-                typed.SourceSchema(row.Value!.Source!).Validate(right, row.Id + ".right");
+                var right = row.Right == null ? default : typed.Resolve(row.Right, values);
+                if (row.Right != null) TypedWorkflow.Comparison(typed.SourceSchema(row.Value!.Source!)).Validate(right, row.Id + ".right");
                 db.VisitInput(c.Id, "input", left.GetRawText());
-                db.VisitInput(c.Id, "operand", right.GetRawText());
+                if (row.Right != null) db.VisitInput(c.Id, "operand", right.GetRawText());
                 bool matches = row.Op switch
                 {
+                    "isNull" => left.ValueKind == JsonValueKind.Null,
+                    "isNotNull" => left.ValueKind != JsonValueKind.Null,
                     "greater" => left.GetDecimal() > right.GetDecimal(),
                     "atLeast" => left.GetDecimal() >= right.GetDecimal(),
                     "equals" => JsonElement.DeepEquals(left, right),
@@ -135,7 +144,8 @@ public class WorkflowBlock : Activity
                 && !c.CancellationToken.IsCancellationRequested
             )
         {
-            await Fail(c, row, graph.Data != null && e.Data.Contains("xin.value") ? e.Message : e.GetType().Name);
+            await Fail(c, row, graph.Data != null && e.Data.Contains("xin.value") ? e.Message : e.GetType().Name,
+                e.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed");
         }
     }
 
@@ -144,7 +154,7 @@ public class WorkflowBlock : Activity
     protected virtual ValueTask<bool> Defer(ActivityExecutionContext context, WorkflowRow row, string input) =>
         ValueTask.FromResult(false);
 
-    protected static async ValueTask Fail(ActivityExecutionContext c, WorkflowRow row, string reason)
+    protected static async ValueTask Fail(ActivityExecutionContext c, WorkflowRow row, string reason, string code = "activity_failed")
     {
         var run = c.ExecutionRunId();
         var db = c.GetRequiredService<IBlockState>();
@@ -156,8 +166,11 @@ public class WorkflowBlock : Activity
             "block.failed",
             new { row.Title, reason }
         );
-        if (row.Routes.Any(r => r.Id == "failed") && !c.GetRequiredService<IRunDispatch>().Ambiguous(run))
-            await Follow(c, row, "", ["failed"]);
+        if (row.Routes.Any(r => r.Id == "failed") && (graph.Data == null || reason is not ("child_cancelled" or "child_interrupted" or "child_uncertain")) && !c.GetRequiredService<IRunDispatch>().IsCancelling(run) && !c.GetRequiredService<IRunDispatch>().Ambiguous(run))
+        {
+            var error = graph.Data == null ? "" : JsonSerializer.Serialize(new { code, activityId = row.Id, message = "The activity could not complete." });
+            await Follow(c, row, error, ["failed"]);
+        }
         else
         {
             db.PutBlockValue(run, "failed." + row.Id, "true");
@@ -201,10 +214,20 @@ public class WorkflowBlock : Activity
 
     protected static decimal Number(string text) => decimal.Parse(text, CultureInfo.InvariantCulture);
 
+    protected static async ValueTask ResumeChecked(ActivityExecutionContext c, WorkflowRow row, Func<ValueTask> resume)
+    {
+        try { await resume(); }
+        catch (Exception error) when (error is not OperationCanceledException && !c.CancellationToken.IsCancellationRequested &&
+            c.GetRequiredService<Catalog>().UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
+        {
+            await Fail(c, row, error.GetType().Name, error.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed");
+        }
+    }
+
     private async ValueTask Resume(ActivityExecutionContext c)
     {
         var row = Row(c);
-        await HumanAnswer(c, row, c.GetRequiredService<IBlockState>().QuestionAnswer(c.Id));
+        await ResumeChecked(c, row, () => HumanAnswer(c, row, c.GetRequiredService<IBlockState>().QuestionAnswer(c.Id)));
     }
 
     private static async ValueTask HumanAnswer(
@@ -233,7 +256,8 @@ public class WorkflowBlock : Activity
         var catalog = c.GetRequiredService<Catalog>();
         var graph = catalog.DesignFor(db.BlockVersion(run))!;
         var typed = graph.Data == null ? null : new TypedWorkflow(graph, catalog);
-        if (typed != null)
+        var failure = typed != null && exits is ["failed"];
+        if (typed != null && !failure)
         {
             if (row.Kind == "Parallel") output = "null";
             else if (row.Kind == "Confirmation") output = exits.Single() == "approve" ? "true" : "false";
@@ -245,7 +269,7 @@ public class WorkflowBlock : Activity
             catalog.Secrets.Reject(output);
         }
         db.VisitOutput(c.Id, output);
-        db.PutBlockValue(run, row.Id, output);
+        db.PutBlockValue(run, failure ? "failure." + row.Id : row.Id, output);
         var values = db.BlockValues(run);
 
         foreach (
