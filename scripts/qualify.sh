@@ -9,6 +9,7 @@ done
 python3 tests/qualification/ModuleAuthoring/verify.py
 dotnet format Xin.Agent.slnx --no-restore --verify-no-changes --severity warn
 python3 tests/administration.py
+python3 tests/registered_tools.py
 ./scripts/package-release.sh
 ./tests/install.sh
 ./tests/qualification/systemd-user.sh

@@ -7,6 +7,12 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
     public ExecutionLimits Limits { get; } = limits;
     public void SetReason(string run, string reason) => writer.Write(() => writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,$1)", run, reason));
 
+    public void RecordCompaction(string run, int omittedMessages, int beforeBytes, int afterBytes) => writer.Write(() =>
+    {
+        journal.Append(run, "context.compacted", new { omittedMessages, beforeBytes, afterBytes });
+        return 0;
+    });
+
     internal void InitializeUsage() => writer.Write(() => writer.Exec("""
         CREATE TABLE IF NOT EXISTS usage_detail(attempt TEXT PRIMARY KEY,cached INTEGER,reasoning INTEGER);
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id),
@@ -49,8 +55,17 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
             throw new InvalidOperationException("provider_budget_unavailable");
         if (HasOpenAttempt(run) || writer.Scalar("SELECT 1 FROM attempts WHERE state='uncertain' AND run IN (SELECT child FROM run_tree WHERE ancestor=$0)", root) != null) throw new InvalidOperationException("usage_uncertain");
         if (used.Calls >= Limits.Calls) throw new InvalidOperationException("provider_call_limit");
-        if (used.ReservedInput + inputCap > Limits.CumulativeInput) throw new InvalidOperationException("input_budget_limit");
-        if (used.ReservedOutput + outputCap > Limits.CumulativeOutput) throw new InvalidOperationException("output_budget_limit");
+        var (chargedInput, chargedOutput) = (used.ReservedInput, used.ReservedOutput);
+        if (Limits.ReuseSettledReservations)
+        {
+            (chargedInput, chargedOutput) = writer.Rows("""
+                SELECT coalesce(sum(CASE WHEN state='settled' THEN input ELSE input_cap END),0),
+                       coalesce(sum(CASE WHEN state='settled' THEN output ELSE output_cap END),0)
+                FROM attempts WHERE run=$0 OR run IN (SELECT child FROM run_tree WHERE ancestor=$0)
+                """, r => (r.GetInt64(0), r.GetInt64(1)), root).Single();
+        }
+        if (chargedInput + inputCap > Limits.CumulativeInput) throw new InvalidOperationException("input_budget_limit");
+        if (chargedOutput + outputCap > Limits.CumulativeOutput) throw new InvalidOperationException("output_budget_limit");
         var id = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved')", id, run, inputCap, outputCap);
         if (prompt != null)

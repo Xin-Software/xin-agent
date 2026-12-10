@@ -1,0 +1,50 @@
+{
+  "id": "workspace-assistant",
+  "title": "Workspace assistant",
+  "start": "ask",
+  "rows": [
+    {
+      "id": "ask",
+      "title": "Ask",
+      "kind": "Text input",
+      "text": "What would you like to change?",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "work"
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "title": "Work",
+      "kind": "Agent",
+      "text": "{{input}}",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "tools": [
+        "workspace_list",
+        "workspace_read",
+        "workspace_search",
+        "workspace_patch",
+        "workspace_create",
+        "verify_workspace"
+      ],
+      "history": true,
+      "provider": "local",
+      "model": "qwen3.5:4b",
+      "contextBytes": 16128,
+      "maxOutputTokens": 1024,
+      "skills": [
+        "development"
+      ],
+      "streamResponse": true
+    }
+  ]
+}

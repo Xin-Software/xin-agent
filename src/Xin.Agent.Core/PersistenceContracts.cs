@@ -22,7 +22,7 @@ public interface ISessionStore
     string? Default(string owner);
     List<RunSession> Sessions(string owner);
     RunSession Session(string owner, string id);
-    RunSession CreateSession(string owner, string workflow, string? modelProfile = null, string? draftVersion = null);
+    RunSession CreateSession(string owner, string workflow, string? modelProfile = null, string? draftVersion = null, string? workspaceId = null);
     string? Checkpoint(string run, string binding);
     void StageCheckpoint(string run, string binding, string value);
     void PinOlderSessions();
@@ -42,6 +42,7 @@ public interface IResourceAccounting
 {
     ExecutionLimits Limits { get; }
     void SetReason(string run, string reason);
+    void RecordCompaction(string run, int omittedMessages, int beforeBytes, int afterBytes);
     Usage GetUsage(string owner, string run, bool inclusive = true);
     string Reserve(string run, int inputCap, int outputCap, int? estimatedBytes = null, IReadOnlyList<PromptPart>? prompt = null);
     bool Settle(string run, string attempt, long? input, long? output, long? cached = null, long? reasoning = null, double? elapsedMs = null, string? finish = null);
@@ -123,9 +124,16 @@ public interface IResourceUse
 public interface IToolOperations : IResourceUse
 {
     string Workspace(string run);
+    string SelectedWorkspace(string run, bool write);
+    ExecutionPreviews Previews { get; }
+    void StageToolApproval(string run, string visit, string block, Resource tool, JsonElement arguments);
+    void ConsumeToolApproval(string run, string call, Resource tool, JsonElement arguments);
     string BeginLocalCall(string run, string? toolName = null);
     void LocalIntent(string run, string call);
-    void EndLocalCall(string run, string call, bool completed);
+    void EndLocalCall(string run, string call, bool completed, object? evidence = null);
+    string ReadToolArtifact(string run, string id, int offset);
+    string StoreToolArtifact(string run, string call, string text);
+    void ReserveWorkspaceWrite(string run, string call, string workspace, int bytes);
     string ServiceName(string run);
     (string CallId, string Result) ToolPair(string run);
     void Propose(string run, string callId);

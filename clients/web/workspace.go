@@ -55,13 +55,65 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 			p.Heading = id
 		}
 	case "sessions":
+		if slices.Contains(s.Caps.Features, "session-workspaces") {
+			var resources []M
+			call("resource/list", nil, &resources)
+			for _, resource := range resources {
+				if text(resource, "type") == "workspace" {
+					p.Workspaces = append(p.Workspaces, resource)
+				}
+			}
+		}
 		p.Archived = q.Get("archived") == "true"
 		call("session/list", M{"archived": p.Archived}, &p.Items)
 		call("workflow/list", nil, &p.Workflows)
 		if id != "" {
 			args := M{"sessionId": id}
 			call("session/get", args, &p.Session)
+			if test := q.Get("tool"); test != "" && text(p.Session, "workflow") == "tool-test" && slices.Contains(s.Caps.Features, "registered-tools") {
+				var tools []M
+				call("tool/list", nil, &tools)
+				for _, tool := range tools {
+					if text(tool, "id") == test {
+						p.TestTool = tool
+						break
+					}
+				}
+			}
 			call("session/transcript", args, &p.Turns)
+			for _, turn := range p.Turns {
+				activity, _ := turn["activity"].([]any)
+				var actions []string
+				for _, entry := range activity {
+					label, ok := entry.(string)
+					if !ok {
+						continue
+					}
+					kind, tool, _ := strings.Cut(label, " ")
+					switch kind {
+					case "tool.started":
+						if tool != "" {
+							actions = append(actions, "Started "+tool)
+						}
+					case "tool.completed":
+						if tool != "" {
+							actions = append(actions, "Completed "+tool)
+						}
+					case "tool.failed":
+						if tool != "" {
+							actions = append(actions, "Failed "+tool)
+						}
+					case "tool.proposed":
+						if tool != "" {
+							actions = append(actions, "Awaiting approval for "+tool)
+						}
+					}
+				}
+				if len(actions) > 0 {
+					turn["actions"] = actions
+					turn["lastAction"] = actions[len(actions)-1]
+				}
+			}
 			if n := len(p.Turns); n > 0 {
 				p.Run = text(p.Turns[n-1], "runId")
 				if live(text(p.Turns[n-1], "state")) {
@@ -78,6 +130,14 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 			call("execution/children", args, &p.Children)
 			call("usage/get", args, &p.Usage)
 			p.Run = id
+			if slices.Contains(s.Caps.Features, "tool-artifacts") {
+				call("execution/artifacts", args, &p.Artifacts)
+				if artifact := q.Get("artifact"); artifact != "" {
+					offset, _ := strconv.Atoi(q.Get("offset"))
+					call("execution/artifact", M{"runId": id, "artifactId": artifact, "offset": offset}, &p.Artifact)
+					p.NextOffset = offset + 4096
+				}
+			}
 			p.PromptSupport = slices.Contains(s.Caps.Features, "model-prompts")
 			if p.PromptSupport {
 				call("execution/model-calls", args, &p.ModelCalls)
@@ -94,6 +154,25 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 	case "interactions":
 	case "resources":
 		call("resource/list", nil, &p.Items)
+		if p.Role == "operator" && slices.Contains(s.Caps.Features, "registered-tools") {
+			var tools []M
+			call("tool/list", nil, &tools)
+			for _, item := range p.Items {
+				if text(item, "type") == "workspace" {
+					p.Workspaces = append(p.Workspaces, item)
+				}
+				for _, tool := range tools {
+					if text(tool, "type") == text(item, "type") && text(tool, "revision") == text(item, "revision") {
+						caps, _ := tool["capabilities"].(map[string]any)
+						if caps != nil && text(caps, "name") == text(item, "id") {
+							item["testBinding"] = text(tool, "id")
+							item["capabilities"] = caps
+							break
+						}
+					}
+				}
+			}
+		}
 		if p.Role == "operator" && p.Author {
 			var catalog struct {
 				Blocks []struct {
@@ -145,9 +224,22 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 	returnRole := r.PathValue("role")
 	var result M
 	switch method {
+	case "tool-test":
+		if pRole := r.PathValue("role"); pRole != "operator" {
+			http.Error(w, "Operator required", 403)
+			return
+		}
+		method = "workflow/manage/tool-test-session"
+		args = M{"tool": v("tool")}
+		if workspace := v("workspaceId"); workspace != "" {
+			args["workspaceId"] = workspace
+		}
 	case "start":
 		method = "session/start"
 		args = M{"workflow": v("workflow")}
+		if workspace := v("workspaceId"); workspace != "" {
+			args["workspaceId"] = workspace
+		}
 	case "rename":
 		method = "session/rename"
 		args["title"] = v("title")
@@ -207,6 +299,9 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 	base := "/s/" + r.PathValue("server") + "/" + returnRole + "/"
 	if method == "session/start" {
 		dest = "sessions?id=" + url.QueryEscape(text(result, "sessionId"))
+	}
+	if method == "workflow/manage/tool-test-session" {
+		dest = "sessions?id=" + url.QueryEscape(text(result, "sessionId")) + "&tool=" + url.QueryEscape(v("tool"))
 	}
 	if dest == "" {
 		base = "/s/" + r.PathValue("server") + "/runner/"

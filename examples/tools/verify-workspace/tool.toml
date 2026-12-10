@@ -1,0 +1,20 @@
+schema_version = 1
+
+[tool]
+name = "verify_workspace"
+description = "Run the Python unittest suite in the selected workspace."
+version = "1.0.0"
+category = "verification"
+
+[permissions]
+workspace = "read"
+network = "none"
+
+[execution]
+executable = "python3"
+arguments = ["-I", "-B", "-m", "unittest", "discover", "-s", "tests"]
+protocol = "command"
+
+[input]
+type = "object"
+properties = {}

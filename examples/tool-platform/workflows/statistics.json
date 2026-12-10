@@ -1,0 +1,51 @@
+{
+  "id": "statistics",
+  "title": "Calculate statistics",
+  "start": "ask",
+  "rows": [
+    {
+      "id": "ask",
+      "title": "Ask",
+      "kind": "Text input",
+      "text": "Enter a numeric values object",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "calculate"
+        }
+      ]
+    },
+    {
+      "id": "calculate",
+      "title": "Calculate",
+      "kind": "Xin.InvokeTool",
+      "text": "{{input}}",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "report"
+        }
+      ],
+      "configuration": {
+        "tool": "calculate_statistics"
+      }
+    },
+    {
+      "id": "report",
+      "title": "Report",
+      "kind": "Set variable",
+      "text": "Mean {{calculate.mean}}, median {{calculate.median}}",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "op": "set",
+      "variable": "summary"
+    }
+  ]
+}

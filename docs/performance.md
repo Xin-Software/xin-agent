@@ -4,6 +4,8 @@ Measured on 9 December 2026. The baseline is commit `3cd6ba02391b40d74bdbbaf6ada
 
 This page records the optimized EF baseline. The fresh-schema Dapper branch has a separate [comparison](dapper-comparison.md).
 
+Registered tool, process sandbox and web-client measurements are recorded in the [tool platform qualification](design/tool-platform.md#footprint).
+
 ## Production results
 
 This matched comparison started the baseline and shipped versions of both hosts in the same batch, with runtime diagnostics detached. RSS and PSS are shown together in MiB. Peak is the high-water mark through the suspended confirmation. CPU is the percentage of one core during the settled idle window.

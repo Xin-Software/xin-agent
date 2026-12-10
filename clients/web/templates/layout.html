@@ -1,6 +1,6 @@
 {{ define "layout" }}
   <!doctype html>
-  <html lang="en" data-theme="light">
+  <html lang="en">
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -10,6 +10,9 @@
         content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0}'
       />
       <title>{{ .Area }} · Xin Web</title>
+      <meta name="color-scheme" content="light dark" />
+      <link rel="icon" href="/static/xin-mark.webp" />
+      <script src="/static/theme.js"></script>
       <link rel="stylesheet" href="/static/vendor/bulma.min.css" />
       <link rel="stylesheet" href="/static/vendor/drawflow.min.css" />
       <link rel="stylesheet" href="/static/app.css" />
@@ -18,53 +21,48 @@
       <script type="module" src="/static/app.mjs"></script>
     </head>
     <body>
+      <a class="skip" href="#workspace">Skip to workspace</a>
       <div class="shell">
-        <aside class="rail">
+        <header class="masthead">
           <a href="/" class="brand"
-            ><span class="brandmark">χ</span> Xin <strong>Web</strong></a
+            ><img src="/static/xin-mark.webp" width="32" height="32" alt="" />Xin Web</a
           >
           <nav aria-label="Workspace">
             {{ if .ID }}
               <a
                 href="{{ .Base }}/sessions"
                 {{ if eq .Area "Sessions" }}aria-current="page"{{ end }}
-                ><span aria-hidden="true">◫</span>Sessions</a
+                >Sessions</a
               ><a
                 href="{{ .Base }}/workflows"
                 {{ if eq .Area "Workflows" }}aria-current="page"{{ end }}
-                ><span aria-hidden="true">⌘</span>Workflows</a
+                >Workflows</a
               ><a
                 href="{{ .Base }}/executions"
                 {{ if eq .Area "Executions" }}aria-current="page"{{ end }}
-                ><span aria-hidden="true">▷</span>Executions</a
+                >Executions</a
               ><a
                 href="{{ .Base }}/resources"
                 {{ if eq .Area "Resources" }}aria-current="page"{{ end }}
-                ><span aria-hidden="true">▦</span>Resources</a
+                >Resources</a
               ><a
                 href="{{ .Base }}/interactions"
                 {{ if eq .Area "Interactions" }}aria-current="page"{{ end }}
-                ><span aria-hidden="true">◷</span>Requests
+                >Requests
                 {{ if .PendingCount }}<b>{{ .PendingCount }}</b>{{ end }}</a
               >
             {{ end }}<a
               href="/connections"
               {{ if eq .Area "Connections" }}aria-current="page"{{ end }}
-              ><span aria-hidden="true">⇄</span>Connections</a
+              >Connections</a
             >
           </nav>
-          <div class="rail-foot">Xin Agent workspace</div>
-        </aside>
+          <div class="utilities">
+            <a class="server-link" href="/connections"><span class="dot {{ if .Connected }}online{{ end }}"></span>{{ or .Name "No server selected" }}{{ if .Connected }} <small>· {{ .Role }}</small>{{ end }}</a>
+            <label class="theme-picker"><span class="sr-only">Appearance</span><select id="appearance" aria-label="Appearance"><option value="system">System theme</option><option value="light">Light theme</option><option value="dark">Dark theme</option></select></label>
+          </div>
+        </header>
         <div class="body">
-          <header class="top">
-            <span>Workspace <i>/</i> {{ .Area }}</span
-            ><a href="/connections"
-              ><span class="dot {{ if .Connected }}online{{ end }}"></span
-              >{{ or .Name "No server selected" }}{{ if .Connected }}
-                · {{ .Role }}
-              {{ end }}</a
-            >
-          </header>
           {{ template "workspace" . }}
         </div>
       </div>
@@ -73,7 +71,7 @@
 {{ end }}
 {{ define "workspace" }}
   <main
-    id="workspace"
+    id="workspace" tabindex="-1"
     data-base="{{ .Base }}"
     data-server="{{ .ID }}"
     data-area="{{ .Area }}"
@@ -291,7 +289,7 @@
       </div>
     </div>
   {{ else }}
-    <section class="panelbox">
+    <section class="panelbox workflow-library">
       <h2>
         {{ if eq .Role "operator" }}
           Workflow library

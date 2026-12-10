@@ -47,6 +47,7 @@ internal static class ServerConfiguration
         ["limits.max_activities"] = new("Limits:Activities", "integer", "Activity budget"),
         ["limits.max_tool_calls"] = new("Limits:Tools", "integer", "Tool budget"),
         ["limits.max_workflow_age_seconds"] = new("Limits:RunAgeSeconds", "integer", "Execution age ceiling"),
+        ["limits.reuse_settled_reservations"] = new("Limits:ReuseSettledReservations", "boolean", "Release unused token reservations after confirmed usage settlement"),
         ["limits.provider_timeout_seconds"] = new("Limits:ProviderSeconds", "integer", "Provider deadline"),
         ["invocation.max_depth"] = new("Invocation:Depth", "integer", "Child depth"),
         ["invocation.max_children"] = new("Invocation:Total", "integer", "Child count"),

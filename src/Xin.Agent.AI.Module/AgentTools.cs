@@ -17,26 +17,19 @@ public static class AgentTools
         catalog.RegisterTool(tool.Grant);
         services.AddSingleton(tool);
     }
+}
 
-    internal static void RegisterLocalAdapters(IServiceCollection services, Catalog catalog)
+internal sealed class RegisteredFunction(IRegisteredTool tool, ActivityExecutionContext context) : AIFunction
+{
+    internal bool FixtureJson => tool.Descriptor.Implementation == "external-process";
+    public override string Name => tool.Descriptor.Name;
+    public override string Description => tool.Resource.Description;
+    public override JsonElement JsonSchema => tool.Descriptor.InputSchema;
+
+    protected override async ValueTask<object?> InvokeCoreAsync(AIFunctionArguments arguments, CancellationToken cancellationToken)
     {
-        services.AddAgentTool(catalog, new("service_name", "tool", "service_name", ServiceNameTool.Function));
-        if (!services.Any(s => s.ServiceType == typeof(ILocalToolRunner))) return;
-        services.AddAgentTool(catalog, new("list_files", "tool", "list_files", context => AIFunctionFactory.Create(
-            (CancellationToken ct) => Invoke(context, new { operation = "list" }, "list_files", ct), "list_files")));
-        services.AddAgentTool(catalog, new("read_file", "tool", "read_file", context => AIFunctionFactory.Create(
-            (string name, CancellationToken ct) => Invoke(context, new { operation = "read", name }, "read_file", ct), "read_file")));
-        if (catalog.Supports("local"))
-            services.AddAgentTool(catalog, new("write_file", "tool", "write_file", context => AIFunctionFactory.Create(
-                (string name, string text, CancellationToken ct) => Invoke(context, new { operation = "write", name, text }, "write_file", ct), "write_file")));
-        foreach (var command in catalog.Resources.Where(r => r.Type == "command"))
-        {
-            var grant = "command:" + command.Id;
-            services.AddAgentTool(catalog, new(grant, command.Type, command.Id, context => AIFunctionFactory.Create(
-                (string stdin, CancellationToken ct) => Invoke(context, new { operation = "command", command = command.Id, stdin }, grant, ct), command.Id)));
-        }
+        var result = await tool.InvokeAsync(JsonSerializer.SerializeToElement(arguments), context.ExecutionRunId(),
+            context.GetRequiredService<IToolOperations>(), cancellationToken);
+        return JsonSerializer.Deserialize<JsonElement>(result);
     }
-
-    private static Task<string> Invoke(ActivityExecutionContext context, object args, string grant, CancellationToken ct) =>
-        context.GetRequiredService<ILocalToolRunner>().Invoke(JsonSerializer.Serialize(args), context.ExecutionRunId(), context.GetRequiredService<IToolOperations>(), ct, grant);
 }

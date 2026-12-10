@@ -47,7 +47,6 @@ internal sealed class Models : IDisposable
             if (profiles == null || profiles.Length > 16) throw new InvalidDataException("Invalid model profile catalogue");
             foreach (var profile in profiles) Add(profile);
         }
-        catalog.AddResource(new Resource("tool", "service_name", 1, "v1", "Read the service name"));
 
         void Add(ModelConfig p)
         {

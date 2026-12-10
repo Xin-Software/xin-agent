@@ -16,6 +16,9 @@
     },
     {
       "$ref": "#/$defs/gap"
+    },
+    {
+      "$ref": "#/$defs/preview"
     }
   ],
   "$defs": {
@@ -54,6 +57,10 @@
             "execution/unsubscribe",
             "usage/get",
             "resource/list",
+            "tool/list",
+            "execution/artifacts",
+            "execution/artifact",
+            "workflow/manage/tool-test-session",
             "models/list",
             "execution/history",
             "execution/annotate",
@@ -223,6 +230,10 @@
                   "workflow": {
                     "type": "string",
                     "maxLength": 128
+                  },
+                  "workspaceId": {
+                    "type": "string",
+                    "maxLength": 48
                   },
                   "modelProfile": {
                     "type": "string",
@@ -528,6 +539,9 @@
                   "afterSequence": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "previews": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false,
@@ -1073,6 +1087,47 @@
         "method",
         "params"
       ]
+    },
+    "preview": {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "const": "2.0"
+        },
+        "method": {
+          "const": "execution/preview"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "assistant.preview",
+                "process.preview"
+              ]
+            },
+            "text": {
+              "type": "string",
+              "maxLength": 8192
+            }
+          },
+          "required": [
+            "runId",
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "jsonrpc",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
     }
   }
 }

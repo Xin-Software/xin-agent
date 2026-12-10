@@ -17,7 +17,7 @@ public static class Protocol
     {
         protocolVersion = 1,
         workflows = Workflows(catalog),
-        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts" },
+        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts", "tool-artifacts", "registered-tools", "assistant-previews" }.Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
         maxReplayPage = 64,
         maxSubscriptions = 4
     };
@@ -31,9 +31,9 @@ public static class Protocol
 
     public static RunSession CreateSession(ISessionStore db, string owner, JsonElement p, string? fallback)
     {
-        Fields.Object(p, "workflow", "modelProfile");
+        Fields.Object(p, "workflow", "modelProfile", "workspaceId");
         var workflow = Fields.Text(p, "workflow", 128) ?? db.Default(owner) ?? fallback ?? throw new ApiError(422, "workflow_required");
-        return db.CreateSession(owner, workflow, Fields.Text(p, "modelProfile", 64));
+        return db.CreateSession(owner, workflow, Fields.Text(p, "modelProfile", 64), workspaceId: Fields.Text(p, "workspaceId", 64));
     }
 
     public static Decision Interaction(RunStore db, string? owner, string id) =>
@@ -67,6 +67,7 @@ public static class Protocol
         using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
         var subscriptions = new Dictionary<string, long>();
+        var previews = new Dictionary<string, ExecutionPreviews.Preview?>();
         var owner = Owner(ctx);
         var human = Principal(ctx).IsOperator;
         var initialized = false;
@@ -117,12 +118,18 @@ public static class Protocol
                     {
                         await Send(socket, new { jsonrpc = "2.0", method = "execution/gap", @params = new { runId, gap.EarliestSequence } }, lifetime.Token);
                         subscriptions.Remove(runId);
+                        previews.Remove(runId);
                         continue;
                     }
                     foreach (var item in page)
                     {
                         await Send(socket, new { jsonrpc = "2.0", method = "execution/event", @params = item }, lifetime.Token);
                         subscriptions[runId] = item.Sequence;
+                    }
+                    if (previews.TryGetValue(runId, out var prior) && db.Catalog.Previews.Read(runId) is { } preview && prior != preview)
+                    {
+                        await Send(socket, new { jsonrpc = "2.0", method = "execution/preview", @params = new { runId, type = preview.Kind, text = preview.Text } }, lifetime.Token);
+                        previews[runId] = preview;
                     }
                 }
             }
@@ -149,6 +156,7 @@ public static class Protocol
                     Fields.Object(p, "protocolVersion");
                     if (Fields.Number(p, "protocolVersion", 1) != 1) throw new ApiError(422, "unsupported_version");
                     break;
+                case "tool/list":
                 case "resource/list":
                 case "workflow/list":
                 case "run/list":
@@ -158,8 +166,10 @@ public static class Protocol
                 case "session/rename": Fields.Object(p, "sessionId", "title"); break;
                 case "session/archive": Fields.Object(p, "sessionId", "archived"); break;
                 case "usage/get": Fields.Object(p, "runId", "inclusive"); break;
+                case "execution/artifact": Fields.Object(p, "runId", "artifactId", "offset"); break;
+                case "execution/artifacts":
+                case "execution/model-calls": Fields.Object(p, "runId"); break;
                 case "execution/model-prompt": Fields.Object(p, "runId", "attemptId"); break;
-                case "execution/model-calls":
                 case "execution/topology":
                 case "execution/children":
                 case "execution/blocks":
@@ -173,8 +183,8 @@ public static class Protocol
                 case "session/get": Fields.Object(p, "sessionId"); break;
                 case "interaction/get": Fields.Object(p, "interactionId"); break;
                 case "execution/replay":
-                case "execution/subscribe":
                     Fields.Object(p, "runId", "afterSequence"); break;
+                case "execution/subscribe": Fields.Object(p, "runId", "afterSequence", "previews"); break;
                 case "execution/trace": Fields.Object(p, "runId", "afterSequence", "eventType", "activityId", "workflow", "workflowVersion", "from", "until", "resourceId", "outcome"); break;
                 case "execution/annotate": Fields.Object(p, "runId", "note"); break;
                 case "execution/history": Fields.Object(p, "workflow", "limit"); break;
@@ -191,6 +201,7 @@ public static class Protocol
                     Fields.Object(p, "provider");
                     return await DiscoverModels(ctx, db.Catalog, Id("provider"), false);
                 case "resource/list": return db.Catalog.Discover(owner);
+                case "tool/list": return db.Catalog.DiscoverTools(owner);
                 case "execution/history":
                     var limit = Fields.Number(p, "limit", 16);
                     if (limit > 32) throw new ApiError(422, "history_limit");
@@ -249,6 +260,8 @@ public static class Protocol
                         }
                     };
                 case "execution/model-calls": return db.ModelCalls(owner, Id("runId"));
+                case "execution/artifacts": return db.ToolArtifacts(owner, Id("runId"));
+                case "execution/artifact": return db.ToolArtifact(owner, Id("runId"), Id("artifactId"), Fields.Number(p, "offset", 0));
                 case "execution/model-prompt": return db.ModelPrompt(owner, Id("runId"), Id("attemptId"));
                 case "execution/blocks": return db.Visits(owner, Id("runId"));
                 case "execution/children": return db.Children(owner, Id("runId"));
@@ -260,9 +273,16 @@ public static class Protocol
                     var run = db.Get(owner, Id("runId"));
                     if (!subscriptions.ContainsKey(run.RunId) && subscriptions.Count >= 4) throw new ApiError(429, "subscription_capacity");
                     db.Events(owner, run.RunId, cursor);
+                    if (p.TryGetProperty("previews", out var enabled))
+                    {
+                        if (enabled.ValueKind == JsonValueKind.True) previews[run.RunId] = null;
+                        else if (enabled.ValueKind != JsonValueKind.False) throw new ApiError(422, "invalid_previews");
+                        else previews.Remove(run.RunId);
+                    }
+                    else previews.Remove(run.RunId);
                     subscriptions[run.RunId] = cursor;
                     return new { subscribed = true };
-                case "execution/unsubscribe": return new { removed = subscriptions.Remove(Id("runId")) };
+                case "execution/unsubscribe": previews.Remove(Id("runId")); return new { removed = subscriptions.Remove(Id("runId")) };
                 case "interaction/list": return db.Interactions(DecisionScope(ctx), run: Fields.Text(p, "runId", 64));
                 case "interaction/get": return Interaction(db, DecisionScope(ctx), Id("interactionId"));
                 case "interaction/respond": return Respond(db, Id("interactionId"), p, owner, human);

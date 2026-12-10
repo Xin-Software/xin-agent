@@ -1,0 +1,69 @@
+{
+  "id": "file-processing",
+  "title": "Count words in a workspace file",
+  "start": "ask",
+  "rows": [
+    {
+      "id": "ask",
+      "title": "Ask",
+      "kind": "Text input",
+      "text": "Enter the relative path",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "read"
+        }
+      ]
+    },
+    {
+      "id": "read",
+      "title": "Read",
+      "kind": "Xin.InvokeTool",
+      "text": "{\"path\":\"{{input}}\",\"start\":1,\"count\":64}",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "count"
+        }
+      ],
+      "configuration": {
+        "tool": "workspace_read"
+      }
+    },
+    {
+      "id": "count",
+      "title": "Count",
+      "kind": "Xin.InvokeTool",
+      "text": "{\"text\":\"{{read.content}}\"}",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "retain"
+        }
+      ],
+      "configuration": {
+        "tool": "count_words"
+      }
+    },
+    {
+      "id": "retain",
+      "title": "Retain word count",
+      "kind": "Xin.InvokeTool",
+      "text": "{\"text\":\"{{count.stdout}}\"}",
+      "configuration": {
+        "tool": "store_artifact"
+      },
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "$finish",
+          "value": "{{count.result}}"
+        }
+      ]
+    }
+  ]
+}

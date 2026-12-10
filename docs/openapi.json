@@ -1730,6 +1730,7 @@
                 "try",
                 "publish",
                 "unpublish",
+                "tool-test-session",
                 "revision",
                 "discard",
                 "rebase"

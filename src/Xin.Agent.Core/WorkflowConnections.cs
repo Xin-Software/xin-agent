@@ -149,6 +149,7 @@ internal static class WorkflowConnections
                         rows.TryGetValue(key, out var source)
                         && field is not ("" or "answer" or "result")
                         && !(source.Schema?.ContainsKey(field) == true)
+                        && catalog.SelectedTool(source)?.Exposes(field) != true
                         && !(source.Kind == "Call workflow" && source.Tools is [var binding] && catalog.TryCallable(binding, out var target) && target.Output.Exposes(field))
                     )
                         errors.Add($"{row.Id} · {source.Title} has no declared field {field}.");

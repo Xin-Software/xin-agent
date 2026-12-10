@@ -82,6 +82,64 @@ function field(
   };
   return n;
 }
+// The persisted block text remains the interoperable JSON document or upstream binding.
+export function toolInputs(panel, schema, row, refs, changed, inspect, bindings = true) {
+  let data;
+  try { data = JSON.parse(row.text || "{}"); } catch { data = null; }
+  const literal = data && typeof data === "object" && !Array.isArray(data);
+  if (bindings) field(panel, "Input source", literal ? "fields" : "binding", mode => {
+    row.text = mode === "fields" ? "{}" : "{{input}}";
+    changed();
+    inspect();
+  }, { options: [["Input fields", "fields"], ["Workflow value", "binding"]] });
+  if (!literal) {
+    field(panel, "Workflow value", row.text, v => { row.text = v; changed(); }, { list: refs });
+    return;
+  }
+  function edit(parent, name, spec, value, save) {
+    if (bindings && spec.type !== "string") {
+      const bound = typeof value === "string" && value.startsWith("{{");
+      if (bound) {
+        field(parent, name + " binding", value, save, { list: refs });
+        parent.append(button("Use literal for " + name, () => { save(null); inspect(); }));
+        return;
+      }
+      parent.append(button("Bind " + name, () => { save("{{input}}"); inspect(); }));
+    }
+    if (spec.type === "object") {
+      const section = group(parent, name);
+      section.open = true;
+      for (const [key, prop] of Object.entries(spec.properties || {}))
+        edit(section, key, prop, value?.[key], v => { value = { ...value, [key]: v }; save(value); });
+    } else if (spec.type === "array") {
+      const section = group(parent, name);
+      section.open = true;
+      const items = Array.isArray(value) ? value.slice() : [];
+      items.forEach((v, i) => {
+        edit(section, name + " " + (i + 1), spec.items, v, next => { items[i] = next; save(items); });
+        section.append(button("Remove item " + (i + 1), () => { items.splice(i, 1); save(items); inspect(); }));
+      });
+      section.append(button("Add item", () => {
+        if (items.length >= (spec.maxItems || 64)) return;
+        items.push({ number: 0, string: "", boolean: false, object: {}, array: [] }[spec.items.type]);
+        save(items);
+        inspect();
+      }));
+    } else if (spec.type === "boolean") {
+      field(parent, name, value == null ? "" : String(value), v => save(v === "true"),
+        { options: [["Choose", ""], "true", "false"] });
+    } else {
+      const input = field(parent, name, value, save, spec.type === "number" ? { type: "number" } : { list: refs });
+      if (spec.type === "number") input.step = "any";
+    }
+  }
+  for (const [name, spec] of Object.entries(schema.properties || {}))
+    edit(panel, name, spec, data[name], v => {
+      data = { ...data, [name]: v };
+      row.text = JSON.stringify(data);
+      changed();
+    });
+}
 export async function rpc(base, action, args = {}) {
   const r = await fetch(base + "/editor/" + action, {
     method: "POST",
@@ -478,11 +536,13 @@ export async function editor(root, base) {
       graph.document.title = v;
       changed();
     });
+    const publish = button("Publish", () => review("publish"));
+    publish.classList.add("primary");
     bar.append(
       button("Save draft", save),
       button("Validate", () => review("check")),
       button("Test", () => review("try")),
-      button("Publish", () => review("publish")),
+      publish,
       ...(graph.descriptors.has("Set variable") ? [button("Variables", variables)] : []),
       button("Contract", contract),
       button("History", history),
@@ -712,11 +772,16 @@ export async function editor(root, base) {
       changed();
       paint();
     });
+    const toolResources = catalog.toolDescriptors || [];
+    function selectedTool(row) {
+      const key = graph.descriptors.get(row.kind)?.configuration?.find(f => f.resourceType === "tool")?.name;
+      return key && toolResources.find(item => item.id === row.configuration?.[key]);
+    }
     const refs = [
       "{{input}}",
       ...graph.document.rows.flatMap((x) => [
         "{{" + x.id + ".result}}",
-        ...Object.keys(x.schema || {}).map((k) => "{{" + x.id + "." + k + "}}"),
+        ...Object.keys(selectedTool(x)?.capabilities?.outputSchema?.properties || x.schema || {}).map((k) => "{{" + x.id + "." + k + "}}"),
         ...(x.variable ? [variableBinding(x)] : []),
       ]),
     ];
@@ -740,7 +805,20 @@ export async function editor(root, base) {
       if (r.op === "add")
         panel.append(el("p", "Enter 1 to increment by one each time this block runs. An unset variable starts at zero."));
     }
-    if (fields.includes("text")) {
+    const toolField = d?.configuration?.find(f => f.resourceType === "tool");
+    if (toolField) {
+      field(panel, "Tool", r.configuration?.[toolField.name], v => {
+        r.configuration = { ...r.configuration, [toolField.name]: v };
+        changed();
+        inspect();
+      }, { options: [["Choose a tool", ""], ...toolResources.map(t => t.id)] });
+      const tool = selectedTool(r);
+      if (tool) {
+        panel.append(el("p", tool.description));
+        toolInputs(panel, tool.capabilities.inputSchema, r, refs, changed, inspect);
+      }
+    }
+    if (fields.includes("text") && !toolField) {
       const combine = r.kind === "Coalesce";
       if (combine)
         panel.append(el("p", "Insert named outputs or variables in the order you want them to appear. Include any labels and spacing in the combined text."));
@@ -822,6 +900,8 @@ export async function editor(root, base) {
         status,
       );
       const advanced = group(panel, "Inference settings");
+      if (catalog.assistantPreviews)
+        field(advanced, "Show live response", r.streamResponse, v => set("streamResponse", v), { type: "checkbox" });
       const options = group(advanced, "Provider-specific options");
       const raw = el("textarea", null, {
         "aria-label": "Provider options JSON",
@@ -838,7 +918,7 @@ export async function editor(root, base) {
       );
       for (const [k, n, min, max] of [
         ["maxOutputTokens", "Maximum output tokens", 1, 16384],
-        ["contextBytes", "Context bytes", 256, 16128],
+        ["contextBytes", "Serialized context limit (bytes)", 256, 65536],
         ["temperature", "Temperature", 0, 2],
       ]) {
         const input = field(advanced, n, r[k], (v) => set(k, v), {
@@ -935,6 +1015,7 @@ export async function editor(root, base) {
       );
     }
     for (const f of d?.configuration || []) {
+      if (f === toolField) continue;
       field(
         panel,
         f.label || f.name,

@@ -16,6 +16,23 @@ public sealed class ProtectedValues
         return value;
     }
 
+    internal string Preview(string value)
+    {
+        // Never publish a suffix that may be the beginning of a credential split across chunks.
+        var end = value.Length;
+        foreach (var secret in Values)
+        {
+            var start = Math.Max(0, value.Length - secret.Length + 1);
+            for (var i = value.IndexOf(secret[0], start); i >= 0; i = value.IndexOf(secret[0], i + 1))
+                if (secret.AsSpan().StartsWith(value.AsSpan(i), StringComparison.Ordinal))
+                {
+                    end = Math.Min(end, i);
+                    break;
+                }
+        }
+        return Redact(value[..end]);
+    }
+
     // Redact decoded strings and keys before escaping them for display as JSON.
     internal object? Redact(JsonElement value)
     {

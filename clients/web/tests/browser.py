@@ -80,6 +80,7 @@ def main():
     parser.add_argument("web", type=Path)
     parser.add_argument("server", type=Path)
     parser.add_argument("--screenshots", type=Path)
+    parser.add_argument("--tool-package", type=Path, help="Exercise the independent registered-tool testing journey")
     parser.add_argument("--chromium")
     parser.add_argument("--tls-gateway", type=Path)
     parser.add_argument("--without-model-prompts", action="store_true", help="qualify a server predating model prompt capture")
@@ -113,9 +114,20 @@ def main():
             Connections__testing__type="ollama",
             Connections__testing__base_url=f"http://127.0.0.1:{endpoint_fixture.server_port}/v1",
         )
+        host_args = ["--grant"] if args.module else []
+        if args.tool_package:
+            env["XDG_CONFIG_HOME"] = str(root / "host-config")
+            def admin(*options):
+                subprocess.run([args.server.resolve(), "--admin", *options], env=env, cwd=root, check=True, stdout=log, stderr=log)
+            admin("setup", "--non-interactive")
+            admin("tools", "register", args.tool_package.resolve())
+            config = root / "host-config/xin-agent/config.toml"
+            with config.open("a") as file:
+                file.write('\n[access]\noperator_grants=["tool/calculate_statistics"]\n')
+            host_args = ["--admin", "run", "--port", str(port)]
         server = launch(
             stack,
-            [args.server.resolve(), *(["--grant"] if args.module else [])],
+            [args.server.resolve(), *host_args],
             env=env,
             cwd=root,
             stdout=log,
@@ -174,13 +186,42 @@ def main():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("dialog", lambda dialog: dialog.accept())
         page.goto(entry)
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.emulate_media(color_scheme="dark")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        page.get_by_label("Appearance").select_option("light")
+        page.reload()
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.set_viewport_size({"width": 1460, "height": 900})
         page.get_by_label("Display name").fill("Development workstation")
         page.get_by_label("Server address").fill(address)
         page.get_by_label("Runner token").fill(runner)
         page.get_by_role("button", name="Save and connect").click()
+        page.set_viewport_size({"width": 390, "height": 844})
+        expect(page.get_by_role("navigation", name="Workspace")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.set_viewport_size({"width": 1460, "height": 900})
         page.get_by_role("link", name="Unlock authoring").click()
         page.get_by_label("Operator token").fill(operator)
         page.get_by_role("button", name="Unlock operator access").click()
+
+        if args.tool_package:
+            page.get_by_role("link", name="Resources", exact=True).click()
+            card = page.locator("article").filter(has=page.get_by_role("heading", name="calculate_statistics"))
+            card.get_by_role("button", name="Prepare tool test").click()
+            for i, value in enumerate(("2", "3", "10"), 1):
+                page.get_by_role("button", name="Add item").click()
+                page.get_by_label(f"values {i}", exact=True).fill(value)
+                page.get_by_label(f"values {i}", exact=True).press("Tab")
+            if args.screenshots:
+                args.screenshots.mkdir(parents=True, exist_ok=True)
+                page.screenshot(path=args.screenshots / "registered-tool.png", animations="disabled")
+            page.get_by_role("button", name="Run tool test").click()
+            expect(page.locator(".turn").last).to_contain_text("median", timeout=15000)
+            assert not errors, errors
+            print("Registered tool discovery, typed array inputs and operator test execution passed.")
+            return
 
         def create(id, title, template):
             page.get_by_role("link", name="Create workflow").click()
@@ -263,7 +304,9 @@ def main():
         metrics("Authoring")
         if args.screenshots:
             args.screenshots.mkdir(parents=True, exist_ok=True)
-            page.screenshot(path=args.screenshots / "workflow-editor.png")
+            page.get_by_label("Appearance").select_option("dark")
+            page.screenshot(path=args.screenshots / "workflow-editor.png", animations="disabled")
+            page.get_by_label("Appearance").select_option("light")
         page.get_by_role("button", name="Publish", exact=True).click()
         expect(page.locator("#feedback")).to_contain_text("Published")
         page.get_by_role("link", name="Sessions", exact=True).click()
@@ -288,7 +331,8 @@ def main():
             expect(page.locator(".drawflow-node")).to_have_count(3)
             expect(page.locator(".activity-state").first).to_contain_text("Completed")
         if args.screenshots:
-            page.screenshot(path=args.screenshots / "execution.png")
+            page.evaluate("window.scrollTo(0, 0)")
+            page.screenshot(path=args.screenshots / "execution.png", animations="disabled")
 
         # Stale tabs retain their changes when the server rejects a stale revision.
         editor_url = page.url.split("/executions")[0] + "/workflows?id=request-review"
@@ -521,7 +565,7 @@ def main():
                 time.sleep(0.05)
         page.get_by_role("link", name="Connections", exact=True).click()
         page.get_by_role("button", name="Use local workstation").click()
-        expect(page.locator(".top")).to_contain_text("Local workstation · runner")
+        expect(page.locator(".server-link")).to_contain_text("Local workstation · runner")
         page.goto(previous)
         expect(page.get_by_role("alert")).to_contain_text("server selection changed")
         expect(page.locator("body")).not_to_contain_text("Recorded reply")

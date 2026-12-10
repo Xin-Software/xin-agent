@@ -17,7 +17,8 @@ public sealed record BlockDescriptor(
         catalog.Activities.Values;
 }
 
-public sealed record ActivityField(string Name, string Type, JsonElement Default, int? Minimum = null, int? Maximum = null)
+public sealed record ActivityField(string Name, string Type, JsonElement Default, int? Minimum = null, int? Maximum = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ResourceType = null)
 {
     public bool Accepts(JsonElement value) => Type switch
     {

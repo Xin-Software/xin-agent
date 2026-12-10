@@ -1,0 +1,20 @@
+schema_version = 1
+
+[tool]
+name = "git_status"
+description = "Inspect short Git status in a bounded copy of the selected workspace."
+version = "1.0.0"
+category = "inspection"
+
+[permissions]
+workspace = "read"
+network = "none"
+
+[execution]
+executable = "git"
+arguments = ["--no-optional-locks", "status", "--short"]
+protocol = "command"
+
+[input]
+type = "object"
+properties = {}

@@ -12,6 +12,9 @@ namespace Xin.Agent.AI;
 
 internal sealed class GuardedClient(IChatClient client, IResourceAccounting store, string run, int outputCap, int inputCap, int contextBytes, Action? release = null, float? temperature = null, string? reasoning = null, bool disableReasoningWithTools = false, Action<ChatOptions>? configure = null) : DelegatingChatClient(client)
 {
+    internal ExecutionPreviews? Previews { get; set; }
+    internal bool CompactHistory { get; set; }
+
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
         CancellationToken cancellationToken = default)
     {
@@ -19,10 +22,27 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         options = options?.Clone() ?? new ChatOptions();
         configure?.Invoke(options);
         // Charge the full qualified input ceiling for every attempt, including framework function-loop calls.
-        var requestBytes = JsonSerializer.SerializeToUtf8Bytes(history).Length +
-            System.Text.Encoding.UTF8.GetByteCount(options.Instructions ?? "") +
+        var overhead = System.Text.Encoding.UTF8.GetByteCount(options.Instructions ?? "") +
             (options.Tools?.OfType<AIFunctionDeclaration>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
                 t.Name + t.Description + t.JsonSchema.GetRawText())) ?? 0);
+        var requestBytes = overhead + JsonSerializer.SerializeToUtf8Bytes(history).Length;
+        if (CompactHistory && requestBytes > contextBytes)
+        {
+            var original = history;
+            var beforeBytes = requestBytes;
+            // Retain governing messages, the initial objective and the latest user turn.
+            // Evict complete intermediate user turns with their assistant calls and tool receipts.
+            while (requestBytes > contextBytes)
+            {
+                var turns = Enumerable.Range(0, history.Length).Where(i => history[i].Role == ChatRole.User).Take(3).ToArray();
+                if (turns.Length < 3) break;
+                history = history[..turns[1]].Concat(history[turns[1]..turns[2]].Where(m => m.Role == ChatRole.System))
+                    .Concat(history[turns[2]..]).ToArray();
+                requestBytes = overhead + JsonSerializer.SerializeToUtf8Bytes(history).Length;
+            }
+            if (history.Length < original.Length)
+                store.RecordCompaction(run, original.Length - history.Length, beforeBytes, requestBytes);
+        }
         if (requestBytes > contextBytes)
         {
             store.SetReason(run, "context_limit");
@@ -75,7 +95,39 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         ChatResponse response;
         try
         {
-            response = await base.GetResponseAsync(history, options, deadline.Token);
+            if (Previews == null)
+                response = await base.GetResponseAsync(history, options, deadline.Token);
+            else
+            {
+                var updates = new List<ChatResponseUpdate>();
+                var preview = new System.Text.StringBuilder();
+                var bytes = 0;
+                var expose = true;
+                long nextPreview = 0;
+                try
+                {
+                    await foreach (var update in base.GetStreamingResponseAsync(history, options, deadline.Token))
+                    {
+                        bytes += JsonSerializer.SerializeToUtf8Bytes(update.Contents).Length;
+                        if (updates.Count >= 16384 || bytes > 2 * 1024 * 1024) throw new InvalidDataException("stream_response_limit");
+                        updates.Add(update);
+                        // Only assistant text is presentation data. Never forward reasoning or function arguments.
+                        if (update.Role != null && update.Role != ChatRole.Assistant) expose = false;
+                        foreach (var part in update.Contents.OfType<TextContent>()) preview.Append(part.Text);
+                        if (preview.Length > 8192) throw new InvalidDataException("stream_output_limit");
+                        if (expose && update.Contents.OfType<TextContent>().Any() && Environment.TickCount64 >= nextPreview)
+                        {
+                            var text = preview.ToString();
+                            if (text.Contains("<think", StringComparison.OrdinalIgnoreCase)) expose = false;
+                            if (expose) Previews.Update(run, attempt, updates.Count, text);
+                            nextPreview = Environment.TickCount64 + 75;
+                        }
+                    }
+                    response = updates.ToChatResponse();
+                    if (response.FinishReason == null) throw new InvalidDataException("incomplete_stream");
+                }
+                finally { Previews.Clear(run, attempt); }
+            }
         }
         catch (Exception ex)
         {
@@ -240,6 +292,11 @@ internal sealed class FixtureClient : IChatClient
         }
         else if (last.Role != ChatRole.Tool && options?.Tools?.OfType<AIFunctionDeclaration>().FirstOrDefault(t => t is not AIFunction) is { } callable)
             message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-workflow", callable.Name, new Dictionary<string, object?> { ["input"] = last.Text })]);
+        else if (last.Role != ChatRole.Tool && options?.Tools?.OfType<RegisteredFunction>().FirstOrDefault(t => t.FixtureJson) is { } registered)
+            message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-registered", registered.Name,
+                JsonSerializer.Deserialize<Dictionary<string, object?>>(last.Text!)!)]);
+        else if (last.Contents.OfType<FunctionResultContent>().FirstOrDefault(t => t.CallId == "fixture-registered") is { } observed)
+            message = new(ChatRole.Assistant, observed.Result?.ToString() ?? "");
         else if (options?.Tools?.Any(t => t.Name == "service_name") == true && last.Role != ChatRole.Tool)
             message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-name", "service_name")]);
         else if (options?.Tools?.Any(t => t.Name == "configured_command") == true && last.Role != ChatRole.Tool)

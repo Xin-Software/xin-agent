@@ -27,7 +27,7 @@ Run `xin-web update --check` to check for a release, `xin-web update` to activat
 
 Open **Connections**. Choose **Use local workstation** if an installed local server was discovered. For another server, enter its name, HTTPS address and runner token. **Save and connect** opens the workspace. Advanced deployments can supply a complete WSS endpoint. Remote certificates must chain to a trusted CA.
 
-The top bar identifies the server and active authority. **Open workspace** switches to a saved server and makes it the default on the next launch. **Test** negotiates the protocol without executing a workflow. A verification timestamp records the previous check. It does not establish current availability.
+Use the top bar to switch workspace areas and check the active server and authority. **Appearance** follows your system theme by default. Selecting light or dark saves that preference in this browser. **Open workspace** switches to a saved server and makes it the default on the next launch. **Test** negotiates the protocol without executing a workflow. A verification timestamp records the previous check. It does not establish current availability.
 
 **Unlock operator access** allows authoring and privileged decisions. Remote operator tokens are entered separately and live in process memory. Unlocking a discovered local connection uses the protected local operator credential. Switching servers, locking access or stopping Xin Web clears operator access. Runner and operator sessions belong to their respective principals.
 

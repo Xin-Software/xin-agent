@@ -1,5 +1,5 @@
 import { Graph } from "./graph.mjs";
-import { editor, canvas, rpc } from "./editor.mjs";
+import { editor, canvas, rpc, toolInputs } from "./editor.mjs";
 let source,
   refreshTimer,
   epoch = 0;
@@ -142,6 +142,16 @@ function init() {
   const root = document.querySelector("#workspace");
   if (!root) return;
   const base = root.dataset.base;
+  for (const panel of root.querySelectorAll("[data-tool-inputs]")) {
+    const prompt = panel.closest("form").querySelector("textarea[name=prompt]");
+    const row = { text: prompt.value };
+    function renderInputs() {
+      panel.replaceChildren();
+      toolInputs(panel, JSON.parse(panel.dataset.toolInputs), row, [], () => { prompt.value = row.text; }, renderInputs, false);
+    }
+    renderInputs();
+    prompt.closest("label").hidden = true;
+  }
   if (root.querySelector("#author"))
     editor(root.querySelector("#author"), base).catch(
       (e) => (document.querySelector("#feedback").textContent = e.message),
@@ -152,6 +162,21 @@ function init() {
   source = new EventSource(
     base + "/events/" + encodeURIComponent(snap.dataset.stream),
   );
+  let previewText = "", previewLabel = "";
+  function showPreview() {
+    const panel = snap.querySelector("[data-assistant-preview]");
+    if (!panel) return;
+    panel.hidden = !previewText;
+    panel.querySelector("h3").textContent = previewLabel;
+    panel.querySelector("p").textContent = previewText;
+  }
+  source.addEventListener("preview", event => {
+    if (current !== epoch) return;
+    const data = JSON.parse(event.data);
+    previewText = data.text;
+    previewLabel = data.kind === "process.preview" ? "Process output" : "Response in progress";
+    showPreview();
+  });
   let busy = false,
     again = false;
   async function refresh() {
@@ -189,6 +214,7 @@ function init() {
         slot.replaceWith(existing);
       snap.replaceWith(next);
       snap = next;
+      showPreview();
       for (const d of snap.querySelectorAll("details"))
         if (open.includes(d.id || d.dataset.block)) d.open = true;
       if (existing?.updateEvidence) await existing.updateEvidence();

@@ -3,7 +3,7 @@ namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {
-    public RunSession CreateSession(string owner, string workflow, string? modelProfile = null, string? draftVersion = null) => writer.Write(() =>
+    public RunSession CreateSession(string owner, string workflow, string? modelProfile = null, string? draftVersion = null, string? workspaceId = null) => writer.Write(() =>
     {
         var version = draftVersion ?? Catalog.Version(workflow);
         if (Convert.ToInt64(writer.Scalar("SELECT count(*) FROM sessions")) >= 10000) throw new ApiError(429, "session_capacity");
@@ -13,14 +13,20 @@ public sealed partial class RunStore
         var id = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO sessions(id,owner,workflow) VALUES($0,$1,$2)", id, owner, workflow);
         writer.Exec("INSERT INTO session_versions VALUES($0,$1)", id, version);
+        if (workspaceId != null)
+        {
+            var environment = Catalog.Discover(owner).SingleOrDefault(r => r.Type == "workspace" && r.Id == workspaceId)
+                ?? throw new ApiError(403, "workspace_unavailable");
+            writer.Exec("INSERT INTO session_workspaces VALUES($0,$1,$2)", id, workspaceId, environment.Revision);
+        }
         if (profile != null) writer.Exec("INSERT INTO session_models VALUES($0,$1)", id, System.Text.Json.JsonSerializer.Serialize(profile));
         return Session(owner, id);
     });
 
     private const string SessionColumns = """
-        SELECT s.id,s.workflow,s.revision,m.profile,v.version,l.title,coalesce(l.archived,0)
+        SELECT s.id,s.workflow,s.revision,m.profile,v.version,l.title,coalesce(l.archived,0), w.workspace
         FROM sessions s LEFT JOIN session_models m ON m.session=s.id
-        LEFT JOIN session_versions v ON v.session=s.id LEFT JOIN session_labels l ON l.session=s.id
+        LEFT JOIN session_workspaces w ON w.session=s.id LEFT JOIN session_versions v ON v.session=s.id LEFT JOIN session_labels l ON l.session=s.id
         """;
 
     public List<RunSession> Sessions(string owner) => Sessions(owner, false);
@@ -54,6 +60,7 @@ public sealed partial class RunStore
         Title = r.IsDBNull(5) ? null : r.GetString(5),
         Archived = r.GetBoolean(6),
         Entry = Catalog.Entry(r.IsDBNull(4) ? null : r.GetString(4)),
+        WorkspaceId = r.IsDBNull(7) ? null : r.GetString(7),
         Workspace = r.GetString(1) == "workspace-agent" || Catalog.DesignFor(r.IsDBNull(4) ? null : r.GetString(4))?.Rows.Any(row => row.Tools?.Any(t => t is "list_files" or "read_file" or "write_file") == true) == true
     };
 

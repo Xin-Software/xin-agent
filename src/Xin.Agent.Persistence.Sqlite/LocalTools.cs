@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Xin.Agent.Core;
 using System.Text;
 using System.Text.Json;
 
@@ -6,9 +7,26 @@ namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {
+    public ExecutionPreviews Previews => Catalog.Previews;
+
     public string Workspace(string run)
     {
         lock (writer.Sync) return (string)writer.Scalar("SELECT COALESCE(session,id) FROM runs WHERE id=$0", run)!;
+    }
+
+    public string SelectedWorkspace(string run, bool write)
+    {
+        lock (writer.Sync)
+        {
+            var association = writer.Rows("SELECT w.workspace,w.revision FROM runs r JOIN session_workspaces w ON w.session=r.session WHERE r.id=$0",
+                r => (Id: r.GetString(0), Revision: r.GetString(1)), TraceParent(run).Root).SingleOrDefault();
+            if (association.Id == null) throw new InvalidOperationException("workspace_required");
+            var resource = Catalog.Resources.SingleOrDefault(r => r.Type == "workspace" && r.Id == association.Id);
+            if (resource?.Revision != association.Revision) throw new InvalidOperationException("workspace_revision_changed");
+            DemandResource(run, "workspace", association.Id);
+            if (write) DemandResource(run, "workspace-write", association.Id);
+            return association.Id;
+        }
     }
 
     public string BeginLocalCall(string run, string? toolName = null) => writer.Write(() =>
@@ -30,15 +48,28 @@ public sealed partial class RunStore
         return 0;
     });
 
-    public void EndLocalCall(string run, string call, bool completed) => writer.Write(() =>
+    public void EndLocalCall(string run, string call, bool completed, object? evidence = null) => writer.Write(() =>
     {
         if (completed) writer.Exec("UPDATE local_calls SET done=1 WHERE run=$0 AND id=$1", run, call);
-        journal.Append(run, completed ? "tool.completed" : "tool.failed");
+        journal.Append(run, completed ? "tool.completed" : "tool.failed", evidence == null ? null : Catalog.Secrets.Redact(JsonSerializer.SerializeToElement(evidence, JsonSerializerOptions.Web)));
+        return 0;
+    });
+
+    public void ReserveWorkspaceWrite(string run, string call, string workspace, int bytes) => writer.Write(() =>
+    {
+        if (SelectedWorkspace(run, true) != workspace || bytes is < 0 or > 8192)
+            throw new InvalidOperationException("workspace_write_denied");
+        writer.Exec("INSERT OR IGNORE INTO workspace_usage VALUES($0,0,0)", workspace);
+        if (writer.Exec("UPDATE workspace_usage SET files=files+1,bytes=bytes+$1 WHERE workspace=$0 AND files<4096 AND bytes+$1<=16777216", workspace, bytes) != 1)
+            throw new InvalidOperationException("workspace_write_quota");
+        if (writer.Exec("UPDATE local_calls SET intent=1 WHERE run=$0 AND id=$1 AND done=0 AND intent=0 AND (SELECT state FROM runs WHERE id=$0)='running'", run, call) != 1)
+            throw new InvalidOperationException("local_operation_uncertain");
+        journal.Append(run, "tool.intent");
         return 0;
     });
 
     public bool LocalUncertain(string run)
     {
-        lock (writer.Sync) return writer.Scalar("SELECT run FROM local_intents WHERE run=$0 AND done=0 UNION ALL SELECT run FROM local_calls WHERE run=$0 AND intent=1 AND done=0", run) != null;
+        lock (writer.Sync) return writer.Scalar("SELECT run FROM local_intents WHERE run=$0 AND done=0 UNION ALL SELECT run FROM local_calls WHERE run=$0 AND done=0 AND (intent=1 OR id IN (SELECT call FROM tool_approvals WHERE call IS NOT NULL))", run) != null;
     }
 }
