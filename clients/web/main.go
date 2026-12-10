@@ -122,7 +122,11 @@ func (a *app) reset() {
 	a.operator = ""
 }
 
+type resourceTab struct{ Kind, Label string }
+
 type page struct {
+	ResourceType                                                                       string
+	ResourceTabs                                                                       []resourceTab
 	PendingCount, NextOffset                                                           int
 	Area, Heading, ID, Name, Base, CSRF, Error, Notice, Local, Role                    string
 	Connected, Operator, Author, Archived                                              bool

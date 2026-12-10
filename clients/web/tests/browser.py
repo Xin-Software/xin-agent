@@ -207,6 +207,16 @@ def main():
 
         if args.tool_package:
             page.get_by_role("link", name="Resources", exact=True).click()
+            types = page.get_by_role("navigation", name="Resource types")
+            expect(types.get_by_role("link", name="Tools", exact=True)).to_have_attribute("aria-current", "page")
+            types.get_by_role("link", name="Activities", exact=True).click()
+            expect(page.get_by_role("heading", name="Text input", exact=True)).to_be_visible()
+            expect(page.get_by_text("Create a tool", exact=True)).to_have_count(0)
+            page.reload()
+            expect(types.get_by_role("link", name="Activities", exact=True)).to_have_attribute("aria-current", "page")
+            page.go_back()
+            expect(types.get_by_role("link", name="Tools", exact=True)).to_have_attribute("aria-current", "page")
+
             def create_tool(name, description):
                 page.get_by_text("Create a tool", exact=True).click()
                 form = page.locator("[data-tool-builder]")

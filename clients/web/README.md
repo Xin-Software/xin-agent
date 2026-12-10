@@ -33,7 +33,7 @@ Use the top bar to switch workspace areas and check the active server and author
 
 ## Create a tool
 
-Unlock operator access and open **Resources → Create a tool**. Name and describe the tool, then write Python directly in the code editor, upload a script or executable, or choose **Installed command** and enter the executable and arguments. Define the input fields and, for Python, the result format. Use **Version, permissions and limits** to configure a timeout, read-only workspace access or mandatory approval. **Create tool** validates and registers it on the connected server.
+Resources has a tab for each available resource type. Unlock operator access and open **Resources → Tools → Create a tool**. Name and describe the tool, then write Python directly in the code editor, upload a script or executable, or choose **Installed command** and enter the executable and arguments. Define the input fields and, for Python, the result format. Use **Version, permissions and limits** to configure a timeout, read-only workspace access or mandatory approval. **Create tool** validates and registers it on the connected server.
 
 After the server administrator activates the registration and grants access, use **Prepare tool test** in Resources. Existing packages can also be imported. [Tool tutorial](../../docs/tools.md)
 

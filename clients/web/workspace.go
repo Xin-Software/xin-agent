@@ -11,11 +11,16 @@ import (
 )
 
 func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
+	a.renderWorkspace(w, r, "")
+}
+
+func (a *app) renderWorkspace(w http.ResponseWriter, r *http.Request, notice string) {
 	area := r.PathValue("area")
 	if area == "conversations" { // Support bookmarks from v0.4.0.
 		area = "sessions"
 	}
 	p := a.page(strings.Title(area))
+	p.Notice = notice
 	p.Role = r.PathValue("role")
 	p.Base = "/s/" + r.PathValue("server") + "/" + p.Role
 	s, ctx, done, e := a.socket(r)
@@ -194,7 +199,12 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 				p.Items = append(p.Items, M{"type": "activity", "id": b.Kind, "description": strings.Join(b.Inputs, ", ") + " → " + strings.Join(b.Outputs, ", ")})
 			}
 		}
-		if id != "" {
+		kind := q.Get("type")
+		if kind == "" && id != "" {
+			kind = "provider"
+		} // Existing model discovery bookmarks.
+		p.selectResourceType(kind)
+		if p.ResourceType == "provider" && id != "" {
 			call("models/list", M{"provider": id}, &p.Detail)
 		}
 	default:
@@ -251,16 +261,13 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, e.Error(), http.StatusUnprocessableEntity)
 				return
 			}
-			p := a.page("Resources")
-			p.Role, p.Base = returnRole, "/s/"+r.PathValue("server")+"/"+returnRole
-			p.Connected, p.ToolRegistration = true, true
-			p.Notice = "Registration failed. " + e.Error()
+			r.SetPathValue("area", "resources")
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusUnprocessableEntity)
-			render(w, r, p)
+			a.renderWorkspace(w, r, "Registration failed. "+e.Error())
 			return
 		}
-		dest := "/s/" + r.PathValue("server") + "/operator/resources?registered=" + url.QueryEscape(text(result, "id"))
+		dest := "/s/" + r.PathValue("server") + "/operator/resources?type=tool&registered=" + url.QueryEscape(text(result, "id"))
 		if restart, ok := result["restartRequired"].(bool); ok && !restart {
 			dest += "&active=true"
 		}
