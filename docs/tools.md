@@ -46,7 +46,9 @@ type = "object"
 properties = { mean = "number", median = "number" }
 ```
 
-As the server installation account, validate and register the directory. Install any required interpreter through your normal system administration process. The server needs Bubblewrap, util-linux prlimit and a non-root account with working Linux user namespaces.
+In Xin Web, unlock operator access in **Connections** and open **Resources → Register a tool**. Select `tool.toml` and the implementation file it declares, then choose **Register tool**. For a system executable with fixed arguments, just select the manifest. Files come from your workstation and are validated on the selected server. Registration does not run the package. The web form accepts new tools and identical revisions. Replacing an existing revision requires the server CLI.
+
+Alternatively, as the server installation account, validate and register the directory: Install any required interpreter through your normal system administration process. The server needs Bubblewrap, util-linux prlimit and a non-root account with working Linux user namespaces.
 
 ```bash
 xin-agent tools validate ./calculate-statistics
@@ -54,7 +56,7 @@ xin-agent tools register ./calculate-statistics
 xin-agent tools show calculate_statistics
 ```
 
-Add `tool/calculate_statistics` to the appropriate existing `[access]` grant lists in `config.toml`. Preserve the other entries. Grant it to the operator for testing and to each runner that should execute it. Restart the service to load the registration and grants.
+Add `tool/calculate_statistics` to the appropriate existing `[access]` grant lists in `config.toml`. Preserve the other entries. Grant it to the operator for testing and to each runner that should execute it. Drain active and suspended work before restarting the service to load the registration and grants. A changed resource policy can invalidate an earlier execution binding.
 
 ```bash
 xin-agent restart

@@ -1,5 +1,6 @@
 """Exercise registered tools through the installed CLI, Elsa, Agent Framework and public RPC."""
 
+import base64
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -202,6 +203,36 @@ def exercise(directory, live_model=None, simulator=None):
 
         def rpc(method, **params):
             return request(ws, method, params)
+
+        package_files = ROOT / "examples/tools/calculate-statistics"
+        registration = dict(
+            manifest=base64.b64encode((package_files / "tool.toml").read_bytes()).decode(),
+            filename="calculate.py",
+            implementation=base64.b64encode((package_files / "calculate.py").read_bytes()).decode(),
+        )
+        active = rpc("tool/register", **registration)
+        assert active["id"] == "calculate_statistics" and active["restartRequired"] is False
+        unprivileged = open_service(url, runner)
+        try:
+            try:
+                request(unprivileged, "tool/register", registration)
+            except ValueError as error:
+                assert error.args[0]["message"] == "operator_required", error
+            else:
+                raise AssertionError("Runner registered a tool")
+        finally:
+            unprivileged.close()
+        for change, expected in [
+            (dict(filename="../calculate.py"), "implementation file"),
+            (dict(implementation=base64.b64encode(bytes(65537)).decode()), "oversized"),
+            (dict(implementation=base64.b64encode(b"changed revision").decode()), "name is in use"),
+        ]:
+            try:
+                rpc("tool/register", **(registration | change))
+            except ValueError as error:
+                assert expected in error.args[0]["message"], error
+            else:
+                raise AssertionError("Invalid registration was accepted")
 
         test_env = dict(env, XIN_PORT=str(port))
         cli = subprocess.run(
@@ -900,6 +931,14 @@ def exercise(directory, live_model=None, simulator=None):
                 ),
                 flush=True,
             )
+        # Activating a new resource at restart changes the policy of the recovery fixture.
+        command_manifest = (ROOT / "examples/tools/word-count/tool.toml").read_text().replace(
+            'name = "count_words"', 'name = "ui_word_count"'
+        )
+        command_params = dict(manifest=base64.b64encode(command_manifest.encode()).decode())
+        pending = rpc("tool/register", **command_params)
+        assert pending["id"] == "ui_word_count" and pending["restartRequired"] is True
+        assert rpc("tool/register", **command_params) == pending
         ws.close()
     finally:
         if "ws" in locals():

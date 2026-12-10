@@ -182,6 +182,8 @@ public static class HostApplication
         builder.Services.AddSingleton<Execution>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<Execution>());
         builder.Services.AddHostedService(sp => sp.GetRequiredService<WorkflowLibrary>());
+        if (modules.Any(module => module is LocalToolsModule))
+            builder.Services.AddSingleton(new ToolRegistration(directory, catalog));
         var app = builder.Build();
 
         app.UseWebSockets();
@@ -241,7 +243,7 @@ public static class HostApplication
             return catalog.Discover(Protocol.Owner(ctx)).Where(r => type == null || r.Type == type).Skip(offset ?? 0).Take(limit ?? 128);
         });
         app.MapGet("/v1/runs/{id}/resources", (string id, HttpContext ctx, RunStore db) => db.Resolved(Protocol.Owner(ctx), id));
-        app.MapGet("/v1/capabilities", () => Protocol.Capabilities(catalog));
+        app.MapGet("/v1/capabilities", (HttpContext ctx) => Protocol.Capabilities(catalog, ctx.RequestServices.GetService<ToolRegistration>() != null));
         app.MapGet("/v1/runs/{id}/metrics", (HttpContext ctx, RunStore db, string id) => db.Metrics(Protocol.Owner(ctx), id));
         app.MapPost("/v1/runs/{id}/metrics", async (HttpContext ctx, RunStore db, string id) =>
         {

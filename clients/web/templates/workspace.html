@@ -337,6 +337,24 @@
   {{ end }}
 {{ end }}
 {{ define "resources" }}
+  {{ if .ToolRegistration }}
+    {{ if eq .Role "operator" }}
+      <details class="panelbox" id="register-tool" {{ if .Notice }}open{{ end }}>
+        <summary>Register a tool</summary>
+        {{ if .Notice }}<p role="status">{{ .Notice }}</p>{{ end }}
+        <form method="post" enctype="multipart/form-data" action="{{ .Base }}/action/tool-register">{{ template "csrf" . }}
+          <label>Tool manifest (tool.toml)<input required type="file" name="manifest" accept=".toml"></label>
+          <label>Implementation file (if declared)<input type="file" name="implementation"></label>
+          <p>Choose files from your computer. Registration saves a revision on {{ .Name }}. Restart the server to activate it.</p>
+          <button>Register tool</button>
+        </form>
+      </details>
+    {{ else if .Operator }}
+      <a class="primary" href="/s/{{ .ID }}/operator/resources">Manage tools</a>
+    {{ else }}
+      <a href="/connections#operator">Unlock operator access to register tools</a>
+    {{ end }}
+  {{ end }}
   <section class="panelbox">
     <label
       >Find resources<input

@@ -31,6 +31,10 @@ Use the top bar to switch workspace areas and check the active server and author
 
 **Unlock operator access** allows authoring and privileged decisions. Remote operator tokens are entered separately and live in process memory. Unlocking a discovered local connection uses the protected local operator credential. Switching servers, locking access or stopping Xin Web clears operator access. Runner and operator sessions belong to their respective principals.
 
+## Register a tool
+
+Unlock operator access and open **Resources → Register a tool**. Choose the package’s `tool.toml` and the implementation file it names. A manifest that invokes a system executable needs only the manifest file. Select **Register tool** to validate and save the package on the connected server. Configure its resource grant and restart the server, then return to **Resources → Prepare tool test**. [Tool package tutorial](../../docs/tools.md)
+
 ## Build your first workflow
 
 1. Unlock operator access, open **Workflows**, then **Create workflow**. Give it a unique ID and title and choose **Human approval**. This template works without an inference provider.

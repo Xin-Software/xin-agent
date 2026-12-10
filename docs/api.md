@@ -4,7 +4,7 @@ REST, JSON-RPC and SSE share the same run records, authorization decisions and j
 
 ### JSON-RPC
 
-Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native clients with no Origin header. Send one JSON-RPC 2.0 text object per message, with a string or numeric id. Call initialize first. Batch, binary frames and client notifications are unsupported. Incoming messages are limited to 64 KiB. There are four subscriptions per socket, a five-minute receive timeout and a five-second send deadline.
+Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native clients with no Origin header. Send one JSON-RPC 2.0 text object per message, with a string or numeric id. Call initialize first. Batch, binary frames and client notifications are unsupported. Incoming messages are limited to 64 KiB, with a 112 KiB exception for operator package uploads. There are four subscriptions per socket, a five-minute receive timeout and a five-second send deadline.
 
 | Method | Parameters | Result |
 |---|---|---|
@@ -138,3 +138,9 @@ execution/artifacts takes runId. execution/artifact takes runId, artifactId and 
 
 
 With assistant-previews negotiated, execution/subscribe accepts previews=true. Transient execution/preview notifications carry runId, type (assistant.preview or process.preview) and text. The HTTP execution stream emits the same payload as a preview event without an SSE id. Replace the preceding preview and keep the journal cursor unchanged. Consumers must use the terminal snapshot for the authoritative result.
+
+### Operator tool registration
+
+Servers with the local tools module advertise `tool-registration`. Authenticated operators may call `tool/register` with a base64 `manifest` (up to 16 KiB decoded) and, for a manifest with an entry file, its plain `filename` and base64 `implementation` (up to 64 KiB decoded). This method accepts an operator frame up to 112 KiB. The existing 64 KiB limit applies to other requests.
+
+The response contains the tool `id`, content `revision` and `restartRequired`. Repeating an identical registration is safe. A different revision under an occupied name is rejected. Registration persists the package without executing it, changing resource grants or restarting the host.

@@ -134,9 +134,9 @@ type page struct {
 		Role, Text string
 		Data       *json.RawMessage
 	}
-	Attempt               string
-	PromptSupport, Editor bool
-	Stream, Run, Filter   string
+	Attempt                                 string
+	PromptSupport, Editor, ToolRegistration bool
+	Stream, Run, Filter                     string
 }
 type M = map[string]any
 

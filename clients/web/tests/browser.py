@@ -120,7 +120,6 @@ def main():
             def admin(*options):
                 subprocess.run([args.server.resolve(), "--admin", *options], env=env, cwd=root, check=True, stdout=log, stderr=log)
             admin("setup", "--non-interactive")
-            admin("tools", "register", args.tool_package.resolve())
             config = root / "host-config/xin-agent/config.toml"
             with config.open("a") as file:
                 file.write('\n[access]\noperator_grants=["tool/calculate_statistics"]\n')
@@ -208,6 +207,24 @@ def main():
 
         if args.tool_package:
             page.get_by_role("link", name="Resources", exact=True).click()
+            page.get_by_text("Register a tool", exact=True).click()
+            page.get_by_label("Tool manifest").set_input_files(args.tool_package / "tool.toml")
+            page.get_by_role("button", name="Register tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Select the implementation file")
+            page.get_by_label("Tool manifest").set_input_files(args.tool_package / "tool.toml")
+            page.get_by_label("Implementation file").set_input_files(args.tool_package / "calculate.py")
+            page.get_by_role("button", name="Register tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered calculate_statistics")
+            server.terminate()
+            server.wait(timeout=15)
+            server = launch(stack, [args.server.resolve(), *host_args], env=env, cwd=root, stdout=log, stderr=log)
+            for _ in range(200):
+                try:
+                    urlopen(endpoint + "/health/ready", timeout=0.3).close()
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            page.goto(page.url.split("?")[0])
             card = page.locator("article").filter(has=page.get_by_role("heading", name="calculate_statistics"))
             card.get_by_role("button", name="Prepare tool test").click()
             for i, value in enumerate(("2", "3", "10"), 1):
