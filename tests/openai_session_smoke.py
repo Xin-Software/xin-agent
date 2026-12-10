@@ -1,26 +1,24 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["textual==8.2.8", "websocket-client==1.9.0"]
+# dependencies = ["websocket-client==1.9.0"]
 # ///
-"""Exercise the real OpenAI SDK, service and TUI against a loopback Chat Completions server."""
-import asyncio
+"""Exercise the real OpenAI SDK, service and public RPC API against a loopback Chat Completions server."""
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import secrets
 import socket
+import platform
 import subprocess
 import sys
 import tempfile
 import threading
-from unittest.mock import patch
-
-from textual.widgets import Input, Select, Static
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "clients"))
-from xin_tui import open_service
-from client_fixture import LocalHost, XinApp
+from connections import open_service
 from websocket import WebSocketBadStatusException
 from xin import request
 
@@ -68,15 +66,27 @@ class Provider(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-async def wait(pilot, check):
-    for _ in range(100):
-        await pilot.pause(.1)
-        if check():
-            return
-    raise AssertionError("Timed out waiting for the TUI")
+def submit(ws, session, prompt):
+    run_id = request(ws, "run/submit", dict(sessionId=session, input={"prompt": prompt},
+                                          idempotencyKey=secrets.token_hex(16)))["runId"]
+    for _ in range(150):
+        run = request(ws, "run/get", {"runId": run_id})
+        if run["state"] in ("completed", "failed", "uncertain", "interrupted", "cancelled"):
+            return run
+        time.sleep(.1)
+    raise AssertionError(f"Run did not finish: {run_id}")
 
 
-async def exercise(root, server):
+def expect_error(ws, method, params, reason):
+    try:
+        request(ws, method, params)
+    except ValueError as error:
+        assert reason in str(error), error
+    else:
+        raise AssertionError(f"{method} unexpectedly succeeded")
+
+
+def exercise(root, server):
     profile = root / "models.json"
     wire = dict(id="wire", provider=server.provider, model=server.model, workflows=["workspace-agent"], outputCap=400)
     if server.provider == "openai":
@@ -92,8 +102,8 @@ async def exercise(root, server):
     if server.provider == "ollama":
         env["XIN_OLLAMA_PORT"] = str(server.server_port)
     url = f"ws://127.0.0.1:{port}/v1/ws"
-    binary = LocalHost().binary
-    assert binary, "Publish Xin.Agent.AI for the native architecture first"
+    rid = {"x86_64": "linux-x64", "aarch64": "linux-arm64"}[platform.machine()]
+    binary = Path(__file__).resolve().parents[1] / f"src/Xin.Agent.AI/bin/Release/net10.0/{rid}/publish/Xin.Agent.AI"
     for phase in ("start", "resume", "reconfigure"):
         if phase == "reconfigure":
             changed = json.loads(profile.read_text())
@@ -106,129 +116,45 @@ async def exercise(root, server):
                 if proc.poll() is not None:
                     raise RuntimeError((root / "service.log").read_text()[-1500:])
                 try:
-                    probe = open_service(url, token)
-                    probe.close()
+                    ws = open_service(url, token)
                     break
                 except (OSError, WebSocketBadStatusException):
-                    await asyncio.sleep(.1)
-            if phase == "reconfigure":
-                ws = open_service(url, token)
-                try:
-                    submitted = request(ws, "run/submit", dict(sessionId=pinned_sid, input={"prompt":"test binding"}, idempotencyKey="changed"))
-                    for _ in range(100):
-                        run = request(ws, "run/get", {"runId":submitted["runId"]})
-                        if run["state"] == "failed": break
-                        await asyncio.sleep(.1)
+                    time.sleep(.1)
+            else:
+                raise TimeoutError("Server startup timed out")
+            with closing(ws):
+                if phase == "reconfigure":
+                    run = submit(ws, pinned_sid, "test binding")
                     assert run["state"] == "failed" and run["reason"] == "model_profile_changed"
                     assert request(ws, "usage/get", {"runId":run["runId"]})["calls"] == 0
-                finally:
-                    ws.close()
-                continue
-            with patch.dict(os.environ, XIN_PORT=str(port), XIN_RUNNER_TOKEN=token):
-                app = XinApp()
-                async with app.run_test(size=(100, 32)) as pilot:
-                    await pilot.click("#connect")
-                    await wait(pilot, lambda: app.ws and app.query_one("#workspace").display)
-                    if phase == "start":
-                        await pilot.click("#new")
-                        app.screen.query_one("#workflow", Select).value = "workspace-agent"
-                        await pilot.pause()
-                        app.screen.query_one("#model", Select).value = "wire"
-                        await pilot.click("#create")
-                        await wait(pilot, lambda: app.session_id)
-                        sid = app.session_id
-                        other = open_service(url, env["XIN_OPERATOR_TOKEN"])
-                        try:
-                            for method, params in [("session/transcript", {}), ("session/attach", {"name":"private.txt","text":"hidden"})]:
-                                try:
-                                    request(other, method, {"sessionId":sid, **params})
-                                except ValueError as error:
-                                    assert "unknown_session" in str(error)
-                                else:
-                                    raise AssertionError("Cross-principal session access")
-                        finally:
-                            other.close()
-                        note = root / "note.txt"
-                        note.write_text("violet-47")
-                        await pilot.click("#attach")
-                        app.screen.query_one("#file-path", Input).value = str(note)
-                        await pilot.click("#upload")
-                        await wait(pilot, lambda: "Attached note.txt" in str(app.query_one("#status", Static).content))
-                        await app.rpc("session/attach", sessionId=sid, name="note.txt", text="violet-47")
-                        for filename, problem in [("note.txt","file_already_exists"), ("../outside","invalid_file_name")]:
-                            try:
-                                await app.rpc("session/attach", sessionId=sid, name=filename, text="changed")
-                            except ValueError as error:
-                                assert problem in str(error)
-                            else:
-                                raise AssertionError("Unexpected file write")
-                        try:
-                            await app.rpc("session/start", workflow="agent", modelProfile="wire")
-                        except ValueError as error:
-                            assert "model_profile_denied" in str(error)
-                        else:
-                            raise AssertionError("Workflow accepted an unauthorized model")
-                    else:
-                        await wait(pilot, lambda: app.session_id == sid and app.run_id)
-                    field = app.query_one("#prompt", Input)
-                    field.value = "Read note.txt" if phase == "start" else "Please recall the note"
-                    field.focus()
-                    await pilot.press("enter")
-                    expected = "The file says violet-47." if phase == "start" else "I remember violet-47."
-                    await wait(pilot, lambda: str(app.query_one("#result", Static).content) == expected)
-                    drawer = app.query_one("#drawer")
-                    assert not drawer.display
-                    chat = app.query_one("#output").region
-                    await pilot.click("#activity")
-                    await pilot.pause(.3)
-                    assert drawer.display and drawer.region.right == app.screen.size.width
-                    assert app.query_one("#output").region == chat
-                    path = str(app.query_one("#flow", Static).content)
-                    assert "Run  completed" in path and "Model call  completed" in path
-                    assert ("read_file  completed" in path) == (phase == "start")
-                    await pilot.click("#view-events")
-                    assert app.query_one("#events").display
-                    await pilot.press("f4")
-                    await pilot.pause(.3)
-                    assert not drawer.display and app.query_one("#output").region == chat
-                    assert f"{server.provider}/{server.model}" in str(app.query_one("#heading", Static).content)
-                    usage = await app.rpc("usage/get", runId=app.run_id)
-                    calls = 2 if phase == "start" else 1
-                    assert (usage["calls"], usage["reportedInput"], usage["reportedOutput"], usage["unsettled"]) == (calls, calls*21, calls*6, 0)
-                    turns = await app.rpc("session/transcript", sessionId=sid)
-                    assert turns[0]["activity"].count("tool.started read_file") == 1
-                    if phase == "resume":
-                        pinned_sid = (await app.rpc("session/start", workflow="workspace-agent", modelProfile="wire"))["sessionId"]
-                        assert len(turns) == 2 and "violet-47" in str(app.query_one("#history", Static).content)
-                        field.value = "rate limit"
-                        field.focus()
-                        await pilot.press("enter")
-                        await wait(pilot, lambda: "provider_rate_limited" in str(app.query_one("#result", Static).content))
-                        assert (await app.rpc("usage/get", runId=app.run_id))["unsettled"] == 1
+                    continue
+                if phase == "start":
+                    sid = request(ws, "session/start", dict(workflow="workspace-agent", modelProfile="wire"))["sessionId"]
+                    with closing(open_service(url, env["XIN_OPERATOR_TOKEN"])) as other:
+                        for method, params in [("session/transcript", {}), ("session/attach", {"name":"private.txt","text":"hidden"})]:
+                            expect_error(other, method, {"sessionId":sid, **params}, "unknown_session")
+                    for _ in range(2):
+                        request(ws, "session/attach", dict(sessionId=sid, name="note.txt", text="violet-47"))
+                    for filename, reason in [("note.txt","file_already_exists"), ("../outside","invalid_file_name")]:
+                        expect_error(ws, "session/attach", dict(sessionId=sid, name=filename, text="changed"), reason)
+                    expect_error(ws, "session/start", dict(workflow="agent", modelProfile="wire"), "model_profile_denied")
+                run = submit(ws, sid, "Read note.txt" if phase == "start" else "Please recall the note")
+                assert run["state"] == "completed", run
+                assert run["result"] == ("The file says violet-47." if phase == "start" else "I remember violet-47.")
+                usage = request(ws, "usage/get", {"runId":run["runId"]})
+                calls = 2 if phase == "start" else 1
+                assert (usage["calls"], usage["reportedInput"], usage["reportedOutput"], usage["unsettled"]) == (calls, calls*21, calls*6, 0)
+                turns = request(ws, "session/transcript", {"sessionId":sid})
+                assert turns[0]["activity"].count("tool.started read_file") == 1
+                if phase == "resume":
+                    assert len(turns) == 2 and turns[0]["result"] == "The file says violet-47."
+                    pinned_sid = request(ws, "session/start", dict(workflow="workspace-agent", modelProfile="wire"))["sessionId"]
+                    limited = submit(ws, sid, "rate limit")
+                    assert limited["reason"] == "provider_rate_limited", limited
+                    assert request(ws, "usage/get", {"runId":limited["runId"]})["unsettled"] == 1
         finally:
             proc.terminate()
             proc.wait(timeout=15)
-    # The launcher uses the same published host and keeps its operator credentials local.
-    with patch.dict(os.environ, dict(env, XDG_STATE_HOME=str(root / "launcher")), clear=True):
-        local = XinApp()
-        async with local.run_test(size=(100, 32)) as pilot:
-            await pilot.click("#configured")
-            await wait(pilot, lambda: local.ws and local.query_one("#workspace").display)
-            enabled = next(w for w in local.workflows if w["name"] == "workspace-agent")
-            assert any(p["id"] == "wire" for p in enabled["modelProfiles"])
-            await pilot.click("#new")
-            local.screen.query_one("#workflow", Select).value = "confirm"
-            await pilot.click("#create")
-            await wait(pilot, lambda: local.session_id)
-            prompt = local.query_one("#prompt", Input)
-            prompt.value = "Wait for the operator"
-            prompt.focus()
-            await pilot.press("enter")
-            await wait(pilot, lambda: local.decision)
-            await pilot.pause()
-            await pilot.click("#cancel")
-            await wait(pilot, lambda: not local.active_run and "cancelled" in str(local.query_one("#heading", Static).content))
-        assert local.configured_host.process.poll() is not None
     assert len(server.history) == 4
 
 
@@ -241,7 +167,7 @@ if __name__ == "__main__":
                 root.mkdir(mode=0o700)
                 server.history = []
                 server.provider, server.model = provider, model
-                asyncio.run(exercise(root, server))
+                exercise(root, server)
         finally:
             server.shutdown()
     print("OpenAI and Ollama session smoke passed: selection, read-only tool loop, restart, transcript, usage and rate limit.")

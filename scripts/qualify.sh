@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ./scripts/qualify-frameworks.sh
 ./scripts/test-services.sh
-for suite in workflow_invocation workflow_authoring tui_smoke openai_session_smoke; do
+for suite in workflow_invocation workflow_authoring openai_session_smoke; do
     python3 "tests/$suite.py"
 done
 python3 tests/qualification/ModuleAuthoring/verify.py

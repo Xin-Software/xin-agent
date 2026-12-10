@@ -13,7 +13,7 @@ python3 clients/xin.py --operator interaction/respond '{"interactionId":"ID","ex
 python3 clients/xin.py follow '{"runId":"RUN_ID"}'
 ```
 
-The low-level Python examples above use the source checkout and websocket-client 1.9.0. The installed client provides these interactions through `xin`. Use session/start, then pass sessionId on each run/submit. workflow/default with a workflow field persists a principal's preference. An empty object clears it. The agent checkpoint is versioned and tied to its provider and model binding. A session accepts one unfinished run at a time. REST requires an explicit or default workflow. RPC returns the choices if one must be selected.
+The low-level Python examples above use the source checkout and websocket-client 1.9.0. Xin Web provides sessions, human requests and execution inspection. Use session/start, then pass sessionId on each run/submit. workflow/default with a workflow field persists a principal's preference. An empty object clears it. The agent checkpoint is versioned and tied to its provider and model binding. A session accepts one unfinished run at a time. REST requires an explicit or default workflow. RPC returns the choices if one must be selected.
 
 ### Deployment and recovery
 
@@ -44,17 +44,9 @@ Workspace files are isolated by session or run. Commands see that workspace read
 
 The operator's input, completion, call, activity, tool and total-age limits participate in the pinned policy revision. The provider reserves its qualified input ceiling and completion allowance for every call. The API reports cached input and reasoning tokens as subsets of the provider totals. Missing usage leaves the attempt unsettled.
 
-### Terminal interface
-
-Run `xin` and choose **Connect**. For remote access enter the server’s hostname and runner credential. Open a session or choose **New session**. Ctrl+R refreshes the list. F2 names or archives the current session. Ctrl+A switches to the archive, where F2 can restore a session. Archiving keeps its journal and checkpoints.
-
-Click **Activity** or press **F4** to slide open the right-hand panel. The timeline follows the selected run and shows workflow steps, model calls, tools and approvals with their outcomes. **Child executions and usage** opens the expandable execution tree. Each node separates direct model calls from calls including descendants. **Show event log** shows recent events. **Full journal** pages through the evidence from the first event, including payloads and timestamps. Press **F4** again or click **Close** to return to the full conversation.
-
-When the selected run requests input, the message field becomes a response selector or an answer field. Choose or type your answer and use **Reply**. The message field returns when the request clears. Confirmation, choice, text and structured answers use the interaction's current revision. Operator-only gates prompt for the service's operator token. In the offline demo, the TUI holds the operator credential and waits for your explicit selection.
-
 ### Author and publish a workflow
 
-Launch `xin-web`, connect to your server, unlock operator access and open **Workflows**. After publication, choose **New session** in either client to run it. Existing sessions keep their pinned revision. [Workflow authoring walkthrough](../clients/web/README.md#build-your-first-workflow)
+Launch `xin-web`, connect to your server, unlock operator access and open **Workflows**. After publication, choose **New session** in the web client to run it. Existing sessions keep their pinned revision. [Workflow authoring walkthrough](../clients/web/README.md#build-your-first-workflow)
 
 ## Invoke a workflow
 
