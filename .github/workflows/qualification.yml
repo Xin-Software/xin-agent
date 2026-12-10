@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python3 -m pip install websocket-client==1.9.0 textual==8.2.8
+      - run: python3 -m pip install websocket-client==1.9.0
       - name: Install isolated process tooling
         run: bash .github/scripts/qualify-sandbox.sh
       - run: ./scripts/qualify.sh
@@ -44,48 +44,6 @@ jobs:
         with:
           name: xin-agent-linux
           path: artifacts/
-          if-no-files-found: error
-  client:
-    needs: qualification
-    strategy:
-      matrix:
-        include:
-          - {runner: ubuntu-22.04, rid: linux-x64}
-          - {runner: ubuntu-22.04-arm, rid: linux-arm64}
-    runs-on: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - uses: actions/download-artifact@v4
-        with:
-          name: xin-agent-linux
-          path: server-release
-      - uses: astral-sh/setup-uv@v6
-      - run: scripts/package-client.sh
-      - run: tests/client-install.sh
-      - run: tests/combined-install.sh server-release
-      - name: Connect to the current and previous native servers
-        env:
-          RID: ${{ matrix.rid }}
-        run: |
-          set -eu
-          git worktree add --detach "$RUNNER_TEMP/previous" 5761caf1f6b1a764f8b0ee3b9fd9fec86d118930
-          (cd "$RUNNER_TEMP/previous"; dotnet restore --locked-mode Xin.Agent.slnx
-           dotnet publish src/Xin.Agent.Service --no-restore --self-contained -c Release -r "$RID" -o "$RUNNER_TEMP/previous-bin")
-          tar xzf server-release/v*/xin-agent-service-*-"$RID".tar.gz -C "$RUNNER_TEMP"
-          tar xzf artifacts/v*/xin-client-*-"$RID".tar.gz -C "$RUNNER_TEMP"
-          clients/.venv/bin/python tests/client_connections.py --client "$RUNNER_TEMP"/xin-client-*/xin "$RUNNER_TEMP"/xin-agent-service-*/bin/Xin.Agent.Service "$RUNNER_TEMP/previous-bin/Xin.Agent.Service"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: xin-client-${{ matrix.rid }}
-          path: |
-            artifacts/v*/xin-client-*.tar.gz
-            artifacts/v*/checksums-*
-            artifacts/v*/install-client.sh
           if-no-files-found: error
   web:
     strategy:
@@ -151,7 +109,7 @@ jobs:
           python clients/web/tests/browser.py "$web" tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring --module
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [qualification, client, web, web-browser]
+    needs: [qualification, web, web-browser]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -174,12 +132,6 @@ jobs:
       - uses: actions/download-artifact@v4
         if: steps.merge.outputs.number != ''
         with:
-          pattern: xin-client-linux-*
-          path: dist
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        if: steps.merge.outputs.number != ''
-        with:
           pattern: xin-web-linux-*
           path: dist
           merge-multiple: true
@@ -196,7 +148,7 @@ jobs:
           sha256sum --check SHA256SUMS
           test -f xin-agent-ai-"${TAG#v}"-linux-x64.tar.gz
           test -f xin-agent-service-"${TAG#v}"-linux-arm64.tar.gz
-          for rid in linux-x64 linux-arm64; do sha256sum --check "checksums-$rid" "web-checksums-$rid"; done
+          for rid in linux-x64 linux-arm64; do sha256sum --check "web-checksums-$rid"; done
           ../../scripts/release-checksums.sh .
           if gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
             git fetch --depth=1 origin "refs/tags/$TAG"
@@ -209,4 +161,4 @@ jobs:
             git fetch --depth=1 origin "refs/tags/$TAG"
             test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$GITHUB_SHA"
           fi
-          gh release create "$TAG" --repo "$REPOSITORY" --target "$GITHUB_SHA" --title "Xin Agent $TAG" --notes-file "../../docs/releases/$TAG.md" install.sh install-client.sh install-web.sh SHA256SUMS *.tar.gz
+          gh release create "$TAG" --repo "$REPOSITORY" --target "$GITHUB_SHA" --title "Xin Agent $TAG" --notes-file "../../docs/releases/$TAG.md" install.sh install-web.sh SHA256SUMS *.tar.gz

@@ -30,9 +30,9 @@ Use `xin-agent update --check` to compare versions without installing. The insta
 
 Unset XDG variables default to `~/.config`, `~/.local/share` and `~/.local/state`. Set `XIN_INSTALL_ROOT` and `XIN_BIN_DIR` to change binary locations. Use the same overrides for future installations or removal. `XIN_STATE` overrides the data directory. Model discovery uses a disposable in-process cache.
 
-## Terminal client
+## Web client
 
-Launch `xin-web` on your workstation to author workflows. The server CLI’s `xin-agent editor` shortcut opens the independently installed web client. The optional `xin` terminal client runs published workflows. [Web client guide](../clients/web/README.md) · [Terminal client guide](client.md)
+Launch `xin-web` on your workstation to author workflows. The server CLI’s `xin-agent editor` shortcut opens the independently installed web client. [Web client guide](../clients/web/README.md)
 
 ## Server configuration
 
@@ -79,7 +79,7 @@ In the workflow editor choose an Agent or Inference block, select a provider, th
 
 ## Security, backup and migration
 
-The credential store is plaintext on disk. Protect the service account, storage and backups. Config and credential directories require mode 0700 and credential files mode 0600, owned by the service user. Updates use an exclusive lock and atomic replacement. The local operator controls this Unix account. Deploy separate Unix accounts for users who should have only runner authority. Only distribute the runner token to runner clients. The terminal client reads local credentials only for the exact local loopback endpoint; operator mode is explicit. Use TLS and a secured gateway for remote access. Tool sandboxes receive their own workspace and an allowlisted process environment.
+The credential store is plaintext on disk. Protect the service account, storage and backups. Config and credential directories require mode 0700 and credential files mode 0600, owned by the service user. Updates use an exclusive lock and atomic replacement. The local operator controls this Unix account. Deploy separate Unix accounts for users who should have only runner authority. Only distribute the runner token to runner clients. Use TLS and a secured gateway for remote access. Tool sandboxes receive their own workspace and an allowlisted process environment.
 
 For backup, stop the writer and copy the entire data and configuration directories, external contracts and any non-default workflows or skills. Preserve permissions and SQLite sidecars. Restore the pair of databases with a compatible release before starting. A backup containing auth.json or runner.token contains live credentials.
 

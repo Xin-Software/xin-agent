@@ -18,7 +18,7 @@ for rid in linux-x64 linux-arm64; do
         if find "$root/bin" \( -iname '*testhost*' -o -iname 'xunit*' -o -name 'Xin.Agent.Tests*' -o -name 'ModuleAuthoring*' -o -name 'ElsaPersistence*' -o -name 'AgentFramework*' \) -print | grep .; then
             exit 1
         fi
-        cp deploy/xin-agent scripts/install.sh scripts/install-client.sh "$root/"
+        cp deploy/xin-agent scripts/install.sh "$root/"
         echo "v$version" > "$root/VERSION"
         if [[ $app == AI ]]; then echo ai; else echo core; fi > "$root/PROFILE"
         cp -a docs examples deploy "$root/"

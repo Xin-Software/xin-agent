@@ -6,7 +6,7 @@ Qualified on 9 December 2026 on Fedora Linux x64, kernel 7.3.6, Intel Core i5-84
 
 | Area | Implementation |
 |---|---|
-| Application | A standalone Go module serves embedded HTML templates, HTMX, Bulma, Drawflow and application assets through a loopback HTTP listener. The server and terminal client have independent build graphs. |
+| Application | A standalone Go module serves embedded HTML templates, HTMX, Bulma, Drawflow and application assets through a loopback HTTP listener. The web client builds independently of the server. |
 | Connections | Named XDG TOML profiles support add, edit, rename, test, default selection and removal. Each workspace URL includes its server and authority. Switching cancels outstanding subscriptions and clears the unlocked operator credential. |
 | Credentials | Runner tokens reside in an owner-checked protected filesystem store. Local discovery resolves the documented runner file only at its verified local endpoint. Operators unlock separately. Atomic replacement, a directory lock, file type, link and permission checks protect the store. |
 | Protocol | The Go adapter negotiates protocol 1, authenticates, correlates RPC replies and enforces request deadlines. Live monitoring consumes REST SSE or subscriptions on an advanced WebSocket endpoint. Gaps resume from the durable trace. Browser event streams carry sequence numbers and snapshot invalidations. |

@@ -1,6 +1,6 @@
 # Xin Agent
 
-Build and run workflows that combine conversations, tools and human decisions. Xin Agent runs as a local Linux service. You can close the terminal, return to a session and answer a pending request after a service restart.
+Build and run workflows that combine conversations, tools and human decisions. Xin Agent runs as a local Linux service. You can close the web client, return to a session and answer a pending request after a service restart.
 
 ## Open the web workspace
 
@@ -59,14 +59,10 @@ Create a **Callable workflow**, edit its **Contract**, then publish. In a parent
 
 ![A conditional approval workflow in the web workspace](clients/web/docs/workflow-editor.png)
 
-## Terminal client
-
-The independently installable Textual client, `xin`, remains available. Use it for published workflows, conversations, human requests and execution inspection. Workflow authoring is available in `xin-web`. The server installer's `--with-client` option installs this terminal interface. [Terminal client guide](docs/client.md)
-
 ## Next steps
 
 - Check for releases with `xin-agent update --check`. Install a verified update with `xin-agent update`. [Installation, credentials, backups and migration](docs/administration.md)
 - Inspect problems with `xin-agent doctor` and `xin-agent logs`. [Sessions, workflow editing and recovery](docs/operations.md)
-- [Release notes](docs/releases/v0.8.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
+- [Release notes](docs/releases/v0.8.1.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
 
 See [Typed workflows and shared contracts](docs/typed-workflows.md) for catalogue administration, value semantics, migration and editable examples.
