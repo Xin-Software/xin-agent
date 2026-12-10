@@ -422,7 +422,7 @@ def exercise(directory, live_model=None, simulator=None):
             publish_typed(collection)
             multi = json.loads((typed_examples / "governed-reviews.json").read_text())
             agent = multi["rows"][-1]
-            pins = {key: key.replace("REVISION", rpc("workflow/manage/get", id=key.split(":")[1].split("@")[0])["published"]) for key in agent["tools"]}
+            pins = {key: key.split("@")[0] + "@" + rpc("workflow/manage/get", id=key.split(":")[1].split("@")[0])["published"] for key in agent["tools"]}
             agent["tools"] = list(pins.values())
             agent["toolArguments"] = {pins[key]: args for key, args in agent["toolArguments"].items()}
             invalid = json.loads(json.dumps(multi))

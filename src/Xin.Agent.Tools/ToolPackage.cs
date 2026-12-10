@@ -180,6 +180,8 @@ public sealed class ToolPackage : GovernedTool
             {
                 if (observed.Stderr.Length > 0) ledger.StoreToolArtifact(run, call, observed.Stderr);
                 if (observed.ExitCode != 0) throw new InvalidDataException("tool_process_failed");
+                // Strict packages validate JSON and the pinned schema at the governed result boundary.
+                if (EnforceContract) return observed.Stdout.Trim(' ', '\t', '\r', '\n');
                 using var json = JsonDocument.Parse(observed.Stdout);
                 if (manifest.Output!.Type == "string" && json.RootElement.ValueKind != JsonValueKind.String)
                     throw new InvalidDataException("tool_output_type");

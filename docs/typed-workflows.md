@@ -133,23 +133,23 @@ The review confirmed that Inference previously copied receipt wire text into its
 
 The closed failure object still contains `code`, `activityId` and `message`. Recognised conversion, tool-output, resource-denial and child failures receive fixed descriptions. Existing codes retain their meaning. Diagnostic text contains no arguments, credentials or provider exception text. Use the authorised run trace for visit evidence. A failure description carries no retry guarantee. Provider outcome uncertainty continues through the existing accounting and recovery path. Richer machine-readable diagnostic fields require a versioned failure contract.
 
-Publish `optional-approval.json` and `collection-review.json` first. The `governed-reviews.json` example uses their revision bindings in both `tools` and `toolArguments`; substitute the published revisions for the two REVISION placeholders before import. In the visual editor the equivalent setup is to select both callables and open each argument ownership panel. Both children receive the trusted approval mode. Only the collection reviewer receives the workflow-selected collection. The model supplies the proposed description and sees only the wrappers.
+Publish `optional-approval.json` and `collection-review.json` first. The `governed-reviews.json` example includes both exact revisions from qualification. If local tool revisions yield different child hashes, select the two locally published revisions and configure their argument ownership in the inspector. In the visual editor the equivalent setup is to select both callables and open each argument ownership panel. Both children receive the trusted approval mode. Only the collection reviewer receives the workflow-selected collection. The model supplies the proposed description and sees only the wrappers.
 
-The final qualification exercises use the simulated provider, real provider protocol adapter, external tools, SQLite and native Elsa workers. They check ordinary and structured responses, receipt decoding, multi-call refusal before dispatch, publication errors, projected model schemas, a dynamic subset, protected-field spoofing, child restart and a single completed underlying tool operation. Chromium exercises both argument ownership panels, a session binding, saved configuration and the server’s incompatible-output finding. The independent module fixture covers nested records, integral bounds, nullable collections, required properties, unsupported schema features and a rejected validation attribute. The native extension still exposes one structured input and one structured result.
+The final qualification exercises use the simulated provider, real provider protocol adapter, external tools, SQLite and native Elsa workers. They check ordinary and structured responses, receipt decoding, multi-call refusal before dispatch, publication errors, projected model schemas, a dynamic subset, protected-field spoofing, child restart and a single completed underlying tool operation. A separate recovery test revokes a callable while a typed Inference is waiting and injects an interrupted receipt at the offline durable delivery boundary. Both paths prevent successful output and ordinary failure recovery. Chromium exercises both argument ownership panels, a session binding, saved configuration and the server’s incompatible-output finding. The independent module fixture covers nested records, integral bounds, nullable collections, required properties, unsupported schema features and a rejected validation attribute. The native extension still exposes one structured input and one structured result.
 
 Five interleaved clean starts per binary and 15 warm typed tool runs per binary on the same host produced these medians:
 
 | Measurement | Reviewed e328db7 | Final refinement |
 |---|---:|---:|
-| Startup | 1,057 ms | 1,074 ms |
-| RSS at readiness | 125,728 KiB | 126,912 KiB |
+| Startup | 1,005 ms | 1,002 ms |
+| RSS at readiness | 125,600 KiB | 126,824 KiB |
 | Validation | 1.73 ms | 1.63 ms |
-| Binding discovery | 1.67 ms | 2.08 ms |
-| Publication | 15.40 ms | 15.45 ms |
-| Complete tool workflow | 51.42 ms | 54.48 ms |
+| Binding discovery | 1.67 ms | 1.64 ms |
+| Publication | 15.40 ms | 14.46 ms |
+| Complete tool workflow | 51.42 ms | 52.62 ms |
 | Persisted block value | 79 bytes | 79 bytes |
 
-The end-to-end ranges overlapped (47.45–78.57 ms and 50.59–78.93 ms). These single-host observations include concurrent qualification work and do not establish a statistically significant regression. The workload measures deterministic tool execution. Live model latency and high-concurrency callable batches were outside the measurement.
+The end-to-end ranges overlapped (47.45–78.57 ms and 48.72–86.96 ms). These single-host observations include concurrent qualification work and do not establish a statistically significant regression. The workload measures deterministic tool execution. Live model latency and high-concurrency callable batches were outside the measurement.
 
 
 ### Failure, comparison and optional data

@@ -170,6 +170,7 @@ public class WorkflowBlock : Activity
         {
             var message = (diagnostic, code, reason) switch
             {
+                ("call_count", _, _) => "Inference accepts one callable result per response. No children were admitted.",
                 ("conversion", _, _) => "The value could not be converted to the requested type.",
                 ("permission", _, _) => "The required resource grant was denied.",
                 ("tool_output", _, _) => "The tool returned a value incompatible with its output contract.",

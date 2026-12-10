@@ -120,7 +120,7 @@ public abstract class CallableModelActivity : ModuleActivity
             return;
         }
         if (row.Kind == "Inference" && pending.Length > 1 && catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(run)))
-            throw new InvalidDataException("inference_requires_single_call");
+            throw new InvalidDataException("inference_requires_single_call") { Data = { ["xin.diagnostic"] = "call_count" } };
         if (checkpoint != null)
             catalog.Secrets.Reject(checkpoint);
         if (checkpoint != null && System.Text.Encoding.UTF8.GetByteCount(checkpoint) > 65536)
