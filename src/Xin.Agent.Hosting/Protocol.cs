@@ -13,11 +13,11 @@ public static class Protocol
     public static string Owner(HttpContext ctx) => Principal(ctx).Subject;
     public static string? DecisionScope(HttpContext ctx) => Principal(ctx).IsOperator ? null : Owner(ctx);
     public static object Workflows(Catalog catalog) => catalog.Builtins.Where(x => catalog.ShowExamples && !catalog.Active.ContainsKey(x.Key)).Concat(catalog.Active.ToArray()).Select(x => new { name = x.Key, version = x.Value, modelProfiles = catalog.Choices(x.Key, x.Value), entry = catalog.Entry(x.Value) }).ToArray();
-    public static object Capabilities(Catalog catalog) => new
+    public static object Capabilities(Catalog catalog, bool registration = false) => new
     {
         protocolVersion = 1,
         workflows = Workflows(catalog),
-        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts", "tool-artifacts", "registered-tools", "assistant-previews" }.Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
+        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts", "tool-artifacts", "registered-tools", "assistant-previews" }.Concat(registration ? new[] { "tool-registration" } : []).Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
         maxReplayPage = 64,
         maxSubscriptions = 4
     };
@@ -70,8 +70,10 @@ public static class Protocol
         var previews = new Dictionary<string, ExecutionPreviews.Preview?>();
         var owner = Owner(ctx);
         var human = Principal(ctx).IsOperator;
+        var registration = ctx.RequestServices.GetService<ToolRegistration>();
+        var messageLimit = human && registration != null ? 112 * 1024 : 65536;
         var initialized = false;
-        var receive = Receive(socket, lifetime.Token);
+        var receive = Receive(socket, messageLimit, lifetime.Token);
         try
         {
             while (socket.State == WebSocketState.Open)
@@ -98,6 +100,7 @@ public static class Protocol
                         var p = request.TryGetProperty("params", out var parameters) ? parameters : Empty;
                         if (p.ValueKind != JsonValueKind.Object) throw new RpcError(-32602, "invalid_params");
                         if (method.GetString() != "initialize" && !initialized) throw new RpcError(-32001, "initialize_required");
+                        if (bytes.Length > 65536 && !method.ValueEquals("tool/register")) throw new RpcError(-32600, "request_too_large");
                         var result = await Dispatch(method.GetString()!, p);
                         message = new { jsonrpc = "2.0", id, result };
                     }
@@ -108,7 +111,7 @@ public static class Protocol
                     catch (Microsoft.Data.Sqlite.SqliteException error) when (error.SqliteErrorCode == 13) { message = Error(id, -32000, "storage_full"); }
                     catch (ApiError error) { message = Error(id, error.Status == 422 ? -32602 : -32000, error.Message); }
                     await Send(socket, message, lifetime.Token);
-                    receive = Receive(socket, lifetime.Token);
+                    receive = Receive(socket, messageLimit, lifetime.Token);
                 }
                 foreach (var runId in subscriptions.Keys.ToArray())
                 {
@@ -196,7 +199,10 @@ public static class Protocol
             {
                 case "initialize":
                     initialized = true;
-                    return Capabilities(db.Catalog);
+                    return Capabilities(db.Catalog, registration != null);
+                case "tool/register":
+                    if (!human) throw new ApiError(403, "operator_required");
+                    return (registration ?? throw new RpcError(-32601, "method_not_found")).Register(p);
                 case "models/list":
                     Fields.Object(p, "provider");
                     return await DiscoverModels(ctx, db.Catalog, Id("provider"), false);
@@ -296,7 +302,7 @@ public static class Protocol
     private sealed class RpcError(int code, string message) : Exception(message) { public int Code => code; }
     private static object Error(JsonElement? id, int code, string message) => new { jsonrpc = "2.0", id, error = new { code, message } };
 
-    private static async Task<byte[]?> Receive(WebSocket socket, CancellationToken ct)
+    private static async Task<byte[]?> Receive(WebSocket socket, int limit, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromMinutes(5));
@@ -306,7 +312,7 @@ public static class Protocol
         {
             var part = await socket.ReceiveAsync(buffer.AsMemory(), deadline.Token);
             if (part.MessageType == WebSocketMessageType.Close) return null;
-            if (part.MessageType != WebSocketMessageType.Text || stream.Length + part.Count > 65536)
+            if (part.MessageType != WebSocketMessageType.Text || stream.Length + part.Count > limit)
                 throw new IOException("Unsupported message type or size");
             stream.Write(buffer, 0, part.Count);
             if (part.EndOfMessage) return stream.ToArray();

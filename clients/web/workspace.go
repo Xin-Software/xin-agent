@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -9,11 +11,16 @@ import (
 )
 
 func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
+	a.renderWorkspace(w, r, "")
+}
+
+func (a *app) renderWorkspace(w http.ResponseWriter, r *http.Request, notice string) {
 	area := r.PathValue("area")
 	if area == "conversations" { // Support bookmarks from v0.4.0.
 		area = "sessions"
 	}
 	p := a.page(strings.Title(area))
+	p.Notice = notice
 	p.Role = r.PathValue("role")
 	p.Base = "/s/" + r.PathValue("server") + "/" + p.Role
 	s, ctx, done, e := a.socket(r)
@@ -153,6 +160,13 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 		}
 	case "interactions":
 	case "resources":
+		p.ToolRegistration = slices.Contains(s.Caps.Features, "tool-registration")
+		if tool := q.Get("registered"); tool != "" && p.Role == "operator" {
+			p.Notice = "Registered " + tool + ". Restart the execution server to activate it and configure the tool grant for workflows that need it."
+			if q.Get("active") == "true" {
+				p.Notice = tool + " is already registered and active."
+			}
+		}
 		call("resource/list", nil, &p.Items)
 		if p.Role == "operator" && slices.Contains(s.Caps.Features, "registered-tools") {
 			var tools []M
@@ -185,7 +199,12 @@ func (a *app) workspace(w http.ResponseWriter, r *http.Request) {
 				p.Items = append(p.Items, M{"type": "activity", "id": b.Kind, "description": strings.Join(b.Inputs, ", ") + " → " + strings.Join(b.Outputs, ", ")})
 			}
 		}
-		if id != "" {
+		kind := q.Get("type")
+		if kind == "" && id != "" {
+			kind = "provider"
+		} // Existing model discovery bookmarks.
+		p.selectResourceType(kind)
+		if p.ResourceType == "provider" && id != "" {
 			call("models/list", M{"provider": id}, &p.Detail)
 		}
 	default:
@@ -224,6 +243,36 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 	returnRole := r.PathValue("role")
 	var result M
 	switch method {
+	case "tool-create", "tool-register":
+		if returnRole != "operator" || !slices.Contains(s.Caps.Features, "tool-registration") {
+			http.Error(w, "Tool registration requires operator access on a compatible server.", http.StatusForbidden)
+			return
+		}
+		if method == "tool-create" {
+			args, e = authoredTool(r)
+		} else {
+			args, e = toolUpload(r)
+		}
+		if e == nil {
+			e = s.Call(ctx, "tool/register", args, &result)
+		}
+		if e != nil {
+			if method == "tool-create" {
+				http.Error(w, e.Error(), http.StatusUnprocessableEntity)
+				return
+			}
+			r.SetPathValue("area", "resources")
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			a.renderWorkspace(w, r, "Registration failed. "+e.Error())
+			return
+		}
+		dest := "/s/" + r.PathValue("server") + "/operator/resources?type=tool&registered=" + url.QueryEscape(text(result, "id"))
+		if restart, ok := result["restartRequired"].(bool); ok && !restart {
+			dest += "&active=true"
+		}
+		http.Redirect(w, r, dest, http.StatusSeeOther)
+		return
 	case "tool-test":
 		if pRole := r.PathValue("role"); pRole != "operator" {
 			http.Error(w, "Operator required", 403)
@@ -308,4 +357,34 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 		dest = "sessions?id=" + url.QueryEscape(id)
 	}
 	http.Redirect(w, r, base+dest, 303)
+}
+
+func toolUpload(r *http.Request) (M, error) {
+	if err := r.ParseMultipartForm(128 << 10); err != nil {
+		return nil, errors.New("Choose a tool.toml and its optional implementation file (80 KiB total).")
+	}
+	args := M{}
+	for field, limit := range map[string]int64{"manifest": 16384, "implementation": 65536} {
+		files := r.MultipartForm.File[field]
+		if field == "implementation" && len(files) == 0 {
+			continue
+		}
+		if len(files) != 1 || files[0].Size > limit {
+			return nil, errors.New("Choose one manifest up to 16 KiB and one optional implementation up to 64 KiB.")
+		}
+		f, err := files[0].Open()
+		if err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(io.LimitReader(f, limit+1))
+		f.Close()
+		if err != nil || int64(len(data)) > limit {
+			return nil, errors.New("Could not read the selected file within the size limit.")
+		}
+		args[field] = data
+		if field == "implementation" {
+			args["filename"] = files[0].Filename
+		}
+	}
+	return args, nil
 }

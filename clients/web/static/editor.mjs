@@ -1,4 +1,4 @@
-import { Graph, templates, fromTemplate } from "./graph.mjs";
+import { Graph, activityLabel, templates, fromTemplate } from "./graph.mjs";
 
 export function el(tag, text, attrs = {}) {
   const n = document.createElement(tag);
@@ -12,7 +12,9 @@ function button(text, fn) {
     try {
       await fn();
     } catch (e) {
-      feedback(e.message);
+      const status = b.closest("[data-tool-builder]")?.querySelector("[data-builder-status]");
+      if (status) status.textContent = e.message;
+      else feedback(e.message);
     }
   };
   return b;
@@ -82,8 +84,73 @@ function field(
   };
   return n;
 }
+export function schemaFields(parent, node, redraw, fixedObject = false) {
+  const area = el("div", null, { class: "schema-fields" });
+  parent.append(area);
+  if (!fixedObject) field(
+    area,
+    "Type",
+    node.type,
+    (v) => {
+      for (const k of Object.keys(node)) delete node[k];
+      node.type = v;
+      if (v === "object") node.properties = {};
+      if (v === "array") node.items = { type: "string" };
+      redraw();
+    },
+    { options: ["string", "number", "boolean", "object", "array"] },
+  );
+  if (node.type === "array") {
+    schemaFields(area, node.items, redraw);
+    return;
+  }
+  if (node.type !== "object") return;
+  for (const [name, child] of Object.entries(node.properties || {})) {
+    const section = group(area, name);
+    if (typeof child === "string") {
+      field(
+        section,
+        "Field type",
+        child,
+        (v) => {
+          node.properties[name] = {
+            type: v,
+            ...(v === "array"
+              ? { items: { type: "string" } }
+              : v === "object"
+                ? { properties: {} }
+                : {}),
+          };
+          redraw();
+        },
+        { options: ["string", "number", "boolean", "object", "array"] },
+      );
+    } else schemaFields(section, child, redraw);
+    section.append(
+      button("Remove field", () => {
+        delete node.properties[name];
+        redraw();
+      }),
+    );
+  }
+  let name = "";
+  field(area, "New field name", "", (v) => (name = v));
+  area.append(
+    button("Add field", () => {
+      if (
+        !name ||
+        ["__proto__", "constructor", "prototype"].includes(name) ||
+        Object.hasOwn(node.properties, name)
+      )
+        throw Error("Enter a unique field name");
+      node.properties[name] = { type: "string" };
+      redraw();
+    }),
+  );
+}
+
 // The persisted block text remains the interoperable JSON document or upstream binding.
-export function toolInputs(panel, schema, row, refs, changed, inspect, bindings = true) {
+export function toolInputs(panel, schema, row, refs, changed, inspect, bindings = true, bindingLabel = ref => ref) {
   let data;
   try { data = JSON.parse(row.text || "{}"); } catch { data = null; }
   const literal = data && typeof data === "object" && !Array.isArray(data);
@@ -92,16 +159,23 @@ export function toolInputs(panel, schema, row, refs, changed, inspect, bindings 
     changed();
     inspect();
   }, { options: [["Input fields", "fields"], ["Workflow value", "binding"]] });
+  function binding(parent, name, value, save) {
+    field(parent, name + " binding", value, save, { list: refs });
+    if (!bindings) return;
+    field(parent, "Bind " + name + " to", refs.includes(value) ? value : "", ref => {
+      if (ref) { save(ref); inspect(); }
+    }, { options: [["Select a workflow value", ""], ...refs.map(ref => [bindingLabel(ref), ref])] });
+  }
   if (!literal) {
-    field(panel, "Workflow value", row.text, v => { row.text = v; changed(); }, { list: refs });
+    binding(panel, "Workflow value", row.text, v => { row.text = v; changed(); });
     return;
   }
   function edit(parent, name, spec, value, save) {
-    if (bindings && spec.type !== "string") {
-      const bound = typeof value === "string" && value.startsWith("{{");
+    if (bindings) {
+      const bound = typeof value === "string" && /^\{\{[^{}]+\}\}$/.test(value);
       if (bound) {
-        field(parent, name + " binding", value, save, { list: refs });
-        parent.append(button("Use literal for " + name, () => { save(null); inspect(); }));
+        binding(parent, name, value, save);
+        parent.append(button("Use literal for " + name, () => { save(undefined); inspect(); }));
         return;
       }
       parent.append(button("Bind " + name, () => { save("{{input}}"); inspect(); }));
@@ -184,7 +258,7 @@ export function canvas(
   graph.document.rows.forEach((r) => {
     const card = el("div");
     card.append(
-      el("span", (r.id === graph.document.start ? "Entry · " : "") + r.kind, {
+      el("span", (r.id === graph.document.start ? "Entry · " : "") + activityLabel(r.kind), {
         class: "node-type",
       }),
       el("span", r.title, { class: "node-label" }),
@@ -225,7 +299,7 @@ export function canvas(
     node.dataset.row = r.id;
     node.tabIndex = 0;
     node.setAttribute("role", "button");
-    node.setAttribute("aria-label", r.kind + " · " + r.title);
+    node.setAttribute("aria-label", activityLabel(r.kind) + " · " + r.title);
     node.onkeydown = (e) => {
       if (e.key === "Enter") onSelect(r.id);
     };
@@ -638,74 +712,6 @@ export async function editor(root, base) {
     if (!record.history?.length)
       panel.append(el("p", "No published revisions."));
   }
-  function schema(parent, node) {
-    const area = el("div", null, { class: "schema-fields" });
-    parent.append(area);
-    field(
-      area,
-      "Type",
-      node.type,
-      (v) => {
-        for (const k of Object.keys(node)) delete node[k];
-        node.type = v;
-        if (v === "object") node.properties = {};
-        if (v === "array") node.items = { type: "string" };
-        changed();
-        contract();
-      },
-      { options: ["string", "number", "boolean", "object", "array"] },
-    );
-    if (node.type === "array") {
-      schema(area, node.items);
-      return;
-    }
-    if (node.type !== "object") return;
-    for (const [name, child] of Object.entries(node.properties || {})) {
-      const section = group(area, name);
-      if (typeof child === "string") {
-        field(
-          section,
-          "Field type",
-          child,
-          (v) => {
-            node.properties[name] = {
-              type: v,
-              ...(v === "array"
-                ? { items: { type: "string" } }
-                : v === "object"
-                  ? { properties: {} }
-                  : {}),
-            };
-            changed();
-            contract();
-          },
-          { options: ["string", "number", "boolean", "object", "array"] },
-        );
-      } else schema(section, child);
-      section.append(
-        button("Remove field", () => {
-          delete node.properties[name];
-          changed();
-          contract();
-        }),
-      );
-    }
-    let name = "";
-    field(area, "New field name", "", (v) => (name = v));
-    area.append(
-      button("Add field", () => {
-        if (
-          !name ||
-          ["__proto__", "constructor", "prototype"].includes(name) ||
-          Object.hasOwn(node.properties, name)
-        )
-          throw Error("Enter a unique field name");
-        node.properties[name] = { type: "string" };
-        changed();
-        contract();
-      }),
-    );
-  }
   function contract() {
     panel.replaceChildren(el("h2", "Callable contract"));
     const doc = graph.document;
@@ -737,7 +743,7 @@ export async function editor(root, base) {
       panel.append(
         el("h3", k === "input" ? "Input parameters" : "Output fields"),
       );
-      schema(panel, c[k]);
+      schemaFields(panel, c[k], () => { changed(); contract(); });
     }
     field(
       panel,
@@ -761,7 +767,7 @@ export async function editor(root, base) {
       return;
     }
     const d = graph.descriptors.get(r.kind);
-    panel.append(el("small", r.kind), el("h2", r.title));
+    panel.append(el("small", activityLabel(r.kind)), el("h2", r.title));
     const set = (k, v) => {
       if (v === "") delete r[k];
       else r[k] = v;
@@ -807,15 +813,30 @@ export async function editor(root, base) {
     }
     const toolField = d?.configuration?.find(f => f.resourceType === "tool");
     if (toolField) {
-      field(panel, "Tool", r.configuration?.[toolField.name], v => {
+      const selector = field(panel, "Tool", r.configuration?.[toolField.name], v => {
+        const previous = r.configuration?.[toolField.name];
+        const hasFields = r.text?.trimStart().startsWith("{") && !r.text.trimStart().startsWith("{{") && r.text.trim() !== "{}";
+        if (previous && hasFields && !confirm("Changing tools clears the current input fields. Continue?")) {
+          selector.value = previous;
+          return;
+        }
+        if (!r.text || (previous && hasFields)) r.text = "{}";
         r.configuration = { ...r.configuration, [toolField.name]: v };
         changed();
+        paint();
         inspect();
-      }, { options: [["Choose a tool", ""], ...toolResources.map(t => t.id)] });
+      }, { options: [["Choose a tool", ""], ...toolResources.map(t => [t.type === "workflow" ? t.id : t.capabilities?.name || t.id, t.id])] });
       const tool = selectedTool(r);
       if (tool) {
-        panel.append(el("p", tool.description));
-        toolInputs(panel, tool.capabilities.inputSchema, r, refs, changed, inspect);
+        panel.append(el("p", tool.description), el("h3", "Tool inputs"));
+        const available = [...new Set(refs)].filter(ref => !ref.startsWith("{{" + r.id + "."));
+        toolInputs(panel, tool.capabilities.inputSchema, r, available, changed, inspect, true, ref => {
+          if (ref === "{{input}}") return "Incoming value";
+          const source = graph.row(ref.slice(2).split(".")[0]);
+          return source ? source.title + " · " + ref : ref;
+        });
+      } else if (!toolResources.length) {
+        panel.append(el("p", "No tools are available to this connection. Check tool registration and grants in Resources."));
       }
     }
     if (fields.includes("text") && !toolField) {
@@ -1158,7 +1179,7 @@ export async function editor(root, base) {
   });
   palette.append(search);
   const category = (d) =>
-    d.category ||
+    d.category || (d.kind === "Xin.InvokeTool" ? "Tools" : "") ||
     (d.human
       ? "Human interaction"
       : d.fields.includes("model")
@@ -1189,14 +1210,15 @@ export async function editor(root, base) {
     },
   );
   for (const d of descriptors) {
-    const b = button(d.kind, () => {
+    const label = activityLabel(d.kind);
+    const b = button(label, () => {
       const r = graph.add(d.kind);
       changed();
       paint();
       select(r.id);
     });
     b.className = "palette-item";
-    b.setAttribute("aria-label", d.kind);
+    b.setAttribute("aria-label", label);
     b.dataset.category = category(d);
     b.title =
       d.description ||

@@ -337,15 +337,38 @@
   {{ end }}
 {{ end }}
 {{ define "resources" }}
+  {{ if .ResourceTabs }}
+  <nav class="resource-tabs" aria-label="Resource types">
+    {{ range .ResourceTabs }}<a href="{{ $.Base }}/resources?type={{ .Kind }}" {{ if eq .Kind $.ResourceType }}aria-current="page"{{ end }}>{{ .Label }}</a>{{ end }}
+  </nav>
+  {{ end }}
+  {{ if and .ToolRegistration (eq .ResourceType "tool") }}
+    {{ if eq .Role "operator" }}
+      {{ if .Notice }}<p role="status">{{ .Notice }}</p>{{ end }}
+      {{ template "tool-builder" . }}
+      <details class="panelbox" id="register-tool">
+        <summary>Import an existing tool package</summary>
+        <form method="post" enctype="multipart/form-data" action="{{ .Base }}/action/tool-register">{{ template "csrf" . }}
+          <label>Tool manifest (tool.toml)<input required type="file" name="manifest" accept=".toml"></label>
+          <label>Implementation file (if declared)<input type="file" name="implementation"></label>
+          <p>Choose files from your computer. Registration saves a revision on {{ .Name }}. Restart the server to activate it.</p>
+          <button>Register tool</button>
+        </form>
+      </details>
+    {{ else if .Operator }}
+      <a class="primary" href="/s/{{ .ID }}/operator/resources?type=tool">Manage tools</a>
+    {{ else }}
+      <a href="/connections#operator">Unlock operator access to register tools</a>
+    {{ end }}
+  {{ end }}
   <section class="panelbox">
-    <label
+    {{ if .Items }}<label
       >Find resources<input
         type="search"
         data-filter
-        placeholder="Filter by name or type" /></label
-    ><div class="resource-grid">{{ range .Items }}
+        placeholder="Filter by name or description" /></label>{{ end }}
+    <div class="resource-grid">{{ range .Items }}
       <article class="item" data-filter-item>
-        <small>{{ .type }}</small>
         <h3>{{ .id }}</h3>
         <p>{{ .description }}</p>
         {{ if .capabilities }}<details><summary>Capability details</summary><pre>{{ pretty .capabilities }}</pre></details>{{ end }}
@@ -363,12 +386,12 @@
             hx-target="#workspace"
             hx-select="#workspace"
             hx-swap="outerHTML"
-            href="{{ $.Base }}/resources?id={{ .id }}"
+            href="{{ $.Base }}/resources?type=provider&amp;id={{ .id }}"
             >Discover models →</a
           >
         {{ end }}
       </article>
-    {{ end }}</div>{{ if .Detail }}
+    {{ else }}<p>No resources are available here.</p>{{ end }}</div>{{ if .Detail }}
       <h2>Model discovery · {{ .Detail.status }}</h2>
       {{ range .Detail.models }}
         <p class="listrow">

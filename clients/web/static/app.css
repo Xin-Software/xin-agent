@@ -75,9 +75,11 @@ main { max-width: 108rem; margin: auto; padding: 1.5rem var(--gutter) 3rem; }
 a.listrow:hover, a.listrow[aria-current] { background: var(--wash); }
 .listrow span, .muted, small, .empty { color: var(--muted); }
 .workflow-library { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem,100%),1fr)); gap: 1rem; background: transparent; border: 0; padding: 0; }
+.resource-tabs { display: flex; flex-wrap: wrap; gap: .25rem 1rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.resource-tabs a { color: var(--muted); padding: .5rem .15rem; border-bottom: 3px solid transparent; }
+.resource-tabs a[aria-current="page"] { color: var(--ink); border-color: var(--accent); font-weight: 600; }
 .resource-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(16rem,100%),1fr)); gap: 1rem; margin-block: 1rem; }
 .resource-grid .item { padding: 1rem; border: 1px solid var(--line); }
-.resource-grid small { text-transform: uppercase; letter-spacing: .05em; }
 .resource-grid h3 { margin-top: .2rem; }
 .workflow-library h2 { grid-column: 1/-1; margin: 0; }
 .workflow-library .listrow {
@@ -156,6 +158,10 @@ code, .markdown { overflow-wrap: anywhere; }
 .route-label { text-align: right; }
 .drawflow-node[aria-invalid="true"] .node-type::before { content: "Invalid · "; color: var(--warn); }
 .tools { flex-wrap: wrap; }
+#create-tool fieldset { min-width: 0; margin: 1rem 0; }
+#create-tool legend { font-weight: 600; }
+#create-tool textarea[name="source"] { font-family: monospace; tab-size: 4; }
+#create-tool [data-builder-status]:empty { display: none; }
 .schema-fields { padding-left: .6rem; border-left: 2px solid var(--line); }
 #execution-graph { height: 20rem; overflow: hidden; }
 .empty { padding: 1rem 0; }

@@ -120,10 +120,9 @@ def main():
             def admin(*options):
                 subprocess.run([args.server.resolve(), "--admin", *options], env=env, cwd=root, check=True, stdout=log, stderr=log)
             admin("setup", "--non-interactive")
-            admin("tools", "register", args.tool_package.resolve())
             config = root / "host-config/xin-agent/config.toml"
             with config.open("a") as file:
-                file.write('\n[access]\noperator_grants=["tool/calculate_statistics"]\n')
+                file.write('\n[access]\noperator_grants=["tool/calculate_statistics","tool/uppercase","tool/word_count"]\n')
             host_args = ["--admin", "run", "--port", str(port)]
         server = launch(
             stack,
@@ -206,8 +205,96 @@ def main():
         page.get_by_label("Operator token").fill(operator)
         page.get_by_role("button", name="Unlock operator access").click()
 
+        def create(id, title, template):
+            page.get_by_role("link", name="Create workflow").click()
+            page.get_by_label("Workflow ID").fill(id)
+            page.get_by_label("Title", exact=True).fill(title)
+            page.get_by_label("Template", exact=True).select_option(template)
+            if template == "Conversational agent":
+                page.get_by_label("Provider connection").select_option("testing")
+                page.get_by_label("Model identifier").fill("test-chat")
+            page.get_by_role("button", name="Create draft").click()
+            expect(page.locator("#feedback")).to_contain_text("Saved draft")
+
         if args.tool_package:
             page.get_by_role("link", name="Resources", exact=True).click()
+            types = page.get_by_role("navigation", name="Resource types")
+            expect(types.get_by_role("link", name="Tools", exact=True)).to_have_attribute("aria-current", "page")
+            types.get_by_role("link", name="Activities", exact=True).click()
+            expect(page.get_by_role("heading", name="Text input", exact=True)).to_be_visible()
+            expect(page.get_by_text("Create a tool", exact=True)).to_have_count(0)
+            page.reload()
+            expect(types.get_by_role("link", name="Activities", exact=True)).to_have_attribute("aria-current", "page")
+            page.go_back()
+            expect(types.get_by_role("link", name="Tools", exact=True)).to_have_attribute("aria-current", "page")
+
+            def create_tool(name, description):
+                page.get_by_text("Create a tool", exact=True).click()
+                form = page.locator("[data-tool-builder]")
+                form.get_by_label("Tool name").fill(name)
+                form.get_by_label("Description", exact=True).fill(description)
+                return form
+
+            form = create_tool("uppercase", "Convert a message to uppercase.")
+            form.get_by_label("Python code").fill(
+                'import json, sys\njson.dump({"result": json.load(sys.stdin)["text"].upper()}, sys.stdout)'
+            )
+            result = form.locator("[data-output-schema]")
+            result.get_by_label("New field name").fill("unused")
+            result.get_by_role("button", name="Add field").click()
+            result.get_by_text("unused", exact=True).click()
+            result.get_by_role("button", name="Remove field").last.click()
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered uppercase")
+
+            form = create_tool("word_count", "Count words.")
+            form.get_by_label("Implementation", exact=True).select_option("command")
+            form.get_by_label("Executable in /usr/bin").fill("no_such_xin_program")
+            form.get_by_label("Arguments, one per line").fill("-w")
+            form.get_by_label("Send input field to standard input").select_option("text")
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(form.get_by_role("alert")).to_contain_text("executable")
+            expect(form.get_by_label("Tool name")).to_have_value("word_count")
+            form.get_by_label("Executable in /usr/bin").fill("wc")
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered word_count")
+            form = create_tool("hello_script", "Print a greeting.")
+            form.get_by_label("Implementation", exact=True).select_option("packaged")
+            form.get_by_label("Executable file").set_input_files(dict(
+                name="hello.sh", mimeType="text/plain", buffer=b"#!/bin/sh\nprintf hello"
+            ))
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered hello_script")
+
+            page.get_by_text("Import an existing tool package", exact=True).click()
+            page.get_by_label("Tool manifest").set_input_files(args.tool_package / "tool.toml")
+            page.get_by_role("button", name="Register tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Select the implementation file")
+            page.get_by_text("Import an existing tool package", exact=True).click()
+            page.get_by_label("Tool manifest").set_input_files(args.tool_package / "tool.toml")
+            page.get_by_label("Implementation file").set_input_files(args.tool_package / "calculate.py")
+            page.get_by_role("button", name="Register tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered calculate_statistics")
+            server.terminate()
+            server.wait(timeout=15)
+            server = launch(stack, [args.server.resolve(), *host_args], env=env, cwd=root, stdout=log, stderr=log)
+            for _ in range(200):
+                try:
+                    urlopen(endpoint + "/health/ready", timeout=0.3).close()
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            page.goto(page.url.split("?")[0])
+            resources_url = page.url
+            for tool, expected in [("uppercase", "HELLO WORLD"), ("word_count", "2")]:
+                card = page.locator("article").filter(has=page.get_by_role("heading", name=tool, exact=True))
+                card.get_by_role("button", name="Prepare tool test").click()
+                page.get_by_label("text", exact=True).fill("hello world")
+                page.get_by_label("text", exact=True).press("Tab")
+                page.get_by_role("button", name="Run tool test").click()
+                turn = page.locator(".turn").last
+                expect(turn).to_contain_text(expected, timeout=15000)
+                page.goto(resources_url)
             card = page.locator("article").filter(has=page.get_by_role("heading", name="calculate_statistics"))
             card.get_by_role("button", name="Prepare tool test").click()
             for i, value in enumerate(("2", "3", "10"), 1):
@@ -219,20 +306,43 @@ def main():
                 page.screenshot(path=args.screenshots / "registered-tool.png", animations="disabled")
             page.get_by_role("button", name="Run tool test").click()
             expect(page.locator(".turn").last).to_contain_text("median", timeout=15000)
+            page.get_by_role("link", name="Workflows", exact=True).click()
+            create("tool-call-test", "Tool Call test", "Blank")
+            page.get_by_role("button", name="Text input", exact=True).click()
+            page.get_by_label("Prompt or value").fill("Enter the middle value")
+            page.get_by_label("Prompt or value").press("Tab")
+            entry = page.locator(".drawflow-node").filter(has_text="Entry · Text input")
+            binding = "{{" + entry.get_attribute("data-row") + ".result}}"
+            page.get_by_role("button", name="Tool Call", exact=True).click()
+            page.get_by_label("Tool", exact=True).select_option("calculate_statistics")
+            for i, value in enumerate(("2", "3", "10"), 1):
+                page.get_by_role("button", name="Add item", exact=True).click()
+                inp = page.get_by_label(f"values {i}", exact=True)
+                inp.fill(value)
+                inp.press("Tab")
+            page.get_by_role("button", name="Bind values 2", exact=True).click()
+            page.get_by_label("Bind values 2 to", exact=True).select_option(binding)
+            entry.click()
+            page.locator("#inspect summary").filter(has_text="done →").click()
+            page.get_by_label("Destination").select_option(label="Tool Call")
+            page.get_by_role("button", name="Validate", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Validated")
+            page.reload()
+            page.locator(".drawflow-node").filter(has_text="Tool Call").click()
+            expect(page.get_by_label("values 2 binding", exact=True)).to_have_value(binding)
+            page.get_by_role("button", name="Publish", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Published")
+            page.get_by_role("link", name="Sessions", exact=True).click()
+            page.get_by_label("Published workflow").select_option("tool-call-test")
+            page.get_by_role("button", name="New session").click()
+            page.get_by_label("Enter the middle value").fill("6")
+            page.get_by_role("button", name="Send message").click()
+            output = page.locator(".turn").last.locator(".markdown")
+            expect(output).to_be_visible(timeout=15000)
+            assert json.loads(output.inner_text()) == {"mean": 6, "median": 6}
             assert not errors, errors
-            print("Registered tool discovery, typed array inputs and operator test execution passed.")
+            print("Browser tool authoring, package import, typed inputs and governed test executions passed.")
             return
-
-        def create(id, title, template):
-            page.get_by_role("link", name="Create workflow").click()
-            page.get_by_label("Workflow ID").fill(id)
-            page.get_by_label("Title", exact=True).fill(title)
-            page.get_by_label("Template", exact=True).select_option(template)
-            if template == "Conversational agent":
-                page.get_by_label("Provider connection").select_option("testing")
-                page.get_by_label("Model identifier").fill("test-chat")
-            page.get_by_role("button", name="Create draft").click()
-            expect(page.locator("#feedback")).to_contain_text("Saved draft")
 
         create("request-review", "Request review", "Human approval")
         expect(page.locator(".drawflow-node")).to_have_count(2)

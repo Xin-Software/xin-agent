@@ -31,6 +31,12 @@ Use the top bar to switch workspace areas and check the active server and author
 
 **Unlock operator access** allows authoring and privileged decisions. Remote operator tokens are entered separately and live in process memory. Unlocking a discovered local connection uses the protected local operator credential. Switching servers, locking access or stopping Xin Web clears operator access. Runner and operator sessions belong to their respective principals.
 
+## Create a tool
+
+Resources has a tab for each available resource type. Unlock operator access and open **Resources → Tools → Create a tool**. Name and describe the tool, then write Python directly in the code editor, upload a script or executable, or choose **Installed command** and enter the executable and arguments. Define the input fields and, for Python, the result format. Use **Version, permissions and limits** to configure a timeout, read-only workspace access or mandatory approval. **Create tool** validates and registers it on the connected server.
+
+After the server administrator activates the registration and grants access, use **Prepare tool test** in Resources. Existing packages can also be imported. [Tool tutorial](../../docs/tools.md)
+
 ## Build your first workflow
 
 1. Unlock operator access, open **Workflows**, then **Create workflow**. Give it a unique ID and title and choose **Human approval**. This template works without an inference provider.
@@ -39,6 +45,8 @@ Use the top bar to switch workspace areas and check the active server and author
 4. Choose **Publish** and confirm. Published revisions are immutable. Existing executions retain their pins. **History** lets you inspect and restore an older projection as a draft.
 
 Use **Variables** in the workflow toolbar to see existing assignments or add a named value. For example, add `topic` with the value `deployment`, connect the new **Set topic** block before an Agent, and choose `{{vars.topic}}` under **Insert binding** in its prompt. For a numeric counter, open **Variables → counter → Add increment block** and connect the block on the route where the counter should advance. **Amount to add** defaults to `1`. **Run** scope is the default. A run-scoped value must be assigned before it is read. For a counter that persists between messages, set the increment block’s **Scope** to **Session**, use **Add to current value** with amount `1`, and select `{{vars.session.counter}}` in downstream blocks. An unset session variable reads as empty text and its first increment starts from zero. A **Set value** block overwrites the counter every time it runs, so a counter starting at zero needs only the increment block. A successful turn commits the new value. A suspended turn retains its staged value across restart, and a cancelled or failed turn leaves the previous committed value intact. Each session is independent. Standalone and child executions get private values lasting only for that execution.
+
+To invoke a registered tool directly, add **Tool Call**, choose a tool and fill its typed input fields. Choose **Bind** next to a field to use an incoming value, a block output or a variable. **Input source → Workflow value** accepts a binding for the whole argument object. Connect the **Done** route to the next activity or to **Finish**.
 
 To send several values to one activity, add **Coalesce** from the palette. Under **Combined output**, use **Insert binding** to select named block outputs or workflow variables. For example, combine a message and counter on separate lines, then connect **done** to an Agent that uses `{{input}}`. The result is one text value in template order. Select values available on every execution path that reaches the block. For parallel branches, route both branches to Coalesce before continuing.
 

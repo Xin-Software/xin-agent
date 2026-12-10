@@ -44,13 +44,24 @@ public sealed class ToolPackage : GovernedTool
         catch (JsonException error) { throw new InvalidDataException($"Invalid tool manifest field {error.Path}."); }
     }
 
-    public static ToolSnapshot ReadPackage(string directory)
+    public static ToolSnapshot ReadPackage(string directory) =>
+        CreateSnapshot(ContainedFile.Read(directory, "tool.toml", 16384), file => ContainedFile.Read(directory, file, 65536));
+
+    public static ToolSnapshot FromUpload(byte[] manifest, string? filename, byte[]? implementation)
     {
-        var bytes = ContainedFile.Read(directory, "tool.toml", 16384);
+        var snapshot = CreateSnapshot(manifest, file => file == filename && implementation != null
+            ? implementation : throw new InvalidDataException($"Select the implementation file named {file}."));
+        if (snapshot.Script == null && (filename != null || implementation != null))
+            throw new InvalidDataException("This manifest does not declare an implementation file.");
+        return snapshot;
+    }
+
+    private static ToolSnapshot CreateSnapshot(byte[] bytes, Func<string, byte[]> read)
+    {
         var exec = Parse(bytes).Execution ?? throw new InvalidDataException("Missing execution table.");
         var file = EntryFile(exec);
         var digest = exec.Executable.StartsWith("./", StringComparison.Ordinal) ? null : SystemDigest(exec.Executable);
-        return new(bytes, file == null ? null : ContainedFile.Read(directory, file, 65536), digest);
+        return new(bytes, file == null ? null : read(file), digest);
     }
 
     private static string? EntryFile(Execution exec)

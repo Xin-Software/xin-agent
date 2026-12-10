@@ -64,6 +64,29 @@ internal static partial class Administration
         return 0;
     }
 
+    internal static void SaveTool(string state, ToolPackage tool, ToolSnapshot snapshot, bool replace)
+    {
+        var directory = ToolRegistry.DirectoryPath(state);
+        PrivateFiles.DirectoryAt(directory);
+        using var held = PrivateFiles.Lock(Path.Combine(directory, ".lock"));
+        var active = Path.Combine(directory, tool.Resource.Id + ".active");
+        if (PrivateFiles.Check(active) && File.ReadAllText(active) != tool.Resource.Revision && !replace)
+            throw new InvalidDataException("A different revision is active. Use the server CLI with --replace to change it.");
+        if (!File.Exists(active) && Directory.EnumerateFiles(directory, "*.active").Count() >= ToolRegistry.MaximumTools)
+            throw new InvalidDataException("Active tool limit reached.");
+        var snapshotPath = Path.Combine(directory, tool.Resource.Revision + ".json");
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot);
+        if (!PrivateFiles.Check(snapshotPath))
+        {
+            if (Directory.EnumerateFiles(directory, "*.json").Take(512).Count() >= 512)
+                throw new InvalidDataException("Tool snapshot capacity reached. Archive inactive snapshots before registering more.");
+            PrivateFiles.Write(snapshotPath, bytes);
+        }
+        else if (!Skills.ReadFile(snapshotPath, bytes.Length).SequenceEqual(bytes))
+            throw new InvalidDataException("Existing revision has different content.");
+        PrivateFiles.Write(active, Encoding.ASCII.GetBytes(tool.Resource.Revision));
+    }
+
     private static int ManageTools(InstallPaths paths, string[] args)
     {
         if (args is ["tools", "validate" or "register", _] or ["tools", "register", _, "--replace"])
@@ -74,25 +97,7 @@ internal static partial class Administration
             var tool = new ToolPackage(snapshot, new(), slot);
             if (args[1] == "register")
             {
-                var directory = ToolRegistry.DirectoryPath(paths.Data);
-                PrivateFiles.DirectoryAt(directory);
-                using var held = PrivateFiles.Lock(Path.Combine(directory, ".lock"));
-                var active = Path.Combine(directory, tool.Resource.Id + ".active");
-                if (PrivateFiles.Check(active) && File.ReadAllText(active) != tool.Resource.Revision && args.Length != 4)
-                    throw new InvalidDataException("A different revision is active. Use register PATH --replace to activate this revision.");
-                if (!File.Exists(active) && Directory.EnumerateFiles(directory, "*.active").Count() >= ToolRegistry.MaximumTools)
-                    throw new InvalidDataException("Active tool limit reached.");
-                var snapshotPath = Path.Combine(directory, tool.Resource.Revision + ".json");
-                var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot);
-                if (!PrivateFiles.Check(snapshotPath))
-                {
-                    if (Directory.EnumerateFiles(directory, "*.json").Take(512).Count() >= 512)
-                        throw new InvalidDataException("Tool snapshot capacity reached. Archive inactive snapshots before registering more.");
-                    PrivateFiles.Write(snapshotPath, bytes);
-                }
-                else if (!Skills.ReadFile(snapshotPath, bytes.Length).SequenceEqual(bytes))
-                    throw new InvalidDataException("Existing revision has different content.");
-                PrivateFiles.Write(active, Encoding.ASCII.GetBytes(tool.Resource.Revision));
+                SaveTool(paths.Data, tool, snapshot, args.Length == 4);
                 Console.WriteLine("Registered. Restart the service to activate.");
             }
             Console.WriteLine($"{tool.Resource.Id} {tool.Descriptor.Version} {tool.Resource.Revision}");

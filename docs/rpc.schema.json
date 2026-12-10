@@ -58,6 +58,7 @@
             "usage/get",
             "resource/list",
             "tool/list",
+            "tool/register",
             "execution/artifacts",
             "execution/artifact",
             "workflow/manage/tool-test-session",
