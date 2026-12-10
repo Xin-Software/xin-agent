@@ -1089,7 +1089,15 @@ export async function editor(root, base) {
         "Tools and callable revisions",
         r.tools || [],
         (v) => {
-          if (typed) delete r.toolRevisions;
+          if (typed) {
+            delete r.toolRevisions;
+            if (r.boundArguments && r.tools?.length === 1) {
+              r.toolArguments = { [r.tools[0]]: r.boundArguments };
+              delete r.boundArguments;
+            }
+            for (const key of Object.keys(r.toolArguments || {}))
+              if (!v.includes(key)) delete r.toolArguments[key];
+          }
           set("tools", v);
           inspect();
         },
@@ -1169,16 +1177,28 @@ export async function editor(root, base) {
         },
       );
     }
-    if (typed && fields.includes("model") && r.tools?.length===1) {
-      const callable=catalog.callables[r.tools[0]];
-      const props=callable?.input?.contract?.properties;
-      for (const [key,schema] of Object.entries(props || {})) {
-        field(panel,"Bind callable argument "+key,!!r.boundArguments?.[key],use=>{
-          if(use) (r.boundArguments ||= {})[key]={kind:"reference",source:""};
-          else {delete r.boundArguments[key];if(!Object.keys(r.boundArguments).length) delete r.boundArguments;}
-          changed();inspect();
-        },{type:"checkbox"});
-        if(r.boundArguments?.[key]) typedEditor().binding(panel,key,schema,r.boundArguments[key],v=>{r.boundArguments[key]=v;changed();},r,inspect);
+    if (typed && fields.includes("model")) {
+      for (const tool of r.tools || []) {
+        const callable = catalog.callables?.[tool];
+        const input = callable?.inputSchema || callable?.input?.contract || callable?.input;
+        if (input?.type !== "object" || !input.properties || input.enum) continue;
+        const box = group(panel, callable.name + " · argument ownership");
+        const bound = r.boundArguments || r.toolArguments?.[tool] || {};
+        for (const [key, property] of Object.entries(input.properties)) {
+          const schema = typeof property === "string" ? {type: property} : property;
+          field(box, "Workflow supplies " + key, Object.hasOwn(bound, key), use => {
+            if (use) bound[key] = {kind: "reference", source: ""};
+            else delete bound[key];
+            (r.toolArguments ||= {})[tool] = bound;
+            delete r.boundArguments;
+            changed();
+            inspect();
+          }, {type: "checkbox"});
+          if (bound[key]) typedEditor().binding(box, key, schema, bound[key], value => {
+            bound[key] = value;
+            changed();
+          }, r, inspect);
+        }
       }
     }
     panel.append(el("h3", "Outcome routes"));

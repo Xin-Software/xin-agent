@@ -45,8 +45,7 @@ public abstract class GovernedTool(ProtectedValues secrets, SemaphoreSlim slot) 
                 if (Descriptor.RequiresApproval) ledger.ConsumeToolApproval(run, call, Resource, arguments);
                 var result = await Dispatch(arguments, run, ledger, call, cancellation);
                 if (Encoding.UTF8.GetByteCount(result) > 8192) throw new InvalidDataException("tool_result_limit");
-                using var document = JsonDocument.Parse(result);
-                if (typed) ValueSchema.Compile(Descriptor.OutputSchema).Validate(document.RootElement, Descriptor.Name + ".output");
+                using var document = ReadOutput(result, typed);
                 RejectSecrets(document.RootElement);
                 ledger.EndLocalCall(run, call, true, new { tool = Resource.Id, Resource.Revision, result = document.RootElement });
                 return result;
@@ -66,6 +65,23 @@ public abstract class GovernedTool(ProtectedValues secrets, SemaphoreSlim slot) 
             }
         }
         finally { slot.Release(); }
+    }
+
+    private JsonDocument ReadOutput(string result, bool typed)
+    {
+        JsonDocument? document = null;
+        try
+        {
+            document = JsonDocument.Parse(result);
+            if (typed) ValueSchema.Compile(Descriptor.OutputSchema).Validate(document.RootElement, Descriptor.Name + ".output");
+            return document;
+        }
+        catch (Exception error) when (error is JsonException or InvalidDataException)
+        {
+            document?.Dispose();
+            error.Data["xin.diagnostic"] = "tool_output";
+            throw;
+        }
     }
 
     private void RejectSecrets(JsonElement value)

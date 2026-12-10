@@ -95,6 +95,13 @@ with tempfile.TemporaryDirectory() as state:
         assert "Unsupported native workflow contract DateTime" in str(error), error
 
 with tempfile.TemporaryDirectory() as state:
+    try:
+        with serve(state, "--unsupported-attribute"):
+            raise AssertionError("Unsupported validation attribute was ignored")
+    except RuntimeError as error:
+        assert "Unsupported native constraint on label: MinLengthAttribute" in str(error), error
+
+with tempfile.TemporaryDirectory() as state:
     with serve(state, "--omit") as call:
         assert kind not in [b["kind"] for b in call("workflow/manage/list")["blocks"]]
     with serve(state, "--grant") as call:

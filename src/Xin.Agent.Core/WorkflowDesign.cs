@@ -45,9 +45,13 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PinnedToolContract? ToolContract = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolRevisions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? InferenceSettings = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? BoundArguments = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? BoundArguments = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, Dictionary<string, ValueBinding>>? ToolArguments = null
 )
 {
+    public Dictionary<string, ValueBinding>? ArgumentsFor(string binding) =>
+        ToolArguments?.GetValueOrDefault(binding) ?? BoundArguments;
+
     internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
 }
 
@@ -236,7 +240,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 && row.Routes.Select(r => r.Label).Distinct().Count() != row.Routes.Length
             )
                 Error("Choice labels must be unique.");
-            if (Data == null && (row.InferenceSettings != null || row.BoundArguments != null)) Error("Inference bindings require typed workflow data.");
+            if (Data == null && (row.InferenceSettings != null || row.BoundArguments != null || row.ToolArguments != null)) Error("Inference bindings require typed workflow data.");
             if (Data == null && row.Kind == "Condition" && row.Id == Start)
                 Error("Condition requires an upstream value.");
             var extension = catalog.Activities.GetValueOrDefault(row.Kind);

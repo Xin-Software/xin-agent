@@ -59,7 +59,7 @@ public abstract class CallableModelActivity : ModuleActivity
                     AIFunctionFactory.CreateDeclaration(
                         target.Name,
                         target.Description,
-                        ModelParameters(target.Input, row.BoundArguments),
+                        ModelParameters(target.Input, row.ArgumentsFor(grant)),
                         JsonSerializer.SerializeToElement(target.Output.Schema())
                     )
                 );
@@ -119,6 +119,8 @@ public abstract class CallableModelActivity : ModuleActivity
             await Follow(c, row, text, ["done"]);
             return;
         }
+        if (row.Kind == "Inference" && pending.Length > 1 && catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(run)))
+            throw new InvalidDataException("inference_requires_single_call");
         if (checkpoint != null)
             catalog.Secrets.Reject(checkpoint);
         if (checkpoint != null && System.Text.Encoding.UTF8.GetByteCount(checkpoint) > 65536)
@@ -132,14 +134,16 @@ public abstract class CallableModelActivity : ModuleActivity
                 )
                     throw new InvalidDataException("unexpected_tool_call");
                 var args = JsonSerializer.SerializeToElement(call.Arguments);
-                if (row.BoundArguments != null)
+                if (row.ArgumentsFor(target.Binding) is { } bound)
                 {
                     var db = c.GetRequiredService<IBlockState>();
                     var typed = new TypedWorkflow(catalog.DesignFor(db.BlockVersion(run))!, catalog);
                     var values = db.BlockValues(run);
                     var fields = args.Deserialize<Dictionary<string, JsonElement>>() ?? throw new InvalidDataException("invalid_tool_arguments");
-                    foreach (var (key, binding) in row.BoundArguments)
-                        if (!fields.TryAdd(key, typed.Resolve(binding, values))) throw new InvalidDataException("workflow_bound_argument");
+                    if (bound.Keys.Any(fields.ContainsKey))
+                        throw new InvalidDataException("workflow_bound_argument");
+                    foreach (var (key, binding) in bound)
+                        fields.Add(key, typed.Resolve(binding, values));
                     args = JsonSerializer.SerializeToElement(fields);
                 }
                 return new WorkflowCall(
@@ -189,6 +193,19 @@ public abstract class CallableModelActivity : ModuleActivity
                 throw new InvalidDataException("workflow_tool_failed");
             if (row.Kind == "Inference")
             {
+                var catalog = c.GetRequiredService<Catalog>();
+                if (catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
+                {
+                    if (receipts is not [var receipt] || !catalog.TryCallable(receipt.Binding, out var target))
+                        throw new InvalidDataException("invalid_inference_receipt");
+                    var value = JsonSerializer.SerializeToElement(target.Output.Decode(receipt.Output!));
+                    var response = row.ResponseSchema == null
+                        ? value.ValueKind == JsonValueKind.String ? value.GetString()! : throw new InvalidDataException("expected_string_response")
+                        : value.GetRawText();
+                    c.GetRequiredService<WorkflowModel>().ValidateResult(row, response);
+                    await Follow(c, row, response, ["done"]);
+                    return;
+                }
                 var output =
                     receipts.Count == 1
                         ? receipts[0].Output!
@@ -220,7 +237,7 @@ public abstract class CallableModelActivity : ModuleActivity
                 && !c.CancellationToken.IsCancellationRequested
             )
         {
-            await Fail(c, row, e.GetType().Name);
+            await Fail(c, row, e.GetType().Name, e.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed", e.Data["xin.diagnostic"] as string);
         }
     }
 

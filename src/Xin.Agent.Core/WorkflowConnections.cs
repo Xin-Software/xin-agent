@@ -201,6 +201,7 @@ internal static class WorkflowConnections
                     foreach (var other in parallelRows.Where((_, index) => index != i).SelectMany(r => r))
                     {
                         var bindings = other.Routes.Select(e => e.Return).Append(other.Value).Append(other.Right)
+                            .Concat(other.ToolArguments?.Values.OfType<Dictionary<string, ValueBinding>>().SelectMany(args => args.Values) ?? Enumerable.Empty<ValueBinding>())
                             .Concat(other.BoundArguments?.Values ?? Enumerable.Empty<ValueBinding>())
                             .Concat(other.InferenceSettings?.Values ?? Enumerable.Empty<ValueBinding>());
                         if (WorkflowDesign.Human(other.Kind) && other.Value == null)

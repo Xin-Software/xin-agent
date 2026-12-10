@@ -145,7 +145,7 @@ public class WorkflowBlock : Activity
             )
         {
             await Fail(c, row, graph.Data != null && e.Data.Contains("xin.value") ? e.Message : e.GetType().Name,
-                e.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed");
+                e.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed", e.Data["xin.diagnostic"] as string);
         }
     }
 
@@ -154,7 +154,7 @@ public class WorkflowBlock : Activity
     protected virtual ValueTask<bool> Defer(ActivityExecutionContext context, WorkflowRow row, string input) =>
         ValueTask.FromResult(false);
 
-    protected static async ValueTask Fail(ActivityExecutionContext c, WorkflowRow row, string reason, string code = "activity_failed")
+    protected static async ValueTask Fail(ActivityExecutionContext c, WorkflowRow row, string reason, string code = "activity_failed", string? diagnostic = null)
     {
         var run = c.ExecutionRunId();
         var db = c.GetRequiredService<IBlockState>();
@@ -168,7 +168,17 @@ public class WorkflowBlock : Activity
         );
         if (row.Routes.Any(r => r.Id == "failed") && (graph.Data == null || reason is not ("child_cancelled" or "child_interrupted" or "child_uncertain")) && !c.GetRequiredService<IRunDispatch>().IsCancelling(run) && !c.GetRequiredService<IRunDispatch>().Ambiguous(run))
         {
-            var error = graph.Data == null ? "" : JsonSerializer.Serialize(new { code, activityId = row.Id, message = "The activity could not complete." });
+            var message = (diagnostic, code, reason) switch
+            {
+                ("conversion", _, _) => "The value could not be converted to the requested type.",
+                ("permission", _, _) => "The required resource grant was denied.",
+                ("tool_output", _, _) => "The tool returned a value incompatible with its output contract.",
+                (_, "contract_invalid", _) => "A value did not satisfy its declared contract.",
+                (_, "child_failed", _) => "The callable workflow failed or returned an invalid result.",
+                (_, _, "approval_denied") => "The required tool approval was denied.",
+                _ => "The activity could not complete."
+            };
+            var error = graph.Data == null ? "" : JsonSerializer.Serialize(new { code, activityId = row.Id, message });
             await Follow(c, row, error, ["failed"]);
         }
         else
@@ -220,7 +230,7 @@ public class WorkflowBlock : Activity
         catch (Exception error) when (error is not OperationCanceledException && !c.CancellationToken.IsCancellationRequested &&
             c.GetRequiredService<Catalog>().UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
         {
-            await Fail(c, row, error.GetType().Name, error.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed");
+            await Fail(c, row, error.GetType().Name, error.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed", error.Data["xin.diagnostic"] as string);
         }
     }
 

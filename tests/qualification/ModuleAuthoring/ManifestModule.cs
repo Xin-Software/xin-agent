@@ -79,7 +79,17 @@ public sealed class UnsupportedDate : ModuleActivity<DateTime, bool>
         ValueTask.FromResult((true, "Done"));
 }
 
-internal sealed class ManifestModule(bool grant, bool unsupported = false) : IXinModule, IConfigurableModule
+public sealed record ValidatedLabel([property: MinLength(2)] string Label);
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class CheckLabel : ModuleActivity<ValidatedLabel, bool>
+{
+    protected override ValueTask<(bool Result, string Outcome)> Evaluate(ActivityExecutionContext context, ValidatedLabel input) =>
+        ValueTask.FromResult((true, "Done"));
+}
+
+internal sealed class ManifestModule(bool grant, bool unsupported = false, bool unsupportedAttribute = false) : IXinModule, IConfigurableModule
 {
     public string Section => "manifest";
     public IReadOnlyDictionary<string, ModuleSetting> Settings { get; } = new Dictionary<string, ModuleSetting>
@@ -95,6 +105,7 @@ internal sealed class ManifestModule(bool grant, bool unsupported = false) : IXi
 
     public void RegisterActivities(Elsa.Features.Services.IModule elsa)
     {
+        if (unsupportedAttribute) elsa.AddAuthorableActivity<CheckLabel>();
         if (unsupported) elsa.AddAuthorableActivity<UnsupportedDate>();
         elsa.AddAuthorableActivity<PositiveCount>();
         elsa.AddAuthorableActivity<CountFindings>();

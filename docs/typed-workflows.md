@@ -117,7 +117,40 @@ Agent and Inference accept an optional `inferenceSettings` map keyed by `provide
 
 A typed human activity accepts its question through `value`. Literal, reference, template and string-producing conversion modes all resolve before the question and bookmark are staged. The existing text field also accepts a template. Entry human activities retain their admission semantics. Confirmation produces a Boolean and routes through approve or reject. An already pending question retains its rendered text.
 
-An Agent exposing one callable with object arguments can set `boundArguments` to a map of property names and workflow bindings. The model sees the remaining properties. A model call that supplies a bound key fails before child admission. The server resolves the workflow bindings, combines the fields and validates the complete callable input. The child receives those values within its existing resource scope. The approval example exposes only the wrapper to the model and binds `requireApproval` from a parent session variable. Native tool approval still requires its own platform receipt.
+An Agent or Inference row can declare `toolArguments`, keyed by the exact callable selection from `tools` (including its revision). Each entry maps top-level object properties to ordinary typed bindings. Publication checks every configured entry for availability and type compatibility. A dynamic subset selects which declarations the model sees. The server removes each workflow-owned property from that declaration and its required list. A model call supplying any owned property fails before child admission. The complete object is validated against the original contract. The existing single-tool `boundArguments` spelling remains valid. A row using both spellings is rejected.
+
+Bindings resolve at each proposed invocation, before admission. The resulting child input, pinned binding and call ID persist with the invocation. Consuming its receipt never evaluates its arguments again. Subsequent Agent rounds can make new proposals under the effective selection for that visit. The child receives only its explicit arguments and existing resource scope. Native approvals and resource permissions apply independently.
+
+### Inference with callable tools
+
+Typed Inference performs one provider request. A reply without a function call supplies ordinary text, or one JSON value validated against `responseSchema` when configured. A single callable result supplies the activity output directly. Each configured callable's pinned output schema must be structurally assignable to the Inference output, including nullability. Publication checks the full selectable set. The host decodes a completed receipt using its callable contract, then validates the logical value at the activity boundary. Historical plain text and schema-encoded strings both produce a single string, including text resembling JSON. An application result reporting rejection is a successful value.
+
+If a provider proposes multiple callable invocations in one typed Inference response, the activity fails before admitting any child. Use an Agent when the model should consume one or more receipts and continue. Operational child failure or invalid output can follow the usual failed edge. Cancellation and ambiguous delivery retain their existing safeguards. Historical text-workflow Inference retains its existing single receipt and serialized receipt-list formats. A pre-release typed Inference already suspended with a multi-call batch cannot deliver that batch as a successful scalar on upgrade. Its admitted children are never dispatched again by receipt decoding.
+
+### Final refinement against e328db7
+
+The review confirmed that Inference previously copied receipt wire text into its output and lacked a callable-to-output publication check. Workflow-owned arguments were also shared across an entire row. The changes above reuse the existing callable codec, structural validator, Elsa bookmark and invocation ledger. No database migration is needed.
+
+The closed failure object still contains `code`, `activityId` and `message`. Recognised conversion, tool-output, resource-denial and child failures receive fixed descriptions. Existing codes retain their meaning. Diagnostic text contains no arguments, credentials or provider exception text. Use the authorised run trace for visit evidence. A failure description carries no retry guarantee. Provider outcome uncertainty continues through the existing accounting and recovery path. Richer machine-readable diagnostic fields require a versioned failure contract.
+
+Publish `optional-approval.json` and `collection-review.json` first. The `governed-reviews.json` example uses their revision bindings in both `tools` and `toolArguments`; substitute the published revisions for the two REVISION placeholders before import. In the visual editor the equivalent setup is to select both callables and open each argument ownership panel. Both children receive the trusted approval mode. Only the collection reviewer receives the workflow-selected collection. The model supplies the proposed description and sees only the wrappers.
+
+The final qualification exercises use the simulated provider, real provider protocol adapter, external tools, SQLite and native Elsa workers. They check ordinary and structured responses, receipt decoding, multi-call refusal before dispatch, publication errors, projected model schemas, a dynamic subset, protected-field spoofing, child restart and a single completed underlying tool operation. Chromium exercises both argument ownership panels, a session binding, saved configuration and the server’s incompatible-output finding. The independent module fixture covers nested records, integral bounds, nullable collections, required properties, unsupported schema features and a rejected validation attribute. The native extension still exposes one structured input and one structured result.
+
+Five interleaved clean starts per binary and 15 warm typed tool runs per binary on the same host produced these medians:
+
+| Measurement | Reviewed e328db7 | Final refinement |
+|---|---:|---:|
+| Startup | 1,057 ms | 1,074 ms |
+| RSS at readiness | 125,728 KiB | 126,912 KiB |
+| Validation | 1.73 ms | 1.63 ms |
+| Binding discovery | 1.67 ms | 2.08 ms |
+| Publication | 15.40 ms | 15.45 ms |
+| Complete tool workflow | 51.42 ms | 54.48 ms |
+| Persisted block value | 79 bytes | 79 bytes |
+
+The end-to-end ranges overlapped (47.45–78.57 ms and 50.59–78.93 ms). These single-host observations include concurrent qualification work and do not establish a statistically significant regression. The workload measures deterministic tool execution. Live model latency and high-concurrency callable batches were outside the measurement.
+
 
 ### Failure, comparison and optional data
 
@@ -173,7 +206,7 @@ Measurements used Release builds on the same Linux x64 machine. Five interleaved
 
 Complete-workflow samples ranged from 45.09–69.28 ms on the reviewed build and 47.46–69.22 ms on the refinement. This single-host sample cannot establish a statistically significant performance change. Reproduce the warm measurements by running scripts/measure-types.py on each binary with --repetitions 15. Supply --baseline for the interleaved startup comparison.
 
-Provider qualification used local fixtures. Production provider latency and model quality remain unmeasured. Selected workspaces still use session configuration. Workflow-bound argument projection currently supports one callable object contract per Agent or Inference activity. Optional-data handling uses explicit access, fallback or assertion. General branch-based type narrowing and multiple independent native runtime ports remain outside the supported authoring model.
+Provider qualification used local fixtures. Production provider latency and model quality remain unmeasured. Selected workspaces still use session configuration. Workflow-bound arguments currently target top-level properties of non-null callable object contracts. Native and external tool argument projection is deferred. Optional-data handling uses explicit access, fallback or assertion. General branch-based type narrowing and multiple independent native runtime ports remain outside the supported authoring model.
 
 ## Initial candidate qualification and measurements
 

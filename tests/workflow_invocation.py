@@ -301,6 +301,20 @@ def agent_failures(directory):
             assert api("usage/get", runId=rid)["calls"] == (1 if invalid_output else 2)
             if not invalid_output:
                 assert "child_failed" in result["result"]
+            # A single-turn typed Inference can recover either child failure through an ordinary edge.
+            infer = dict(id="infer", title="Infer", kind="Inference", text="", tools=agent["tools"],
+                         value=dict(kind="literal", value="question"), routes=[
+                             dict(id="done", label="Done", to="$finish", **{"return":dict(kind="literal", value="unexpected")}),
+                             dict(id="failed", label="Failed", to="$finish", **{"return":dict(kind="reference", source="failure.infer.code")})])
+            if invalid_output:
+                infer["responseSchema"] = {"type": "number"}
+            parent_id = "infer-" + child_id
+            publish(api, dict(id=parent_id, title=parent_id, start="infer", rows=[infer],
+                              data=dict(version=2, variables=[], result={"type":"string"})))
+            rid = api("run/submit", workflow=parent_id, idempotencyKey=parent_id)["runId"]
+            assert finish(api, rid)["result"] == "child_failed"
+            assert api("usage/get", runId=rid)["calls"] == 1
+
 
 
 def parallel_and_faults(directory):

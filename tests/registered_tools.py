@@ -63,6 +63,13 @@ class ContextFixture(BaseHTTPRequestHandler):
             choices=[dict(index=0, message=dict(role="assistant", content=json.dumps("routine" if "simple" in str(body["messages"][-1]["content"]) else "complex") if body["model"]=="classifier" else "Recorded"), finish_reason="stop")],
             usage=dict(prompt_tokens=300, completion_tokens=4, total_tokens=304),
         )
+        if body["model"] == "ordinary-json":
+            result["choices"][0]["message"]["content"] = json.dumps("[1,2]")
+        if body["model"] in ("multiple-calls", "unselected-call"):
+            result["choices"][0] = dict(index=0, finish_reason="tool_calls", message=dict(
+                role="assistant", tool_calls=[dict(id=f"call-{n}", type="function", function=dict(
+                    name="raw_tool" if body["model"] == "unselected-call" else body["tools"][0]["function"]["name"],
+                    arguments='{"input":"sample"}')) for n in range(1, 3 if body["model"] == "multiple-calls" else 2)]))
         data = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -98,7 +105,7 @@ def exercise(directory, live_model=None, simulator=None):
                 "\n[limits]\nprovider_timeout_seconds=120\nmax_calls=16\nmax_tool_calls=32\nmax_input_tokens=262144\nmax_output_tokens=16384\nreuse_settled_reservations=true\n"
             )
         file.write(
-            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["workflow/echo-string","workflow/echo-int","workflow/echo-bool","workflow/echo-array","workflow/echo-null","workflow/echo-object","workflow/echo-legacy","tool/optional_summary","tool/invalid_review","workflow/review-with-approval","tool/review_summary","tool/review_changes", "tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
+            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["workflow/collection-review","workflow/echo-string","workflow/echo-int","workflow/echo-bool","workflow/echo-array","workflow/echo-null","workflow/echo-object","workflow/echo-legacy","tool/optional_summary","tool/invalid_review","workflow/review-with-approval","tool/review_summary","tool/review_changes", "tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
         )
     operator = secrets.token_hex(32)
     runner = secrets.token_hex(32)
@@ -411,7 +418,35 @@ def exercise(directory, live_model=None, simulator=None):
             pinned = rpc("workflow/manage/get", id=child["id"])["published"]
             parent["rows"][-1]["tools"] = ["workflow:"+child["id"]+"@"+pinned]
             publish_typed(parent)
-            session = rpc("session/start",workflow=parent["id"])["sessionId"]
+            collection = json.loads((typed_examples / "collection-review.json").read_text())
+            publish_typed(collection)
+            multi = json.loads((typed_examples / "governed-reviews.json").read_text())
+            agent = multi["rows"][-1]
+            pins = {key: key.replace("REVISION", rpc("workflow/manage/get", id=key.split(":")[1].split("@")[0])["published"]) for key in agent["tools"]}
+            agent["tools"] = list(pins.values())
+            agent["toolArguments"] = {pins[key]: args for key, args in agent["toolArguments"].items()}
+            invalid = json.loads(json.dumps(multi))
+            invalid["id"] = "invalid-owned-argument"
+            invalid["rows"][-1]["toolArguments"][agent["tools"][1]]["collection"] = {"kind":"literal","value":42}
+            saved = rpc("workflow/manage/save", id=invalid["id"], revision=0, design=invalid)
+            assert any("collection" in error for error in rpc("workflow/manage/check", id=invalid["id"], revision=saved["revision"])["errors"])
+            both = json.loads(json.dumps(multi))
+            both["id"] = "both-review-wrappers"
+            both["data"]["variables"][0]["initialValue"] = False
+            publish_typed(both)
+            observed = execute(rpc("session/start", workflow=both["id"])["sessionId"], "proposal")
+            from workflow_invocation import finish
+            assert finish(rpc, observed["runId"])["result"]["accepted"] is True
+            trace = rpc("execution/trace", runId=observed["runId"])
+            attempt = next(e["payload"]["attemptId"] for e in trace if e["type"] == "inference.started")
+            functions = {part["text"]: part["data"]["parameters"] for part in rpc(
+                "execution/model-prompt", runId=observed["runId"], attemptId=attempt) if part["role"] == "tool definition"}
+            assert functions.keys() == {child["id"], collection["id"]}
+            assert all(set(f["properties"]) == set(f["required"]) == {"description"} for f in functions.values())
+            # Restrict this visit to the second wrapper. Only that wrapper binds collection.
+            agent["inferenceSettings"] = {"tools": {"kind": "literal", "value": agent["tools"][1:]}}
+            publish_typed(multi)
+            session = rpc("session/start",workflow=multi["id"])["sessionId"]
             rid = rpc("run/submit",sessionId=session,input={"prompt":"approval"},idempotencyKey="typed-agent-approval")["runId"]
             for _ in range(240):
                 pending = [q for q in rpc("interaction/list",runId=rid) if q["state"]=="pending"]
@@ -419,7 +454,17 @@ def exercise(directory, live_model=None, simulator=None):
                 time.sleep(.05)
             assert pending, rpc("execution/trace",runId=rid)
             assert pending[0]["authority"]=="operator"
-            assert "Approve review of approval?" in json.dumps(pending[0]), pending[0]
+            assert "Review approval in engineering?" in json.dumps(pending[0]), pending[0]
+            child_edge, = rpc("execution/children", runId=rid)
+            assert child_edge["binding"] == agent["tools"][1]
+            attempt = next(event["payload"]["attemptId"] for event in rpc("execution/trace", runId=rid)
+                           if event["type"] == "inference.started")
+            declarations = [part for part in rpc("execution/model-prompt", runId=rid, attemptId=attempt)
+                            if part["role"] == "tool definition"]
+            declaration, = declarations
+            assert declaration["text"] == collection["id"]
+            projected = declaration["data"]["parameters"]
+            assert set(projected["properties"]) == set(projected["required"]) == {"description"}
             restart()
             assert rpc("interaction/list",runId=rid)[0] == pending[0]
             rpc("interaction/respond",interactionId=pending[0]["interactionId"],response="approve",expectedRevision=1,idempotencyKey="approve")
@@ -427,8 +472,19 @@ def exercise(directory, live_model=None, simulator=None):
                 receipt=rpc("run/get",runId=rid)
                 if receipt["state"] in ("completed","failed","uncertain"): break
                 time.sleep(.05)
-            assert receipt["result"] == {"accepted":True,"summary":"approval","findings":[]}, (receipt,rpc("execution/trace",runId=rid))
+            assert receipt["result"] == {"accepted":True,"summary":"engineering: approval","findings":[]}, (receipt,rpc("execution/trace",runId=rid))
 
+            recovered_edge, = rpc("execution/children", runId=rid)
+            assert (recovered_edge["child"], recovered_edge["binding"], recovered_edge["key"]) == (
+                child_edge["child"], child_edge["binding"], child_edge["key"])
+            effects = rpc("execution/trace", runId=child_edge["child"])
+            assert sum(e["type"] == "tool.completed" for e in effects) == 1
+            spoof = json.loads(json.dumps(multi))
+            spoof["id"] = "reject-collection-override"
+            spoof["rows"][-1]["value"] = {"kind":"literal","value":json.dumps({"description":"proposal","collection":"other"})}
+            publish_typed(spoof)
+            refused = execute(rpc("session/start", workflow=spoof["id"])["sessionId"], "override")
+            assert refused["state"] == "failed" and not rpc("execution/children", runId=refused["runId"])
             bypass = json.loads(json.dumps(parent))
             bypass["id"] = "approval-optional-off"
             bypass["data"]["variables"][0]["initialValue"] = False
@@ -548,6 +604,8 @@ def exercise(directory, live_model=None, simulator=None):
                 graph["id"] = caller
                 row = graph["rows"][1]
                 row["configuration"]["tool"] = "invalid_review"
+                if caller == "typed-direct":
+                    row["routes"][1]["return"]["value"] += " {{failure.review.message}}"
                 if caller.endswith("agent"):
                     row.update(
                         kind="Agent",
@@ -580,7 +638,7 @@ def exercise(directory, live_model=None, simulator=None):
                 if caller == "typed-direct":
                     assert (
                         failed["state"] == "completed"
-                        and failed["result"] == "Review failed at review (contract_invalid)."
+                        and failed["result"] == "Review failed at review (contract_invalid). The tool returned a value incompatible with its output contract."
                     ), failed
         if not live_model:
             cases = [
@@ -684,6 +742,39 @@ def exercise(directory, live_model=None, simulator=None):
                     and type(result["result"]) is type(value)
                     and result["result"] == value
                 ), (suffix, result)
+                infer = dict(id="infer-" + suffix, title="Single-turn callable", start="infer",
+                    data=dict(version=2, variables=[], result=schema), rows=[dict(id="infer",
+                    title="Infer", kind="Inference", text="", tools=[target], model="default",
+                    value={"kind":"literal", "value":value if suffix in ("string", "legacy") else value["input"] if suffix == "object" else json.dumps(envelope)},
+                    routes=[dict(id="done", label="Done", to="$finish")])])
+                if suffix != "string":
+                    infer["rows"][0]["responseSchema"] = schema
+                publish_typed(infer)
+                rid = rpc("run/submit", workflow=infer["id"], idempotencyKey="infer-roundtrip-" + suffix)["runId"]
+                result = finish(rpc, rid)
+                assert type(result["result"]) is type(value) and result["result"] == value, (suffix, result)
+                if suffix == "string" and simulator is not None:
+                    for model, expected in [("ordinary-text", "Recorded"), ("ordinary-json", "[1,2]"), ("multiple-calls", "failed"), ("unselected-call", "failed")]:
+                        probe = json.loads(json.dumps(infer))
+                        probe["id"] = model
+                        node = probe["rows"][0]
+                        node.update(provider="local", model=model)
+                        if model == "ordinary-json":
+                            node["responseSchema"] = {"type":"string"}
+                        node["routes"].append(dict(id="failed", label="Failed", to="$finish",
+                            **{"return":{"kind":"literal","value":"failed"}}))
+                        publish_typed(probe)
+                        rid = rpc("run/submit", workflow=model, idempotencyKey=model)["runId"]
+                        assert finish(rpc, rid)["result"] == expected
+                        assert not rpc("execution/children", runId=rid)
+                        assert simulator.models[-1] == model
+                if suffix == "object":
+                    invalid = json.loads(json.dumps(infer))
+                    invalid["id"] = "incompatible-inference"
+                    invalid["rows"][0]["responseSchema"] = invalid["data"]["result"] = {"type": "boolean"}
+                    revision = rpc("workflow/manage/save", id=invalid["id"], revision=0, design=invalid)["revision"]
+                    assert any("incompatible with the Inference" in issue for issue in rpc(
+                        "workflow/manage/check", id=invalid["id"], revision=revision)["errors"])
                 if suffix in ("string", "int"):
                     old = dict(
                         id="old-agent-" + suffix,

@@ -23,7 +23,7 @@ public sealed partial class RunStore
             var active = Catalog.CurrentBlock.Value;
             if (!InvocationPolicyCurrent(run) || !Catalog.Permits(owner, key) || Scope(run, "") is { } admitted && !admitted.Contains(key) ||
                 active?.Run == run && Scope(run, active.Value.Block) is { } local && !local.Contains(key))
-                throw new InvalidOperationException("resource_grant_denied");
+                throw new InvalidOperationException("resource_grant_denied") { Data = { ["xin.diagnostic"] = "permission" } };
         }
     }
 

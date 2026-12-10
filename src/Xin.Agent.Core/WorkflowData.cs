@@ -151,10 +151,17 @@ public sealed record ValueBinding(string Kind,
         return JsonSerializer.SerializeToElement(result.Append(template, offset, template.Length - offset).ToString());
     }
 
+    private static InvalidDataException ConversionError(string message)
+    {
+        var error = ValueSchema.Error("conversion", message);
+        error.Data["xin.diagnostic"] = "conversion";
+        return error;
+    }
+
     private static JsonElement ParseText(JsonElement text)
     {
         try { return JsonSerializer.Deserialize<JsonElement>(text.GetString()!); }
-        catch (JsonException) { throw ValueSchema.Error("conversion", "Text is not a valid JSON value."); }
+        catch (JsonException) { throw ConversionError("Text is not a valid JSON value."); }
     }
 
     private JsonElement ConvertNumber(JsonElement value)
@@ -167,7 +174,7 @@ public sealed record ValueBinding(string Kind,
                 "ceiling" => decimal.Ceiling(numberValue),
                 "truncate" => decimal.Truncate(numberValue),
                 "exact" when decimal.Truncate(numberValue) == numberValue => numberValue,
-                _ => throw ValueSchema.Error("conversion", "Number cannot be converted exactly to integer.")
+                _ => throw ConversionError("Number cannot be converted exactly to integer.")
             });
         }
         if (value.ValueKind == JsonValueKind.String)
@@ -180,7 +187,7 @@ public sealed record ValueBinding(string Kind,
             }
             catch (Exception e) when (e is InvalidDataException or JsonException) { }
         }
-        throw ValueSchema.Error("conversion", $"Cannot convert text to {To}.");
+        throw ConversionError($"Cannot convert text to {To}.");
     }
 }
 
@@ -327,16 +334,24 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         var output = Output(row);
         if (new[] { row.Provider, row.Model, row.ReasoningEffort }.Any(s => s != null && WorkflowDesign.Binding.IsMatch(s)))
             throw new InvalidDataException("Use an inferenceSettings binding for a dynamic provider, model or reasoning effort.");
-        if (row.BoundArguments != null)
+        if (row.BoundArguments != null && (row.Tools is not [_] || row.ToolArguments != null))
+            throw new InvalidDataException("Legacy boundArguments requires one tool. Use toolArguments for per-tool bindings.");
+        if (row.ToolArguments != null && row.ToolArguments.Any(pair => pair.Value == null || !(row.Tools ?? []).Contains(pair.Key)))
+            throw new InvalidDataException("Bound arguments must identify a configured tool revision.");
+        foreach (var tool in row.Tools ?? [])
         {
-            if (row.Kind is not ("Agent" or "Inference") || row.Tools is not [var callableKey] || !catalog.TryCallable(callableKey, out var callable) || !callable.Input.ObjectParameters())
-                throw new InvalidDataException("Workflow-bound arguments require one selected callable object contract.");
+            catalog.TryCallable(tool, out var callable);
+            if (row.Kind == "Inference" && callable != null && !ValueSchema.Compile(JsonSerializer.SerializeToElement(callable.Output.Schema())).AssignableTo(output))
+                throw new InvalidDataException($"Callable {callable.Name} output is incompatible with the Inference response contract.");
+            if (row.ArgumentsFor(tool) is not { } bound) continue;
+            if (row.Kind is not ("Agent" or "Inference") || callable == null || !callable.Input.ObjectParameters())
+                throw new InvalidDataException("Workflow-bound arguments require a callable object contract.");
             var parameters = ValueSchema.Compile(callable.Input.ToolParameters());
             if (parameters.Document.TryGetProperty("enum", out _)) throw new InvalidDataException("Cannot project enumerated objects.");
-            foreach (var (key, binding) in row.BoundArguments)
+            foreach (var (key, binding) in bound)
             {
                 var property = parameters.Property(key, false) ?? throw new InvalidDataException("Unknown bound callable property.");
-                (binding ?? throw new InvalidDataException("Missing callable binding.")).Check(property, Binding, "tool." + key);
+                (binding ?? throw new InvalidDataException("Missing callable binding.")).Check(property, Binding, tool + "." + key);
             }
         }
         foreach (var (name, binding) in row.InferenceSettings ?? [])
