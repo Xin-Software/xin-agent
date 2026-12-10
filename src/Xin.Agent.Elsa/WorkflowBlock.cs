@@ -38,7 +38,16 @@ public class WorkflowBlock : Activity
                 await c.CompleteActivityWithOutcomesAsync("blocked");
                 return;
             }
-            string Input(string text) => Expand(text, values, row.Id);
+            var expanded = new Dictionary<string, string>(StringComparer.Ordinal);
+            string Input(string text)
+            {
+                if (expanded.TryGetValue(text, out var previous)) return previous;
+                var value = Expand(text, values, row.Id);
+                if (text == row.Text) db.VisitInput(c.Id, "input", value);
+                if (row.Kind == "Condition" && text == (row.Operand ?? "")) db.VisitInput(c.Id, "operand", value);
+                expanded[text] = value;
+                return value;
+            }
             var descriptor = c.GetRequiredService<Catalog>().Activities[row.Kind];
             if (!c.GetRequiredService<Catalog>().Grants(descriptor)) throw new InvalidOperationException("activity_grant_denied");
             if (descriptor.GrantType != null)
@@ -222,6 +231,8 @@ public class WorkflowBlock : Activity
                     "input" => "input." + block,
                     _ => id,
                 };
+                if (id == "vars" && field.StartsWith("session.", StringComparison.Ordinal))
+                    return values.GetValueOrDefault(key, "");
                 if (!values.TryGetValue(key, out var v))
                     throw new InvalidDataException("missing_input_" + key);
                 if (id is "vars" or "input" || field is "" or "result" or "answer")

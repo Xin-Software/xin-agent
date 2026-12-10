@@ -37,8 +37,31 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         }
         var effort = disableReasoningWithTools && options.Tools is { Count: > 0 } ? "none" : reasoning;
         if (effort != null) options.Reasoning = new() { Effort = Enum.Parse<ReasoningEffort>(effort, true) };
+        var prompt = new List<PromptPart>();
+        if (options.Instructions != null) prompt.Add(new("instructions", options.Instructions));
+        foreach (var message in history)
+            foreach (var part in message.Contents)
+            {
+                switch (part)
+                {
+                    case TextContent text:
+                        prompt.Add(new(message.Role.Value, text.Text));
+                        break;
+                    case FunctionCallContent call:
+                        prompt.Add(new(message.Role.Value, "Tool call", JsonSerializer.SerializeToElement(new { call.CallId, call.Name, call.Arguments })));
+                        break;
+                    case FunctionResultContent result:
+                        prompt.Add(new(message.Role.Value, "Tool result", JsonSerializer.SerializeToElement(new { result.CallId, result.Result })));
+                        break;
+                    default:
+                        prompt.Add(new(message.Role.Value, $"[{part.GetType().Name} omitted]"));
+                        break;
+                }
+            }
+        foreach (var tool in options.Tools?.OfType<AIFunctionDeclaration>() ?? [])
+            prompt.Add(new("tool definition", tool.Name, JsonSerializer.SerializeToElement(new { tool.Description, parameters = tool.JsonSchema })));
         string attempt;
-        try { attempt = store.Reserve(run, inputCap, outputCap, requestBytes); }
+        try { attempt = store.Reserve(run, inputCap, outputCap, requestBytes, prompt); }
         catch (InvalidOperationException ex)
         {
             store.SetReason(run, ex.Message is "provider_call_limit" or "input_budget_limit" or "output_budget_limit" or "usage_uncertain" ? ex.Message : "budget_exhausted");

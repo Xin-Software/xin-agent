@@ -209,6 +209,61 @@ def exercise(state):
             )
             == 2
         )
+        # Each admission snapshots its session. Only successful completion commits staged values.
+        counter = dict(id="session-counter", title="Session counter", start="message", rows=[
+            row("message", "Text input", "Turn", [route("done", "Done", "count")]),
+            dict(row("count", "Set variable", "1", [route("done", "Done", "decide")]),
+                 variable="counter", variableScope="session", op="add"),
+            row("decide", "Choice", "Count {{vars.session.counter}}", [
+                route("ok", "Keep", "$finish", "{{vars.session.counter}}"),
+                route("bad", "Fail", "bad")]),
+            dict(row("bad", "Set variable", "invalid", [route("done", "Done", "$finish")]),
+                 variable="counter", op="add"),
+        ])
+        saved = op("workflow/manage/save", id=counter["id"], revision=0, design=counter)
+        op("workflow/manage/publish", id=counter["id"], revision=saved["revision"])
+        sid = run("session/start", workflow=counter["id"])["sessionId"]
+
+        def counter_turn(session_id, key, number, action, restart=False):
+            nonlocal op, run, proc
+            submission = dict(sessionId=session_id, input={"prompt": "Count"}, idempotencyKey=key)
+            rid = run("run/submit", **submission)["runId"]
+            for _ in range(150):
+                pending = next((q for q in run("interaction/list", runId=rid) if q["state"] == "pending"), None)
+                if pending:
+                    break
+                time.sleep(.05)
+            assert pending and pending["description"] == f"Count {number}", pending
+            if restart:
+                for ws in sockets:
+                    ws.close()
+                sockets.clear()
+                proc.terminate()
+                proc.wait(timeout=20)
+                proc = start()
+                op, run = connect(operator), connect(runner)
+            if action == "cancel":
+                run("run/cancel", runId=rid)
+            else:
+                run("interaction/respond", interactionId=pending["interactionId"], expectedRevision=1,
+                    response=action, idempotencyKey=key + "-response")
+            expected = {"Keep": "completed", "Fail": "failed", "cancel": "cancelled"}[action]
+            for _ in range(150):
+                final = run("run/get", runId=rid)
+                if final["state"] == expected:
+                    break
+                time.sleep(.05)
+            assert final["state"] == expected, final
+            if action == "Keep":
+                assert final["result"] == str(number), final
+                assert run("run/submit", **submission)["runId"] == rid
+
+        counter_turn(sid, "count-one", 1, "Keep", restart=True)
+        counter_turn(sid, "count-fail", 2, "Fail")
+        counter_turn(sid, "count-cancel", 2, "cancel")
+        counter_turn(sid, "count-two", 2, "Keep")
+        other_session = run("session/start", workflow=counter["id"])["sessionId"]
+        counter_turn(other_session, "independent-count", 1, "Keep")
         # Both branches suspend independently. Only the join can produce a reply.
         parallel = dict(
             id="parallel-check",
@@ -230,12 +285,26 @@ def exercise(state):
                 row("right", "Text input", "Code?", [route("done", "Done", "combine")]),
                 row(
                     "combine",
-                    "Inference",
+                    "Coalesce",
                     "{{left.answer}} + {{right.answer}}",
-                    [route("done", "Done", "$finish", "{{combine.result}}")],
+                    [route("done", "Done", "reply")],
+                ),
+                row(
+                    "reply",
+                    "Inference",
+                    "{{input}}",
+                    [route("done", "Done", "$finish")],
                 ),
             ],
         )
+        invalid_join = dict(parallel, id="ambiguous-combine", rows=[
+            *parallel["rows"][:3],
+            dict(parallel["rows"][3], text="{{input}} + {{right.answer}}"),
+            parallel["rows"][4],
+        ])
+        invalid_draft = op("workflow/manage/save", id=invalid_join["id"], revision=0, design=invalid_join)
+        errors = op("workflow/manage/check", id=invalid_join["id"], revision=invalid_draft["revision"])["errors"]
+        assert any("two distinct named bindings" in message for message in errors), errors
         key = parallel["id"]
         d = op("workflow/manage/save", id=key, revision=0, design=parallel)
         live = op("workflow/manage/publish", id=key, revision=d["revision"])
@@ -280,7 +349,7 @@ def exercise(state):
                     op="add",
                 ),
                 parallel["rows"][2],
-                parallel["rows"][3],
+                *parallel["rows"][3:],
             ],
         )
         d = op("workflow/manage/save", id=failing["id"], revision=0, design=failing)

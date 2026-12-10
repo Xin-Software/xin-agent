@@ -26,9 +26,9 @@
           <nav aria-label="Workspace">
             {{ if .ID }}
               <a
-                href="{{ .Base }}/conversations"
-                {{ if eq .Area "Conversations" }}aria-current="page"{{ end }}
-                ><span aria-hidden="true">◫</span>Conversations</a
+                href="{{ .Base }}/sessions"
+                {{ if eq .Area "Sessions" }}aria-current="page"{{ end }}
+                ><span aria-hidden="true">◫</span>Sessions</a
               ><a
                 href="{{ .Base }}/workflows"
                 {{ if eq .Area "Workflows" }}aria-current="page"{{ end }}
@@ -114,8 +114,8 @@
     {{ else if .Connected }}
       {{ if eq .Area "Workflows" }}
         {{ template "workflows" . }}
-      {{ else if eq .Area "Conversations" }}
-        {{ template "conversations" . }}
+      {{ else if eq .Area "Sessions" }}
+        {{ template "sessions" . }}
       {{ else if eq .Area "Executions" }}
         {{ template "executions" . }}
       {{ else if eq .Area "Interactions" }}
@@ -316,7 +316,7 @@
           >
             {{ template "csrf" $ }}<strong>{{ .name }}</strong
             ><input type="hidden" name="workflow" value="{{ .name }}" /><button>
-              Start conversation
+              Start session
             </button>
           </form>
         {{ else }}

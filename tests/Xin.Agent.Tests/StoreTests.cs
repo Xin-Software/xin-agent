@@ -20,6 +20,26 @@ public sealed class StoreTests : IDisposable
     private Run Admit(string key = "test") => store.Admit("owner", new Submission("echo", "xin-echo-v1", "hello", key, null, key));
 
     [Fact]
+    public void ModelPromptsPreserveTextAndEnforceRunOwnership()
+    {
+        var run = Admit().RunId;
+        store.Next();
+        store.Catalog.Secrets.Register("private-key");
+        store.Catalog.Secrets.Register("key-with-\"-quote");
+        const string prompt = "\nRead <example> & respond.\n  Keep whitespace.";
+        var attempt = store.Accounting.Reserve(run, 50, 15, 100, [new("system", "Use private-key"), new("user", prompt),
+            new("tool", "Tool result", JsonSerializer.SerializeToElement(new { result = "key-with-\"-quote" }))]);
+        var parts = JsonSerializer.SerializeToElement(store.ModelPrompt("owner", run, attempt));
+        Assert.Equal("Use [redacted]", parts[0].GetProperty("text").GetString());
+        Assert.Equal(prompt, parts[1].GetProperty("text").GetString());
+        Assert.Equal("[redacted]", parts[2].GetProperty("data").GetProperty("result").GetString());
+        Assert.Throws<ApiError>(() => store.ModelPrompt("other", run, attempt));
+        Assert.Throws<ApiError>(() => store.ModelCalls("other", run));
+        Assert.Throws<ApiError>(() => store.ModelPrompt("owner", Admit("other").RunId, attempt));
+        Assert.DoesNotContain("example", JsonSerializer.Serialize(store.Events("owner", run, 0)));
+    }
+
+    [Fact]
     public void PublishRollsBackHistoryWhenDraftRevisionChanged()
     {
         var definitions = store.Definitions;

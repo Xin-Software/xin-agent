@@ -26,6 +26,22 @@ public sealed partial class RunStore
             return 0;
         });
 
+    public string AssignSessionVariable(string run, string visit, string name, string value, bool add) => writer.Write(() =>
+    {
+        if (writer.Scalar("SELECT output FROM block_visits WHERE run=$0 AND visit=$1", run, visit) is string prior)
+            return prior;
+        var key = "vars.session." + name;
+        if (add)
+        {
+            var current = writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name=$1", run, key) as string ?? "0";
+            value = (decimal.Parse(current, CultureInfo.InvariantCulture) + decimal.Parse(value, CultureInfo.InvariantCulture)).ToString(CultureInfo.InvariantCulture);
+        }
+        value = Catalog.Secrets.Redact(value);
+        writer.Exec("INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)", run, key, value);
+        writer.Exec("UPDATE block_visits SET output=$2 WHERE run=$0 AND visit=$1", run, visit, value);
+        return value;
+    });
+
     public void PutBlockValue(string run, string key, string value) =>
         writer.Write(() =>
             writer.Exec(

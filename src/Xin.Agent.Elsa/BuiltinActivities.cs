@@ -16,7 +16,8 @@ public static class WorkflowActivities
         module.AddWorkflowActivity<ChoiceInput>(new("Choice", ["text"], ["Option A", "Option B"], [], ["answer"], true, true));
         module.AddWorkflowActivity<ConfirmationInput>(new("Confirmation", ["text"], ["approve", "reject"], [], ["answer"], true));
         module.AddWorkflowActivity<ConditionBlock>(new("Condition", ["text", "op", "operand"], ["true", "false"], ["value"], ["result"]));
-        module.AddWorkflowActivity<SetVariableBlock>(new("Set variable", ["text", "op", "variable"], ["done"], [], ["result"]));
+        module.AddWorkflowActivity<SetVariableBlock>(new("Set variable", ["text", "op", "variable", "variableScope"], ["done"], [], ["result"]));
+        module.AddWorkflowActivity<CoalesceBlock>(new("Coalesce", ["text"], ["done"], ["values"], ["result"]));
         module.AddWorkflowActivity<ParallelBlock>(new("Parallel", [], ["Branch A", "Branch B"], [], [], false, true));
     }
 }
@@ -62,10 +63,22 @@ public sealed class SetVariableBlock : WorkflowBlock
     {
         var key = "vars." + row.Variable;
         var output = expand(row.Text);
+        if (row.VariableScope == "session")
+        {
+            var staged = context.GetRequiredService<IBlockState>().AssignSessionVariable(context.ExecutionRunId(), context.Id, row.Variable!, output, row.Op == "add");
+            return (staged, ["done"]);
+        }
         if (row.Op == "add") output = (Number(values.GetValueOrDefault(key, "0")) + Number(output)).ToString(CultureInfo.InvariantCulture);
         context.GetRequiredService<IBlockState>().PutBlockValue(context.ExecutionRunId(), key, output);
         return (output, ["done"]);
     }
+}
+
+[Activity("Xin")]
+public sealed class CoalesceBlock : ModuleActivity
+{
+    public override ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input) =>
+        ValueTask.FromResult((input, "done"));
 }
 
 [Activity("Xin")]

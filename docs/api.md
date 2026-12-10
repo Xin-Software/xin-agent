@@ -10,7 +10,9 @@ Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native
 |---|---|---|
 | initialize | {} | Version, feature and capacity information |
 | workflow/manage/{action} | Operator-only management request, described below | Draft, catalog, validation or publication result |
-| execution/blocks | runId | Block titles, visit numbers and recorded outputs for an owned run |
+| execution/model-calls | runId | Ordered attempts for this owned run with block, visit number and prompt availability |
+| execution/model-prompt | runId, attemptId | Ordered request instructions, message parts and tool definitions for one recorded attempt |
+| execution/blocks | runId | Per-visit titles, resolved input and comparison operand where evaluated, and recorded output for an owned run |
 | workflow/list, run/list | {} | Bounded collection |
 | workflow/default | workflow or {} to clear | Saved preference |
 | session/start | Optional workflow | New session or selectionRequired with choices |
@@ -93,6 +95,8 @@ An operator can request upstream cancellation at POST /v1/runs/{id}/external/can
 
 workflow/list and initialize include modelProfiles for each workflow. session/start and REST POST /v1/sessions accept an optional modelProfile alias. Session responses include the pinned modelProfile metadata, or null for a workflow-managed model. Model IDs and profile revisions are safe to display. Credentials stay on the server.
 
+Authored `Set variable` rows accept `variableScope` of `run` (default) or `session`. The descriptor advertises the field when supported. Use `{{vars.counter}}` for a run variable and `{{vars.session.counter}}` for a session variable declared by a session-scoped assignment in the workflow. Session values are text. Before the first assignment, reading returns empty text and numeric addition starts at zero. Within a turn, assignments are immediately visible. Successful run completion atomically commits the values with the session revision. Runs without a session, including child invocations, have private values for the duration of that run.
+
 session/transcript accepts sessionId and returns the most recent 16 turns in chronological order, scoped to their owner. Each turn contains runId, prompt, result, state and up to 32 tool/interaction activity labels. session/attach accepts sessionId, name and text for a workspace-agent session. Attachments are bounded to 32 files and 8 KiB per file; identical content can be submitted again. These RPC methods expose private session data and require the owning principal.
 
 ### Workflow management
@@ -120,3 +124,5 @@ RPC `execution/children` takes `runId`. REST provides `GET /v1/runs/{id}/childre
 Named connections appear as granted `provider` resources. `models/list` takes a `provider` connection name. REST provides `GET /v1/models/{provider}?refresh=true` for explicit refresh. Both return the connection name, status and model list. A successful empty list or incomplete capability metadata permits manual model entry.
 
 When `initialize.features` contains `execution-topology`, call `execution/topology` with an owned `runId` to inspect the pinned revision's entry, activities and named route destinations. The result contains `workflowVersion` and `design`. Native definitions without an authoring projection return a null design. This read operation omits activity configuration, prompts, route values and resource grants.
+
+Servers advertising `model-prompts` persist model request content atomically with the attempt reservation. Each part has a role, text, and optional structured data. Known credentials are redacted. Transport headers, opaque provider metadata and hidden reasoning are excluded. Old attempts have no prompt snapshot. Content is available through owner-scoped inspection, separate from replay, streaming and telemetry.

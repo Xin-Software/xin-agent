@@ -38,15 +38,19 @@ The top bar identifies the server and active authority. **Open workspace** switc
 3. Choose **Save draft** and **Validate**. Selecting a validation message for a block opens its properties. **Test** creates a session pinned to a saved draft. Sending input can call real providers or tools.
 4. Choose **Publish** and confirm. Published revisions are immutable. Existing executions retain their pins. **History** lets you inspect and restore an older projection as a draft.
 
+Use **Variables** in the workflow toolbar to see existing assignments or add a named value. For example, add `topic` with the value `deployment`, connect the new **Set topic** block before an Agent, and choose `{{vars.topic}}` under **Insert binding** in its prompt. For a numeric counter, open **Variables → counter → Add increment block** and connect the block on the route where the counter should advance. **Amount to add** defaults to `1`. **Run** scope is the default. A run-scoped value must be assigned before it is read. For a counter that persists between messages, set the increment block’s **Scope** to **Session**, use **Add to current value** with amount `1`, and select `{{vars.session.counter}}` in downstream blocks. An unset session variable reads as empty text and its first increment starts from zero. A **Set value** block overwrites the counter every time it runs, so a counter starting at zero needs only the increment block. A successful turn commits the new value. A suspended turn retains its staged value across restart, and a cancelled or failed turn leaves the previous committed value intact. Each session is independent. Standalone and child executions get private values lasting only for that execution.
+
+To send several values to one activity, add **Coalesce** from the palette. Under **Combined output**, use **Insert binding** to select named block outputs or workflow variables. For example, combine a message and counter on separate lines, then connect **done** to an Agent that uses `{{input}}`. The result is one text value in template order. Select values available on every execution path that reaches the block. For parallel branches, route both branches to Coalesce before continuing.
+
 Node positions are saved in this browser for this server and workflow. Moving a node changes its layout. Route connections determine execution order. If another editor has saved a newer revision, the server rejects the stale save and your edits stay in the open tab. Compare with the current draft in a second tab before closing it.
 
 ![Graphical editor showing a validated request, condition and approval workflow](docs/workflow-editor.png)
 
-### Conversations and inference
+### Sessions and inference
 
 Choose **Conversational agent** when creating a workflow. Select a provider connection and discover or enter a model. The operator configures the connection on the execution server. In the Agent block you can configure its prompt, conversation history, tools, skills, output fields and inference limits. Provider, model and reasoning fields accept supported workflow bindings. Unknown model capabilities remain labelled unknown. Other templates include **Blank**, **Single inference** and **Independent review**.
 
-In **Conversations**, select the published workflow, create a session and send a message. Open **Session settings** to rename, archive or attach a supported text file to a workspace-enabled session. Reopen the same server and authority to resume the conversation.
+In **Sessions**, select the published workflow, create a session and send a message. Open **Session settings** to rename, archive or attach a supported text file to a workspace-enabled session. Reopen the same server and authority to resume the conversation.
 
 ### Callable workflows
 
@@ -55,6 +59,8 @@ Start with **Callable workflow** and open **Contract**. Set the description, inp
 ### Watch and respond
 
 **Executions** shows run state, pinned revision, block visits, results, usage including child runs, and links to child executions. Select a visited node to inspect its occurrences. The journal provides sequence numbers, timestamps and event details. The graph reads journal pages from its last observed sequence to highlight traversed routes. Use **Next page** to inspect later events in long executions.
+
+Expand an **Activity visit** to see the values used on that visit, including expanded bindings, comparison operands and its output. Under **Model calls**, select **View prompt** to inspect the ordered instructions, messages, tool calls, results and tool definitions passed to the provider adapter for that attempt. Known credentials are redacted. Calls made before prompt recording was available have no historical snapshot. These records retain conversation and tool content in the server database and its backups.
 
 Use **Requests** for the current authority's pending interactions. An execution also shows its own requests and those of its descendants. Confirmations, choices and answers use the server-supplied revision. An operator-only decision requires an explicit unlock. A lost event stream reconnects from its cursor. Reconnection does not resubmit a prompt or a decision.
 

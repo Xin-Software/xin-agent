@@ -31,7 +31,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         db.Open();
         writer = new(db);
         journal = new(writer, Catalog);
-        accounting = new(writer, journal, Limits, InvocationPolicyCurrent);
+        accounting = new(writer, journal, Limits, InvocationPolicyCurrent, Catalog);
         Definitions = new SqliteWorkflowDefinitions(writer);
         var pages = databaseMiB * 1048576L / Convert.ToInt64(writer.Scalar("PRAGMA page_size"));
         if (Convert.ToInt64(writer.Scalar($"PRAGMA max_page_count={pages}")) > pages)
@@ -148,6 +148,8 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         var id = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO runs VALUES($0,$1,$2,$3,$4,$5,'queued',$6,NULL,$7)", id, owner, input.Key,
             input.Workflow, input.Version, input.Prompt, Now(), input.SessionId);
+        if (input.SessionId != null)
+            writer.Exec("INSERT INTO block_values(run,name,value) SELECT $0,name,value FROM session_variables WHERE session=$1", id, input.SessionId);
         if (Catalog.Revision(input.Version)?.Gate is { } gate)
             writer.Exec("INSERT INTO run_gates VALUES($0,$1,$2)", id, gate.Activity, gate.Kind);
         if (Catalog.SubjectGrants(owner) is { } grants) SaveScope(id, "", grants);
@@ -324,10 +326,13 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,'workflow_timeout')", run.RunId);
         }
         if (state == "completed" && run.SessionId != null)
+        {
+            writer.Exec("INSERT OR REPLACE INTO session_variables(session,name,value) SELECT $0,name,value FROM block_values WHERE run=$1 AND name GLOB 'vars.session.*'", run.SessionId, run.RunId);
             writer.Exec("""
                 UPDATE sessions SET revision=revision+1,binding=COALESCE((SELECT binding FROM session_updates WHERE run=$1),binding),
                 checkpoint=COALESCE((SELECT checkpoint FROM session_updates WHERE run=$1),checkpoint) WHERE id=$0
                 """, run.SessionId, run.RunId);
+        }
         if (state != "suspended") writer.Exec("DELETE FROM session_updates WHERE run=$0", run.RunId);
         Change(run.RunId, state, result == null ? null : Catalog.Secrets.Redact(result));
         if (state is "uncertain" or "failed" or "interrupted") CloseInteraction(run.RunId, "invalidated");

@@ -58,7 +58,7 @@ func TestBrowserBoundary(t *testing.T) {
 	}
 }
 func TestUntrustedOutput(t *testing.T) {
-	p := page{Area: "Conversations", Connected: true, Session: M{"workflow": "example", "sessionId": "s"}, Turns: []M{{"result": "<script>alert(1)</script>\n\n[unsafe](javascript:alert(2))", "prompt": "<img src=x onerror=alert(1)>", "runId": "r", "state": "completed"}}}
+	p := page{Area: "Sessions", Connected: true, Session: M{"workflow": "example", "sessionId": "s"}, Turns: []M{{"result": "<script>alert(1)</script>\n\n[unsafe](javascript:alert(2))", "prompt": "<img src=x onerror=alert(1)>", "runId": "r", "state": "completed"}}}
 	w := httptest.NewRecorder()
 	render(w, httptest.NewRequest("GET", "/", nil), p)
 	for _, bad := range []string{"<script>alert", "href=\"javascript:", "<img src=x"} {

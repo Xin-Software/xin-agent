@@ -26,7 +26,7 @@ internal static class WorkflowConnections
         }
         var facts = rows
             .Keys.Concat(
-                graph.Rows.Where(r => r.Kind == "Set variable").Select(r => "vars." + r.Variable)
+                graph.Rows.Where(r => r.Kind == "Set variable").Select(r => r.VariableKey())
             )
             .ToHashSet();
         var before = rows.Keys.ToDictionary(
@@ -84,6 +84,8 @@ internal static class WorkflowConnections
                     groups[join] = incoming;
             }
         }
+        var sessionKeys = graph.Rows.Where(r => r.Kind == "Set variable" && r.VariableScope == "session")
+            .Select(r => r.VariableKey()).ToHashSet();
         bool changed;
         do
         {
@@ -105,11 +107,12 @@ internal static class WorkflowConnections
                         available.UnionWith(common);
                     }
                 }
+                available.UnionWith(sessionKeys);
                 before[row.Id] = available;
                 var produced = available.ToHashSet();
                 produced.Add(row.Id);
                 if (row.Kind == "Set variable")
-                    produced.Add("vars." + row.Variable);
+                    produced.Add(row.VariableKey());
                 if (!produced.SetEquals(after[row.Id]))
                 {
                     after[row.Id] = produced;
