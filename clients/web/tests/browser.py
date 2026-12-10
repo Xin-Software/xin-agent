@@ -205,6 +205,17 @@ def main():
         page.get_by_label("Operator token").fill(operator)
         page.get_by_role("button", name="Unlock operator access").click()
 
+        def create(id, title, template):
+            page.get_by_role("link", name="Create workflow").click()
+            page.get_by_label("Workflow ID").fill(id)
+            page.get_by_label("Title", exact=True).fill(title)
+            page.get_by_label("Template", exact=True).select_option(template)
+            if template == "Conversational agent":
+                page.get_by_label("Provider connection").select_option("testing")
+                page.get_by_label("Model identifier").fill("test-chat")
+            page.get_by_role("button", name="Create draft").click()
+            expect(page.locator("#feedback")).to_contain_text("Saved draft")
+
         if args.tool_package:
             page.get_by_role("link", name="Resources", exact=True).click()
             types = page.get_by_role("navigation", name="Resource types")
@@ -295,20 +306,43 @@ def main():
                 page.screenshot(path=args.screenshots / "registered-tool.png", animations="disabled")
             page.get_by_role("button", name="Run tool test").click()
             expect(page.locator(".turn").last).to_contain_text("median", timeout=15000)
+            page.get_by_role("link", name="Workflows", exact=True).click()
+            create("tool-call-test", "Tool Call test", "Blank")
+            page.get_by_role("button", name="Text input", exact=True).click()
+            page.get_by_label("Prompt or value").fill("Enter the middle value")
+            page.get_by_label("Prompt or value").press("Tab")
+            entry = page.locator(".drawflow-node").filter(has_text="Entry · Text input")
+            binding = "{{" + entry.get_attribute("data-row") + ".result}}"
+            page.get_by_role("button", name="Tool Call", exact=True).click()
+            page.get_by_label("Tool", exact=True).select_option("calculate_statistics")
+            for i, value in enumerate(("2", "3", "10"), 1):
+                page.get_by_role("button", name="Add item", exact=True).click()
+                inp = page.get_by_label(f"values {i}", exact=True)
+                inp.fill(value)
+                inp.press("Tab")
+            page.get_by_role("button", name="Bind values 2", exact=True).click()
+            page.get_by_label("Bind values 2 to", exact=True).select_option(binding)
+            entry.click()
+            page.locator("#inspect summary").filter(has_text="done →").click()
+            page.get_by_label("Destination").select_option(label="Tool Call")
+            page.get_by_role("button", name="Validate", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Validated")
+            page.reload()
+            page.locator(".drawflow-node").filter(has_text="Tool Call").click()
+            expect(page.get_by_label("values 2 binding", exact=True)).to_have_value(binding)
+            page.get_by_role("button", name="Publish", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Published")
+            page.get_by_role("link", name="Sessions", exact=True).click()
+            page.get_by_label("Published workflow").select_option("tool-call-test")
+            page.get_by_role("button", name="New session").click()
+            page.get_by_label("Enter the middle value").fill("6")
+            page.get_by_role("button", name="Send message").click()
+            output = page.locator(".turn").last.locator(".markdown")
+            expect(output).to_be_visible(timeout=15000)
+            assert json.loads(output.inner_text()) == {"mean": 6, "median": 6}
             assert not errors, errors
             print("Browser tool authoring, package import, typed inputs and governed test executions passed.")
             return
-
-        def create(id, title, template):
-            page.get_by_role("link", name="Create workflow").click()
-            page.get_by_label("Workflow ID").fill(id)
-            page.get_by_label("Title", exact=True).fill(title)
-            page.get_by_label("Template", exact=True).select_option(template)
-            if template == "Conversational agent":
-                page.get_by_label("Provider connection").select_option("testing")
-                page.get_by_label("Model identifier").fill("test-chat")
-            page.get_by_role("button", name="Create draft").click()
-            expect(page.locator("#feedback")).to_contain_text("Saved draft")
 
         create("request-review", "Request review", "Human approval")
         expect(page.locator(".drawflow-node")).to_have_count(2)

@@ -76,7 +76,7 @@ In the web client, open **Resources** with operator access. Find the tool and se
 
 ![Testing a registered calculation tool in the web client](../clients/web/docs/registered-tool.png)
 
-In **Workflows**, add **Invoke Tool**, select the calculation tool and fill its inputs or choose a binding. A subsequent block can use `{{calculate.mean}}` if the Invoke Tool block ID is `calculate`. For model-driven use, select the same tool on an ordinary Agent block and choose a provider/model that supports function calls. Select a published callable workflow by its versioned binding when the operation itself needs a durable workflow or human interaction.
+In **Workflows**, choose **Tool Call** from the activity palette, select the calculation tool, and fill the input fields. Use **Bind** beside a field to select an incoming value, block result or variable. To supply the entire input object at once, change **Input source** to **Workflow value**. A subsequent block can use `{{calculate.mean}}` if the Tool Call block ID is `calculate`. For model-driven use, select the same tool on an ordinary Agent block and choose a provider/model that supports function calls. Select a published callable workflow by its versioned binding when the operation itself needs a durable workflow or human interaction.
 
 ## Package and process contract
 
@@ -110,7 +110,7 @@ Grant `tool/run_process`, `process/count` and the relevant workspace separately.
 
 ## Approval, budgets and retention
 
-Set `approval = true` under permissions for operations requiring operator approval. Use Invoke Tool directly, or expose an ordinary callable workflow containing Invoke Tool to an Agent. The workflow suspends at the proposed operation. An operator approves once or rejects. A direct function call without a matching approved proposal fails closed. Approval is bound to the execution, block visit, arguments, tool revision and workspace. A host crash with an unresolved side-effect intent can produce an uncertain outcome.
+Set `approval = true` under permissions for operations requiring operator approval. Use Tool Call directly, or expose an ordinary callable workflow containing Tool Call to an Agent. The workflow suspends at the proposed operation. An operator approves once or rejects. A direct function call without a matching approved proposal fails closed. Approval is bound to the execution, block visit, arguments, tool revision and workspace. A host crash with an unresolved side-effect intent can produce an uncertain outcome.
 
 For a named provider with streaming support, enable **Show live response** in the block's inference settings. Sessions displays provisional assistant text as it arrives and retains the final workflow reply. Process previews show bounded complete lines during longer command runs. A disconnected client can miss previews and still recover the final outcome through replay. The guard reserves once per provider attempt and marks interrupted or unreported usage uncertain.
 

@@ -1,5 +1,10 @@
 // The source document owns every executable field. Drawflow IDs and coordinates
 // exist only in the projection. Never serialize Drawflow's internal export.
+// Kind is the persisted Elsa identifier. Presentation labels never change it.
+export function activityLabel(kind) {
+  return kind === "Xin.InvokeTool" ? "Tool Call" : kind;
+}
+
 export class Graph {
   constructor(document, descriptors) {
     this.document = structuredClone(document);
@@ -31,8 +36,8 @@ export class Graph {
     const row = {
       id,
       kind,
-      title: kind,
-      text: d.fields.includes("model") ? "{{input}}" : "",
+      title: activityLabel(kind),
+      text: d.configuration?.some(f => f.resourceType === "tool") ? "{}" : d.fields.includes("model") ? "{{input}}" : "",
       routes: d.exits.map((label) => ({
         id: d.dynamicExits ? crypto.randomUUID().slice(0, 8) : label,
         label,
