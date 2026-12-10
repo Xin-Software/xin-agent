@@ -339,9 +339,10 @@
 {{ define "resources" }}
   {{ if .ToolRegistration }}
     {{ if eq .Role "operator" }}
-      <details class="panelbox" id="register-tool" {{ if .Notice }}open{{ end }}>
-        <summary>Register a tool</summary>
-        {{ if .Notice }}<p role="status">{{ .Notice }}</p>{{ end }}
+      {{ if .Notice }}<p role="status">{{ .Notice }}</p>{{ end }}
+      {{ template "tool-builder" . }}
+      <details class="panelbox" id="register-tool">
+        <summary>Import an existing tool package</summary>
         <form method="post" enctype="multipart/form-data" action="{{ .Base }}/action/tool-register">{{ template "csrf" . }}
           <label>Tool manifest (tool.toml)<input required type="file" name="manifest" accept=".toml"></label>
           <label>Implementation file (if declared)<input type="file" name="implementation"></label>

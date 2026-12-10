@@ -1,0 +1,48 @@
+{{ define "tool-builder" }}
+<details class="panelbox" id="create-tool">
+  <summary>Create a tool</summary>
+  <form method="post" action="{{ .Base }}/action/tool-create" enctype="multipart/form-data" data-tool-builder>
+    {{ template "csrf" . }}
+    <label>Tool name<input name="name" required pattern="[a-z][a-z0-9_]{0,47}" placeholder="calculate_statistics" title="Start with a lowercase letter. Use lowercase letters, digits and underscores."></label>
+    <label>Description<textarea name="description" required maxlength="512" placeholder="What does the tool do?"></textarea></label>
+    <label>Implementation<select name="mode" aria-label="Implementation">
+      <option value="python">Python script</option><option value="command">Installed command</option><option value="packaged">Upload an executable or script</option>
+    </select></label>
+    <fieldset data-script><legend>Script</legend>
+      <label>Python code<textarea name="source" rows="9" spellcheck="false" required>import json
+import sys
+
+request = json.load(sys.stdin)
+json.dump({"result": request["text"]}, sys.stdout)
+</textarea></label>
+      <label>Load code from a file (optional)<input type="file" accept=".py" data-load-source></label>
+    </fieldset>
+    <fieldset data-packaged hidden disabled><legend>Packaged executable</legend>
+      <label>Executable file (up to 64 KiB)<input type="file" name="entry" required></label>
+      <label>Result protocol<select name="protocol" aria-label="Result protocol"><option value="command">Capture command output</option><option value="json-stdio">Read and write JSON</option></select></label>
+      <p>Upload a Linux executable for the connected server or a script with an interpreter line.</p>
+    </fieldset>
+    <fieldset data-program hidden disabled><legend>System executable</legend>
+      <label>Executable in /usr/bin<input name="program" required placeholder="wc"></label>
+    </fieldset>
+    <fieldset data-command hidden disabled><legend>Command arguments</legend>
+      <label>Arguments, one per line<textarea name="arguments" placeholder="-w"></textarea></label>
+      <label>Send input field to standard input<select name="stdin"></select></label>
+      <p>Each line is one argument. To pass a field as an argument, put <code>--</code> on its own line before <code>$fieldname</code>.</p>
+    </fieldset>
+    <fieldset><legend>Input fields</legend><div data-input-schema></div></fieldset>
+    <fieldset data-output><legend>Result format</legend><div data-output-schema></div></fieldset>
+    <details><summary>Version, permissions and limits</summary>
+      <label>Version<input name="version" value="1.0.0" required maxlength="64"></label>
+      <label>Category<input name="category" value="general" required maxlength="64"></label>
+      <label>Timeout in seconds<input type="number" name="timeout" value="8" required min="1" max="30"></label>
+      <label>Workspace access<select name="workspace"><option value="none">None</option><option value="read">Read-only snapshot</option></select></label>
+      <label><input type="checkbox" name="approval"> Require operator approval for each invocation</label>
+      <p>Network access is disabled.</p>
+    </details>
+    <p data-builder-status role="alert"></p>
+    <p>Registration saves this tool on {{ .Name }}. Activation requires a server restart. Access is controlled by the server’s tool grants.</p>
+    <button type="submit">Create tool</button>
+  </form>
+</details>
+{{ end }}

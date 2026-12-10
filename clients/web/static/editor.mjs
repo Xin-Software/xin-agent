@@ -12,7 +12,9 @@ function button(text, fn) {
     try {
       await fn();
     } catch (e) {
-      feedback(e.message);
+      const status = b.closest("[data-tool-builder]")?.querySelector("[data-builder-status]");
+      if (status) status.textContent = e.message;
+      else feedback(e.message);
     }
   };
   return b;
@@ -82,6 +84,71 @@ function field(
   };
   return n;
 }
+export function schemaFields(parent, node, redraw, fixedObject = false) {
+  const area = el("div", null, { class: "schema-fields" });
+  parent.append(area);
+  if (!fixedObject) field(
+    area,
+    "Type",
+    node.type,
+    (v) => {
+      for (const k of Object.keys(node)) delete node[k];
+      node.type = v;
+      if (v === "object") node.properties = {};
+      if (v === "array") node.items = { type: "string" };
+      redraw();
+    },
+    { options: ["string", "number", "boolean", "object", "array"] },
+  );
+  if (node.type === "array") {
+    schemaFields(area, node.items, redraw);
+    return;
+  }
+  if (node.type !== "object") return;
+  for (const [name, child] of Object.entries(node.properties || {})) {
+    const section = group(area, name);
+    if (typeof child === "string") {
+      field(
+        section,
+        "Field type",
+        child,
+        (v) => {
+          node.properties[name] = {
+            type: v,
+            ...(v === "array"
+              ? { items: { type: "string" } }
+              : v === "object"
+                ? { properties: {} }
+                : {}),
+          };
+          redraw();
+        },
+        { options: ["string", "number", "boolean", "object", "array"] },
+      );
+    } else schemaFields(section, child, redraw);
+    section.append(
+      button("Remove field", () => {
+        delete node.properties[name];
+        redraw();
+      }),
+    );
+  }
+  let name = "";
+  field(area, "New field name", "", (v) => (name = v));
+  area.append(
+    button("Add field", () => {
+      if (
+        !name ||
+        ["__proto__", "constructor", "prototype"].includes(name) ||
+        Object.hasOwn(node.properties, name)
+      )
+        throw Error("Enter a unique field name");
+      node.properties[name] = { type: "string" };
+      redraw();
+    }),
+  );
+}
+
 // The persisted block text remains the interoperable JSON document or upstream binding.
 export function toolInputs(panel, schema, row, refs, changed, inspect, bindings = true) {
   let data;
@@ -638,74 +705,6 @@ export async function editor(root, base) {
     if (!record.history?.length)
       panel.append(el("p", "No published revisions."));
   }
-  function schema(parent, node) {
-    const area = el("div", null, { class: "schema-fields" });
-    parent.append(area);
-    field(
-      area,
-      "Type",
-      node.type,
-      (v) => {
-        for (const k of Object.keys(node)) delete node[k];
-        node.type = v;
-        if (v === "object") node.properties = {};
-        if (v === "array") node.items = { type: "string" };
-        changed();
-        contract();
-      },
-      { options: ["string", "number", "boolean", "object", "array"] },
-    );
-    if (node.type === "array") {
-      schema(area, node.items);
-      return;
-    }
-    if (node.type !== "object") return;
-    for (const [name, child] of Object.entries(node.properties || {})) {
-      const section = group(area, name);
-      if (typeof child === "string") {
-        field(
-          section,
-          "Field type",
-          child,
-          (v) => {
-            node.properties[name] = {
-              type: v,
-              ...(v === "array"
-                ? { items: { type: "string" } }
-                : v === "object"
-                  ? { properties: {} }
-                  : {}),
-            };
-            changed();
-            contract();
-          },
-          { options: ["string", "number", "boolean", "object", "array"] },
-        );
-      } else schema(section, child);
-      section.append(
-        button("Remove field", () => {
-          delete node.properties[name];
-          changed();
-          contract();
-        }),
-      );
-    }
-    let name = "";
-    field(area, "New field name", "", (v) => (name = v));
-    area.append(
-      button("Add field", () => {
-        if (
-          !name ||
-          ["__proto__", "constructor", "prototype"].includes(name) ||
-          Object.hasOwn(node.properties, name)
-        )
-          throw Error("Enter a unique field name");
-        node.properties[name] = { type: "string" };
-        changed();
-        contract();
-      }),
-    );
-  }
   function contract() {
     panel.replaceChildren(el("h2", "Callable contract"));
     const doc = graph.document;
@@ -737,7 +736,7 @@ export async function editor(root, base) {
       panel.append(
         el("h3", k === "input" ? "Input parameters" : "Output fields"),
       );
-      schema(panel, c[k]);
+      schemaFields(panel, c[k], () => { changed(); contract(); });
     }
     field(
       panel,

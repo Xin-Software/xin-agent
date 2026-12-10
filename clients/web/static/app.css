@@ -156,6 +156,10 @@ code, .markdown { overflow-wrap: anywhere; }
 .route-label { text-align: right; }
 .drawflow-node[aria-invalid="true"] .node-type::before { content: "Invalid · "; color: var(--warn); }
 .tools { flex-wrap: wrap; }
+#create-tool fieldset { min-width: 0; margin: 1rem 0; }
+#create-tool legend { font-weight: 600; }
+#create-tool textarea[name="source"] { font-family: monospace; tab-size: 4; }
+#create-tool [data-builder-status]:empty { display: none; }
 .schema-fields { padding-left: .6rem; border-left: 2px solid var(--line); }
 #execution-graph { height: 20rem; overflow: hidden; }
 .empty { padding: 1rem 0; }

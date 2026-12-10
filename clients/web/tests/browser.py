@@ -122,7 +122,7 @@ def main():
             admin("setup", "--non-interactive")
             config = root / "host-config/xin-agent/config.toml"
             with config.open("a") as file:
-                file.write('\n[access]\noperator_grants=["tool/calculate_statistics"]\n')
+                file.write('\n[access]\noperator_grants=["tool/calculate_statistics","tool/uppercase","tool/word_count"]\n')
             host_args = ["--admin", "run", "--port", str(port)]
         server = launch(
             stack,
@@ -207,10 +207,49 @@ def main():
 
         if args.tool_package:
             page.get_by_role("link", name="Resources", exact=True).click()
-            page.get_by_text("Register a tool", exact=True).click()
+            def create_tool(name, description):
+                page.get_by_text("Create a tool", exact=True).click()
+                form = page.locator("[data-tool-builder]")
+                form.get_by_label("Tool name").fill(name)
+                form.get_by_label("Description", exact=True).fill(description)
+                return form
+
+            form = create_tool("uppercase", "Convert a message to uppercase.")
+            form.get_by_label("Python code").fill(
+                'import json, sys\njson.dump({"result": json.load(sys.stdin)["text"].upper()}, sys.stdout)'
+            )
+            result = form.locator("[data-output-schema]")
+            result.get_by_label("New field name").fill("unused")
+            result.get_by_role("button", name="Add field").click()
+            result.get_by_text("unused", exact=True).click()
+            result.get_by_role("button", name="Remove field").last.click()
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered uppercase")
+
+            form = create_tool("word_count", "Count words.")
+            form.get_by_label("Implementation", exact=True).select_option("command")
+            form.get_by_label("Executable in /usr/bin").fill("no_such_xin_program")
+            form.get_by_label("Arguments, one per line").fill("-w")
+            form.get_by_label("Send input field to standard input").select_option("text")
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(form.get_by_role("alert")).to_contain_text("executable")
+            expect(form.get_by_label("Tool name")).to_have_value("word_count")
+            form.get_by_label("Executable in /usr/bin").fill("wc")
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered word_count")
+            form = create_tool("hello_script", "Print a greeting.")
+            form.get_by_label("Implementation", exact=True).select_option("packaged")
+            form.get_by_label("Executable file").set_input_files(dict(
+                name="hello.sh", mimeType="text/plain", buffer=b"#!/bin/sh\nprintf hello"
+            ))
+            form.get_by_role("button", name="Create tool", exact=True).click()
+            expect(page.get_by_role("status")).to_contain_text("Registered hello_script")
+
+            page.get_by_text("Import an existing tool package", exact=True).click()
             page.get_by_label("Tool manifest").set_input_files(args.tool_package / "tool.toml")
             page.get_by_role("button", name="Register tool", exact=True).click()
             expect(page.get_by_role("status")).to_contain_text("Select the implementation file")
+            page.get_by_text("Import an existing tool package", exact=True).click()
             page.get_by_label("Tool manifest").set_input_files(args.tool_package / "tool.toml")
             page.get_by_label("Implementation file").set_input_files(args.tool_package / "calculate.py")
             page.get_by_role("button", name="Register tool", exact=True).click()
@@ -225,6 +264,16 @@ def main():
                 except OSError:
                     time.sleep(0.05)
             page.goto(page.url.split("?")[0])
+            resources_url = page.url
+            for tool, expected in [("uppercase", "HELLO WORLD"), ("word_count", "2")]:
+                card = page.locator("article").filter(has=page.get_by_role("heading", name=tool, exact=True))
+                card.get_by_role("button", name="Prepare tool test").click()
+                page.get_by_label("text", exact=True).fill("hello world")
+                page.get_by_label("text", exact=True).press("Tab")
+                page.get_by_role("button", name="Run tool test").click()
+                turn = page.locator(".turn").last
+                expect(turn).to_contain_text(expected, timeout=15000)
+                page.goto(resources_url)
             card = page.locator("article").filter(has=page.get_by_role("heading", name="calculate_statistics"))
             card.get_by_role("button", name="Prepare tool test").click()
             for i, value in enumerate(("2", "3", "10"), 1):
@@ -237,7 +286,7 @@ def main():
             page.get_by_role("button", name="Run tool test").click()
             expect(page.locator(".turn").last).to_contain_text("median", timeout=15000)
             assert not errors, errors
-            print("Registered tool discovery, typed array inputs and operator test execution passed.")
+            print("Browser tool authoring, package import, typed inputs and governed test executions passed.")
             return
 
         def create(id, title, template):

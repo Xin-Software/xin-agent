@@ -1,3 +1,4 @@
+import { toolBuilder } from "./tool-builder.mjs";
 import { Graph } from "./graph.mjs";
 import { editor, canvas, rpc, toolInputs } from "./editor.mjs";
 let source,
@@ -141,6 +142,7 @@ function init() {
   const current = ++epoch;
   const root = document.querySelector("#workspace");
   if (!root) return;
+  toolBuilder(root.querySelector("[data-tool-builder]"));
   const base = root.dataset.base;
   for (const panel of root.querySelectorAll("[data-tool-inputs]")) {
     const prompt = panel.closest("form").querySelector("textarea[name=prompt]");

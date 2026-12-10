@@ -233,16 +233,24 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 	returnRole := r.PathValue("role")
 	var result M
 	switch method {
-	case "tool-register":
+	case "tool-create", "tool-register":
 		if returnRole != "operator" || !slices.Contains(s.Caps.Features, "tool-registration") {
 			http.Error(w, "Tool registration requires operator access on a compatible server.", http.StatusForbidden)
 			return
 		}
-		args, e = toolUpload(r)
+		if method == "tool-create" {
+			args, e = authoredTool(r)
+		} else {
+			args, e = toolUpload(r)
+		}
 		if e == nil {
 			e = s.Call(ctx, "tool/register", args, &result)
 		}
 		if e != nil {
+			if method == "tool-create" {
+				http.Error(w, e.Error(), http.StatusUnprocessableEntity)
+				return
+			}
 			p := a.page("Resources")
 			p.Role, p.Base = returnRole, "/s/"+r.PathValue("server")+"/"+returnRole
 			p.Connected, p.ToolRegistration = true, true

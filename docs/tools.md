@@ -2,7 +2,16 @@
 
 Use a tool when a workflow or an Agent needs to perform an operation. Use a skill for instructions about when and how to perform it. Selecting a skill does not grant access to a tool. The same tool can serve deterministic workflows and model-driven activities.
 
-## Register your first Python tool
+## Create a Python tool in the browser
+
+1. Unlock operator access and open **Resources → Create a tool**.
+2. Enter `uppercase` as the tool name and describe it as “Convert text to uppercase.” Keep **Python script**, the default `text` input and the `result` output.
+3. In the code editor, change `request["text"]` on the last line to `request["text"].upper()`. Select **Create tool**.
+4. Once the server has restarted with the appropriate tool grant, open **Prepare tool test**, enter `hello` and submit. The result field should contain `HELLO`.
+
+To wrap an existing executable, choose **Installed command**. For example, enter `wc`, add `-w` as an argument and choose `text` for standard input. Command results include the exit status and captured output. Tool creation and registration require no local package files.
+
+## Import or register a packaged Python tool
 
 Create a directory with two files. Save this as `calculate.py`.
 
@@ -46,7 +55,7 @@ type = "object"
 properties = { mean = "number", median = "number" }
 ```
 
-In Xin Web, unlock operator access in **Connections** and open **Resources → Register a tool**. Select `tool.toml` and the implementation file it declares, then choose **Register tool**. For a system executable with fixed arguments, just select the manifest. Files come from your workstation and are validated on the selected server. Registration does not run the package. The web form accepts new tools and identical revisions. Replacing an existing revision requires the server CLI.
+In Xin Web, unlock operator access in **Connections** and open **Resources → Import an existing tool package**. Select `tool.toml` and the implementation file it declares, then choose **Register tool**. For a system executable with fixed arguments, just select the manifest. Files come from your workstation and are validated on the selected server. Registration does not run the package. The web form accepts new tools and identical revisions. Replacing an existing revision requires the server CLI.
 
 Alternatively, as the server installation account, validate and register the directory: Install any required interpreter through your normal system administration process. The server needs Bubblewrap, util-linux prlimit and a non-root account with working Linux user namespaces.
 
