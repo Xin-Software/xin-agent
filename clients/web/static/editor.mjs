@@ -1,3 +1,4 @@
+import {dataEditor} from "./data-editor.mjs";
 import { Graph, activityLabel, templates, fromTemplate } from "./graph.mjs";
 
 export function el(tag, text, attrs = {}) {
@@ -12,7 +13,8 @@ function button(text, fn) {
     try {
       await fn();
     } catch (e) {
-      const status = b.closest("[data-tool-builder]")?.querySelector("[data-builder-status]");
+      const status = b.closest("[data-tool-builder]")?.querySelector("[data-builder-status]") ||
+        b.closest("[data-type-admin]")?.querySelector("[role=status]");
       if (status) status.textContent = e.message;
       else feedback(e.message);
     }
@@ -70,7 +72,26 @@ function field(
     n.setAttribute("list", dl.id);
     label.append(dl);
   }
+  if (type === "number") {
+    // Compare decimal spellings before converting the control to a JSON number.
+    const normalized = (text) => {
+      const [mantissa, exponent = "0"] = text.toLowerCase().split("e");
+      const [whole, fraction = ""] = mantissa.replace(/^[-+]/, "").split(".");
+      const digits = (whole + fraction).replace(/^0+/, "");
+      if (!digits) return "0";
+      const significant = digits.replace(/0+$/, "");
+      return (mantissa.startsWith("-") ? "-" : "") + significant + "e" +
+        (Number(exponent) - fraction.length + digits.length - significant.length);
+    };
+    n.oninput = () => {
+      const parsed = Number(n.value);
+      n.setCustomValidity(n.value && (Math.abs(parsed) > Number.MAX_SAFE_INTEGER ||
+        normalized(n.value) !== normalized(String(parsed)))
+        ? "This number exceeds the portable numeric range or precision." : "");
+    };
+  }
   n.onchange = () => {
+    if (type === "number") n.oninput();
     if (!n.reportValidity()) return;
     set(
       multiple
@@ -363,7 +384,7 @@ export async function editor(root, base) {
     return true;
   };
   const supported = Object.keys(templates).filter((k) =>
-    templates[k].every(([kind]) => descriptors.some((d) => d.kind === kind)),
+    (!k.startsWith("Typed ") || catalog.dataVersion === 2) && templates[k].every(([kind]) => descriptors.some((d) => d.kind === kind)),
   );
   if (!id) {
     feedback(
@@ -426,6 +447,22 @@ export async function editor(root, base) {
       available,
     );
     const notice = el("p");
+    if (catalog.dataVersion === 2) {
+      const file = el("input", null, {type:"file",accept:".json,application/json"});
+      file.hidden = true;
+      file.onchange = async () => {
+        try {
+          const source = file.files[0];
+          if (!source) return;
+          if (source.size > 32000) throw Error("Draft exceeds the 32,000-byte design limit.");
+          const design = JSON.parse(await source.text());
+          if (!/^[a-zA-Z0-9_-]{1,64}$/.test(design.id)) throw Error("Invalid workflow ID.");
+          await rpc(base, "save", {id:design.id,revision:0,published:null,dataVersion:2,design});
+          location.assign(base + "/workflows?id=" + encodeURIComponent(design.id));
+        } catch (e) {notice.textContent=e.message;file.value="";}
+      };
+      f.append(file, button("Import draft", () => file.click()));
+    }
     f.append(
       button("Create draft", async () => {
         try {
@@ -530,6 +567,7 @@ export async function editor(root, base) {
     const submitted = generation;
     const saved = await rpc(base, "save", {
       ...arg(),
+      ...(catalog.dataVersion ? {dataVersion: catalog.dataVersion} : {}),
       design: graph.document,
     });
     revision = saved.revision;
@@ -603,6 +641,11 @@ export async function editor(root, base) {
       select(selected);
     }
   }
+  const typedEditor = () => dataEditor({field, group, button, el, rpc, base, catalog, graph, changed});
+  function types() {
+    panel.replaceChildren(el("h2","Workflow and global types"));
+    typedEditor().types(panel,types);
+  }
   function toolbar() {
     document.querySelector(".heading h1").textContent = graph.document.title;
     bar.replaceChildren();
@@ -618,6 +661,7 @@ export async function editor(root, base) {
       button("Test", () => review("try")),
       publish,
       ...(graph.descriptors.has("Set variable") ? [button("Variables", variables)] : []),
+      ...(catalog.dataVersion ? [button("Types",types)] : []),
       button("Contract", contract),
       button("History", history),
     );
@@ -626,6 +670,7 @@ export async function editor(root, base) {
   const variableBinding = (row) => "{{vars." + (row.variableScope === "session" ? "session." : "") + row.variable + "}}";
   function variables() {
     panel.replaceChildren(el("h2", "Workflow variables"));
+    if (graph.document.data) return typedEditor().variables(panel,variables);
     const assignments = graph.document.rows.filter((row) => row.kind === "Set variable");
     const scoped = graph.descriptors.get("Set variable").fields.includes("variableScope");
     const bindings = new Map(assignments.filter(row => row.variable).map(row => [variableBinding(row), row]));
@@ -715,6 +760,7 @@ export async function editor(root, base) {
   function contract() {
     panel.replaceChildren(el("h2", "Callable contract"));
     const doc = graph.document;
+    if (doc.data) typedEditor().schema(panel,"Workflow result type",doc.data.result,v=>{doc.data.result=v;changed();},contract);
     field(
       panel,
       "Expose as callable workflow",
@@ -723,8 +769,8 @@ export async function editor(root, base) {
         if (v)
           doc.callable = {
             description: "",
-            input: { type: "string" },
-            output: { type: "string" },
+            input: doc.data ? {type:"schema",contract:{type:"string"}} : {type:"string"},
+            output: doc.data ? {type:"schema",contract:structuredClone(doc.data.result)} : {type:"string"},
             grants: [],
           };
         else delete doc.callable;
@@ -743,7 +789,8 @@ export async function editor(root, base) {
       panel.append(
         el("h3", k === "input" ? "Input parameters" : "Output fields"),
       );
-      schemaFields(panel, c[k], () => { changed(); contract(); });
+      if (c[k].type === "schema") typedEditor().schema(panel,k+" type",c[k].contract,v=>{c[k].contract=v;changed();},contract);
+      else schemaFields(panel, c[k], () => { changed(); contract(); });
     }
     field(
       panel,
@@ -792,7 +839,30 @@ export async function editor(root, base) {
       ]),
     ];
     const fields = d?.fields || [];
-    if (fields.includes("variable")) {
+    const typed = !!graph.document.data;
+    const variables = graph.document.data?.variables || [];
+    const selectedVariable = () => variables.find(v=>v.name===r.variable && v.scope===(r.variableScope || "run"));
+    function sourceSchema(source) {
+      const parts=(source || "").split(".");
+      const session=parts[1]==="session";
+      const activity=graph.row(parts[0]);
+      let schema=parts[0]==="vars" ? variables.find(v=>v.name===parts[session?2:1] && v.scope===(session?"session":"run"))?.schema :
+        parts[0]==="input" ? graph.document.callable?.input?.contract :
+        selectedTool(activity || {})?.capabilities.outputSchema || activity?.responseSchema || graph.descriptors.get(activity?.kind)?.outputSchema ||
+        (activity?.kind==="Set variable" ? variables.find(v=>v.name===activity.variable)?.schema :
+        {type:["Condition","Confirmation"].includes(activity?.kind)?"boolean":"string"});
+      for (const key of parts.slice(parts[0]==="vars"?(session?3:2):1)) schema=typedEditor().resolve(schema)?.properties?.[key];
+      return schema || {type:"string"};
+    }
+    if (typed && fields.includes("variable")) {
+      field(panel,"Variable",r.variable || "",v=>{
+        r.variable=v;r.variableScope=variables.find(x=>x.name===v)?.scope;changed();inspect();
+      },{options:[["Select a variable",""],...variables.map(v=>v.name)]});
+      const schema=selectedVariable()?.schema;
+      field(panel,"Operation",r.op,v=>{set("op",v);inspect();},{options:["integer","number"].includes(typedEditor().resolve(schema).type)?["set","add"]:["set"]});
+      if (schema) typedEditor().binding(panel,"Operand",schema,r.value,v=>set("value",v),r,inspect);
+    }
+    if (!typed && fields.includes("variable")) {
       if (fields.includes("variableScope")) {
         field(panel, "Scope", r.variableScope || "run", v => {
           set("variableScope", v === "session" ? v : "");
@@ -815,12 +885,13 @@ export async function editor(root, base) {
     if (toolField) {
       const selector = field(panel, "Tool", r.configuration?.[toolField.name], v => {
         const previous = r.configuration?.[toolField.name];
-        const hasFields = r.text?.trimStart().startsWith("{") && !r.text.trimStart().startsWith("{{") && r.text.trim() !== "{}";
+        const hasFields = !typed && r.text?.trimStart().startsWith("{") && !r.text.trimStart().startsWith("{{") && r.text.trim() !== "{}";
         if (previous && hasFields && !confirm("Changing tools clears the current input fields. Continue?")) {
           selector.value = previous;
           return;
         }
-        if (!r.text || (previous && hasFields)) r.text = "{}";
+        if (!typed && (!r.text || (previous && hasFields))) r.text = "{}";
+        if (typed) delete r.toolContract;
         r.configuration = { ...r.configuration, [toolField.name]: v };
         changed();
         paint();
@@ -830,7 +901,8 @@ export async function editor(root, base) {
       if (tool) {
         panel.append(el("p", tool.description), el("h3", "Tool inputs"));
         const available = [...new Set(refs)].filter(ref => !ref.startsWith("{{" + r.id + "."));
-        toolInputs(panel, tool.capabilities.inputSchema, r, available, changed, inspect, true, ref => {
+        if (typed) typedEditor().binding(panel,"Tool arguments",tool.capabilities.inputSchema,r.value,v=>set("value",v),r,inspect);
+        else toolInputs(panel, tool.capabilities.inputSchema, r, available, changed, inspect, true, ref => {
           if (ref === "{{input}}") return "Incoming value";
           const source = graph.row(ref.slice(2).split(".")[0]);
           return source ? source.title + " · " + ref : ref;
@@ -839,7 +911,20 @@ export async function editor(root, base) {
         panel.append(el("p", "No tools are available to this connection. Check tool registration and grants in Resources."));
       }
     }
-    if (fields.includes("text") && !toolField) {
+    if (typed && d.human) field(panel,"Question",r.text,v=>{r.text=v;changed();});
+    if (typed && r.kind==="Condition") {
+      const schema=sourceSchema(r.value?.source);
+      typedEditor().binding(panel,"Left operand",schema,r.value,v=>set("value",v),r,inspect,false,true);
+      typedEditor().binding(panel,"Right operand",schema,r.right,v=>set("right",v),r,inspect);
+    }
+    if (typed && d.inputSchema) typedEditor().binding(panel,"Activity input",d.inputSchema,r.value,v=>set("value",v),r,inspect);
+    if (typed && fields.includes("model"))
+      typedEditor().binding(panel,"Prompt",{type:"string"},r.value,v=>set("value",v),r,inspect);
+    if (typed && r.kind==="Call workflow" && r.tools?.length) {
+      const input=catalog.callables[r.tools[0]]?.input;
+      if (input) typedEditor().binding(panel,"Workflow input",input.contract || input,r.value,v=>set("value",v),r,inspect);
+    }
+    if (!typed && fields.includes("text") && !toolField) {
       const combine = r.kind === "Coalesce";
       if (combine)
         panel.append(el("p", "Insert named outputs or variables in the order you want them to appear. Include any labels and spacing in the combined text."));
@@ -874,9 +959,9 @@ export async function editor(root, base) {
     }
     if (fields.includes("op") && !fields.includes("variable"))
       field(panel, "Operation", r.op, (v) => set("op", v), {
-        options: ["equals", "greater", "atLeast"],
+        options: !typed || ["integer","number"].includes(typedEditor().resolve(sourceSchema(r.value?.source)).type) ? ["equals","greater","atLeast"] : ["equals"],
       });
-    if (fields.includes("operand"))
+    if (!typed && fields.includes("operand"))
       field(panel, "operand", r.operand, (v) => set("operand", v), { list: refs });
     if (fields.includes("model")) {
       field(
@@ -983,6 +1068,7 @@ export async function editor(root, base) {
         "Tools and callable revisions",
         r.tools || [],
         (v) => {
+          if (typed) delete r.toolRevisions;
           set("tools", v);
           inspect();
         },
@@ -1008,7 +1094,14 @@ export async function editor(root, base) {
         }
       }
     }
-    if (fields.includes("schema")) {
+    if (typed && (fields.includes("model") || r.kind === "Text input")) {
+      field(panel,"Structured response",!!r.responseSchema,on=>{
+        if (on) r.responseSchema={type:"object",properties:{},required:[],additionalProperties:false};else delete r.responseSchema;
+        changed();inspect();
+      },{type:"checkbox"});
+      if (r.responseSchema) typedEditor().schema(panel,"Response type",r.responseSchema,v=>set("responseSchema",v),inspect);
+    }
+    if (!typed && fields.includes("schema")) {
       const s = group(panel, "Structured output");
       for (const [k, v] of Object.entries(r.schema || {})) {
         s.append(
@@ -1089,7 +1182,14 @@ export async function editor(root, base) {
           ],
         },
       );
-      field(
+      if (typed && x.to==="$finish") {
+        field(box,"Return activity output",!x.return,use=>{
+          if (use) delete x.return; else x.return={kind:"reference",source:r.id};
+          changed();inspect();
+        },{type:"checkbox"});
+        if (x.return) typedEditor().binding(box,"Return",graph.document.data.result,x.return,v=>{x.return=v;changed();},r,inspect,true);
+      }
+      if (!typed) field(
         box,
         "Route value",
         x.value,
@@ -1254,4 +1354,57 @@ export async function editor(root, base) {
         : "Saved draft · revision " + revision
       : "Published revision",
   );
+}
+
+export async function typeAdministration(panel, base) {
+  if (!panel || panel.dataset.loaded) return;
+  panel.dataset.loaded = "true";
+  const catalog = {types:await rpc(base,"type-list")};
+  const controls = dataEditor({field,group,button,el,rpc,base,catalog,graph:{document:{}},changed:()=>{}});
+  let draft = {id:"",description:"",schema:{type:"object",properties:{},required:[],additionalProperties:false}};
+  const refresh = () => {
+    panel.replaceChildren(el("h2","Manage global types"), el("p",null,{role:"status"}));
+    field(panel,"Edit revision","",key=>{
+      const t=catalog.types.find(t=>t.id+"@"+t.revision===key);
+      if (t) { draft={id:t.id,description:t.description,schema:structuredClone(t.schema)};refresh(); }
+    },{options:[["Choose a revision",""],...catalog.types.map(t=>t.id+"@"+t.revision)]});
+    field(panel,"Type identifier",draft.id,v=>{draft.id=v;});
+    field(panel,"Description",draft.description,v=>{draft.description=v;});
+    controls.schema(panel,"Schema type",draft.schema,v=>{draft.schema=v;},refresh,true);
+    const file=el("input");
+    file.type="file";file.accept=".json";file.setAttribute("aria-label","Import definition");
+    file.onchange=async()=>{
+      if (!file.files.length) return;
+      if (file.files[0].size>32768) {file.setCustomValidity("Definition exceeds 32 KiB.");file.reportValidity();return;}
+      try {
+        const input=JSON.parse(await file.files[0].text());
+        await rpc(base,"type-validate",input);draft=input;refresh();
+      } catch(error) {file.setCustomValidity(error.message);file.reportValidity();}
+    };
+    panel.append(file,button("Export definition",()=>{
+      const url=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
+      const a=el("a");a.href=url;a.download=(draft.id||"type")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }),button("Register revision",async()=>{await rpc(base,"type-register",draft);location.reload();}));
+    if (catalog.types.some(t=>t.id===draft.id))
+      panel.append(button("Inspect dependencies",async()=>{
+        const refs=await rpc(base,"type-dependencies",{id:draft.id});panel.append(el("pre",refs.join("\n") || "No registered dependencies."));
+      }));
+    if (catalog.types.some(t=>t.id===draft.id && !t.retired))
+      panel.append(button("Retire type",async()=>{await rpc(base,"type-retire",{id:draft.id});location.reload();}));
+  };
+  refresh();
+}
+
+export function responseFields(panel) {
+  const s=JSON.parse(panel.dataset.valueSchema);
+  const input=panel.parentElement.querySelector("[name=typedValue]");
+  const controls=dataEditor({field,group,button,el,catalog:{types:[]},graph:{document:{}}});
+  let value=controls.initial(s);
+  const draw=()=>{panel.replaceChildren();controls.literal(panel,"Answer",s,value,v=>{value=v;input.value=JSON.stringify(v);},draw);};
+  input.value=JSON.stringify(value);draw();
+}
+
+export function toolSchemaEditor(panel, label, schema, types, update, refresh) {
+  const controls=dataEditor({field,group,button,el,catalog:{types},graph:{document:{}},changed:()=>{}});
+  controls.schema(panel,label,schema,update,refresh,true);
 }

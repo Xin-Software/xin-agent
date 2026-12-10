@@ -340,6 +340,29 @@ def main():
             output = page.locator(".turn").last.locator(".markdown")
             expect(output).to_be_visible(timeout=15000)
             assert json.loads(output.inner_text()) == {"mean": 6, "median": 6}
+            page.get_by_role("link", name="Workflows", exact=True).click()
+            create("typed-tool-call", "Typed object input and property output", "Typed workflow")
+            page.get_by_role("button", name="Tool Call", exact=True).click()
+            page.get_by_label("Tool", exact=True).select_option("uppercase")
+            page.get_by_label("Tool arguments mode").select_option("object")
+            page.locator("#inspect summary").filter(has_text="text").first.click()
+            page.get_by_label("text mode",exact=True).select_option("literal")
+            # The inspector redraws after a mode switch.
+            page.locator("#inspect details").filter(has=page.get_by_label("text",exact=True)).first.locator("summary").first.click()
+            page.get_by_label("text",exact=True).fill("typed example")
+            page.get_by_label("text",exact=True).press("Tab")
+            node_id = page.locator(".drawflow-node").get_attribute("data-row")
+            page.locator("#inspect summary").filter(has_text="Done →").click()
+            page.get_by_label("Return activity output").uncheck()
+            page.locator("#inspect summary").filter(has_text="Done →").click()
+            page.get_by_label("Return binding").select_option(node_id+".result")
+            page.get_by_role("button", name="Publish", exact=True).click()
+            expect(page.locator("#feedback")).to_contain_text("Published")
+            page.get_by_role("link", name="Sessions", exact=True).click()
+            page.get_by_label("Published workflow").select_option("typed-tool-call")
+            page.get_by_role("button", name="New session").click()
+            page.get_by_role("button", name="Start workflow").click()
+            expect(page.locator(".turn").last).to_contain_text("TYPED EXAMPLE",timeout=15000)
             assert not errors, errors
             print("Browser tool authoring, package import, typed inputs and governed test executions passed.")
             return
@@ -457,6 +480,7 @@ def main():
         older.get_by_role("button", name="Save draft").click()
         expect(older.locator("#feedback")).to_contain_text("workflow changed")
         expect(older.get_by_label("Workflow title")).to_have_value("Competing revision")
+        supports_types = newer.get_by_role("button", name="Types", exact=True).count() > 0
         older.close()
         newer.close()
 
@@ -466,6 +490,34 @@ def main():
         def publish():
             page.get_by_role("button", name="Publish", exact=True).click()
             expect(page.locator("#feedback")).to_contain_text("Published")
+
+        if supports_types:
+            page.goto(editor_url.split("/workflows")[0] + "/resources?type=type")
+            admin = page.locator("[data-type-admin]")
+            admin.get_by_label("Type identifier", exact=True).fill("BrowserDecision")
+            admin.get_by_label("Description", exact=True).fill("Browser qualification")
+            admin.get_by_label("Property name", exact=True).fill("accepted")
+            admin.get_by_role("button", name="Add property").click()
+            admin.locator("summary").filter(has_text="accepted").click()
+            admin.get_by_label("Property type", exact=True).select_option("boolean")
+            admin.locator("summary").filter(has_text="accepted").click()
+            admin.get_by_label("Required", exact=True).check()
+            admin.get_by_role("button", name="Register revision").click()
+            expect(admin.get_by_label("Edit revision")).to_contain_text("BrowserDecision@1")
+            admin.get_by_label("Edit revision").select_option("BrowserDecision@1")
+            admin.get_by_role("button", name="Inspect dependencies").click()
+            expect(admin).to_contain_text("No registered dependencies")
+            library()
+            create("browser-counter", "Typed retry counter", "Typed counter")
+            page.locator(".drawflow-node").filter(has_text="Increment retry count").click()
+            expect(page.get_by_label("Operand", exact=True)).to_have_value("1")
+            page.get_by_label("Operand", exact=True).fill("2")
+            publish()
+            page.get_by_role("link", name="Sessions", exact=True).click()
+            page.get_by_label("Published workflow").select_option("browser-counter")
+            page.get_by_role("button", name="New session").click()
+            page.get_by_role("button", name="Start workflow").click()
+            expect(page.get_by_text("4", exact=True).first).to_be_visible(timeout=15000)
 
         # A runner's choice may lead to an operator confirmation in the same session.
         library()

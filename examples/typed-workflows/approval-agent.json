@@ -1,0 +1,110 @@
+{
+  "id": "approval-agent",
+  "title": "Approval Agent",
+  "start": "task",
+  "rows": [
+    {
+      "id": "task",
+      "title": "Task",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "request"
+        }
+      ]
+    },
+    {
+      "id": "request",
+      "title": "Request",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "agent"
+        }
+      ],
+      "op": "set",
+      "variable": "request",
+      "value": {
+        "kind": "object",
+        "properties": {
+          "description": {
+            "kind": "reference",
+            "source": "task"
+          },
+          "requireApproval": {
+            "kind": "reference",
+            "source": "vars.session.requireApproval"
+          }
+        }
+      }
+    },
+    {
+      "id": "agent",
+      "title": "Agent",
+      "kind": "Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "model": "default",
+      "responseSchema": {
+        "$ref": "global:ReviewResult@1"
+      },
+      "tools": [],
+      "value": {
+        "kind": "convert",
+        "to": "json-text",
+        "from": {
+          "kind": "reference",
+          "source": "request"
+        }
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "requireApproval",
+        "scope": "session",
+        "schema": {
+          "type": "boolean"
+        },
+        "initialValue": true
+      },
+      {
+        "name": "request",
+        "scope": "run",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "requireApproval": {
+              "type": "boolean"
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "requireApproval",
+            "description"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "result": {
+      "$ref": "global:ReviewResult@1"
+    }
+  }
+}

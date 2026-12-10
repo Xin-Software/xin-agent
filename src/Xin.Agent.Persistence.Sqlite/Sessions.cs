@@ -122,9 +122,10 @@ public sealed partial class RunStore
                 (SELECT json_group_array(label) FROM (SELECT j.type || COALESCE(' ' || json_extract(p.data,'$.tool'),'') AS label
                  FROM journal j LEFT JOIN payloads p ON p.run=j.run AND p.seq=j.seq WHERE j.run=t.id AND
                  (j.type LIKE 'tool.%' OR j.type LIKE 'interaction.%') ORDER BY j.seq LIMIT 32))
-                FROM (SELECT rowid AS position,id,prompt,result,state FROM runs WHERE session=$0 AND owner=$1 ORDER BY rowid DESC LIMIT 16) t ORDER BY position
+                , (SELECT CASE WHEN json_valid(body) THEN json_type(body,'$.customProperties.xinData') END FROM workflow_revisions WHERE version=t.version)
+                FROM (SELECT rowid AS position,id,prompt,result,state,version FROM runs WHERE session=$0 AND owner=$1 ORDER BY rowid DESC LIMIT 16) t ORDER BY position
                 """,
-                r => new { runId = r.GetString(0), prompt = r.GetString(1), result = r.IsDBNull(2) ? null : r.GetString(2), state = r.GetString(3), activity = System.Text.Json.JsonSerializer.Deserialize<string[]>(r.GetString(4)), questions = Answered(r.GetString(0)) }, id, owner);
+                r => new { runId = r.GetString(0), prompt = r.GetString(1), hasTypedResult = !r.IsDBNull(5) && !r.IsDBNull(2), result = r.IsDBNull(2) ? null : r.IsDBNull(5) ? (object)r.GetString(2) : System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(r.GetString(2)), state = r.GetString(3), activity = System.Text.Json.JsonSerializer.Deserialize<string[]>(r.GetString(4)), questions = Answered(r.GetString(0)) }, id, owner);
         }
     }
 

@@ -8,9 +8,23 @@ namespace Xin.Agent.Core;
 public sealed record CallValue(
     string Type,
     Dictionary<string, JsonElement>? Properties = null,
-    CallValue? Items = null
+    CallValue? Items = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Contract = null
 )
 {
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallValue, ValueSchema> compiled = new();
+    private ValueSchema RuntimeSchema => compiled.GetValue(this, c => ValueSchema.Compile(c.Contract
+        ?? throw new InvalidDataException("Missing value schema.")));
+
+    internal CallValue Pin(IReadOnlyDictionary<string, JsonElement> definitions)
+    {
+        if (Contract == null) return this;
+        if (Type != "schema" || Properties != null || Items != null) throw new InvalidDataException("Invalid schema contract.");
+        return this with { Contract = ValueSchema.Compile(Contract.Value, definitions).Document };
+    }
+
+    public bool ObjectParameters() => Type == "object" || Type == "schema" && RuntimeSchema.Type == "object" && !RuntimeSchema.Nullable;
+
     private static CallValue Field(JsonElement schema) =>
         schema.ValueKind switch
         {
@@ -22,6 +36,12 @@ public sealed record CallValue(
 
     public void CheckSchema(int depth = 0)
     {
+        if (Type == "schema" || Contract != null)
+        {
+            if (depth != 0 || Type != "schema" || Properties != null || Items != null) throw new InvalidDataException("invalid_callable_schema");
+            _ = RuntimeSchema;
+            return;
+        }
         if (depth > 5)
             throw new InvalidDataException("call_schema_depth");
         if (Type is "string" or "number" or "boolean" && Properties == null && Items == null)
@@ -43,6 +63,12 @@ public sealed record CallValue(
 
     public bool Exposes(string path)
     {
+        if (Type == "schema")
+        {
+            ValueSchema? current = RuntimeSchema;
+            foreach (var part in path.Split('.')) current = current?.Property(part, false);
+            return current != null;
+        }
         var field = this;
         foreach (var name in path.Split('.'))
         {
@@ -55,6 +81,7 @@ public sealed record CallValue(
     public object Schema() =>
         Type switch
         {
+            "schema" => RuntimeSchema.Document,
             "object" => new
             {
                 type = Type,
@@ -74,7 +101,7 @@ public sealed record CallValue(
 
     public JsonElement ToolParameters() =>
         JsonSerializer.SerializeToElement(
-            Type == "object"
+            ObjectParameters()
                 ? Schema()
                 : new
                 {
@@ -87,7 +114,7 @@ public sealed record CallValue(
 
     public string ToolInput(JsonElement arguments)
     {
-        if (Type == "object")
+        if (ObjectParameters())
             return arguments.GetRawText();
         Fields.Object(arguments, "input");
         var arg = arguments.GetProperty("input");
@@ -106,6 +133,7 @@ public sealed record CallValue(
         if (Type == "string")
             return;
         using var doc = JsonDocument.Parse(value);
+        if (Type == "schema") { RuntimeSchema.Validate(doc.RootElement); return; }
         if (!Accepts(doc.RootElement))
             throw new InvalidDataException("call_contract_mismatch");
     }

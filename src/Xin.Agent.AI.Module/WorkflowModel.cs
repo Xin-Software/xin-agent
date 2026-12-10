@@ -73,6 +73,7 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
                     if (!connections.Streaming(provider, model)) { client.Dispose(); throw new InvalidDataException("streaming_unavailable"); }
                     client.Previews = catalog.Previews;
                 }
+                if (row.ResponseSchema != null && connections.NativeSchema(provider, model)) client.ResponseSchema = row.ResponseSchema;
                 client.CompactHistory = row.History && row.ContextBytes.HasValue;
                 return client;
             }
@@ -95,6 +96,8 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
                 "\nReturn a JSON object with these field types: "
                 + JsonSerializer.Serialize(row.Schema);
         var messages = new List<ChatMessage>();
+        if (row.ResponseSchema is { } contract)
+            messages.Add(new(ChatRole.System, "Return a JSON value matching this schema: " + contract.GetRawText()));
         foreach (var id in row.Skills ?? [])
         {
             resources.DemandResource(run, "skill", id);

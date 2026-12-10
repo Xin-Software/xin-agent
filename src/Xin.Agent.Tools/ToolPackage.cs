@@ -9,7 +9,10 @@ using Xin.Agent.Core;
 namespace Xin.Agent.Tools;
 
 // The installed snapshot contains only declarative metadata and the explicitly listed entry file.
-public sealed record ToolSnapshot(byte[] Manifest, byte[]? Script, string? ExecutableDigest);
+public sealed record ToolSnapshot(byte[] Manifest, byte[]? Script, string? ExecutableDigest,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? PinnedInput = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? PinnedOutput = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TypeDependencies = null);
 public sealed class ToolPackage : GovernedTool
 {
     private sealed record Identity(string Name, string Description, string Version, string Category = "general");
@@ -56,6 +59,19 @@ public sealed class ToolPackage : GovernedTool
         return snapshot;
     }
 
+    public static ToolSnapshot Pin(ToolSnapshot snapshot, IReadOnlyList<TypeRevision> types)
+    {
+        var manifest = Parse(snapshot.Manifest);
+        var definitions = NamedTypes.Definitions(types);
+        var dependencies = NamedTypes.Dependencies(types, new[] { manifest.Input?.Contract, manifest.Output?.Contract }.OfType<JsonElement>());
+        return snapshot with
+        {
+            TypeDependencies = dependencies.Length == 0 ? null : dependencies,
+            PinnedInput = manifest.Input?.Contract != null ? manifest.Input.Pin(definitions) : null,
+            PinnedOutput = manifest.Output?.Contract != null ? manifest.Output.Pin(definitions) : null
+        };
+    }
+
     private static ToolSnapshot CreateSnapshot(byte[] bytes, Func<string, byte[]> read)
     {
         var exec = Parse(bytes).Execution ?? throw new InvalidDataException("Missing execution table.");
@@ -91,9 +107,10 @@ public sealed class ToolPackage : GovernedTool
         this.state = state;
         limits = sandbox ?? new();
         manifest = Parse(snapshot.Manifest);
+        manifest = manifest with { Input = snapshot.PinnedInput ?? manifest.Input, Output = snapshot.PinnedOutput ?? manifest.Output };
         var (schema, tool, exec, permissions, input, output) = manifest;
         if (schema != 1 || tool == null || exec == null || permissions is not { Workspace: "none" or "read", Network: "none" } ||
-            input?.Type != "object" || tool.Name == null || !Regex.IsMatch(tool.Name, @"\A[a-z][a-z0-9_]{0,47}\z") ||
+            input == null || !input.ObjectParameters() || tool.Name == null || !Regex.IsMatch(tool.Name, @"\A[a-z][a-z0-9_]{0,47}\z") ||
             tool.Version == null || !ValidFile(tool.Version) || string.IsNullOrWhiteSpace(tool.Description) || tool.Description.Length > 512 ||
             string.IsNullOrWhiteSpace(tool.Category) || tool.Category.Length > 64)
             throw new InvalidDataException("Invalid schema version, tool identity, permissions or input contract.");

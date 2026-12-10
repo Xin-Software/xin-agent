@@ -43,6 +43,14 @@ public sealed class CheckManifest : ModuleActivity
     }
 }
 
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class PositiveCount : ModuleActivity<int, bool>
+{
+    protected override ValueTask<(bool Result, string Outcome)> Evaluate(ActivityExecutionContext context, int input) =>
+        ValueTask.FromResult((input > 0, "Done"));
+}
+
 internal sealed class ManifestModule(bool grant) : IXinModule, IConfigurableModule
 {
     public string Section => "manifest";
@@ -57,6 +65,9 @@ internal sealed class ManifestModule(bool grant) : IXinModule, IConfigurableModu
             catalog.AddResource(new Resource("validator", "artifact-manifest", 1, "v1", "Validate artifact manifests"));
     }
 
-    public void RegisterActivities(Elsa.Features.Services.IModule elsa) =>
+    public void RegisterActivities(Elsa.Features.Services.IModule elsa)
+    {
+        elsa.AddAuthorableActivity<PositiveCount>();
         elsa.AddAuthorableActivity<CheckManifest>("validator", "artifact-manifest");
+    }
 }

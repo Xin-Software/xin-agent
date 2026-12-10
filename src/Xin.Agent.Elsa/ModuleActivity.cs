@@ -2,6 +2,7 @@ using Xin.Agent.Core;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Schema;
 using Elsa.Extensions;
 using Elsa.Features.Services;
 using Elsa.Workflows;
@@ -68,13 +69,55 @@ public static class AuthoringExtensions
             var exits = descriptor.Ports.Select(p => p.Name).ToArray();
             if (exits.Length == 0 || exits.Any(e => !WorkflowDesign.Identifier(e)))
                 throw new InvalidDataException($"Invalid authorable outcomes for {descriptor.TypeName}");
+            var module = registration.Type.BaseType;
+            while (module != null && !(module.IsGenericType && module.GetGenericTypeDefinition() == typeof(ModuleActivity<,>)))
+                module = module.BaseType;
+            var runtimeInput = module == null ? (JsonElement?)null : NativeSchema(module.GetGenericArguments()[0]);
+            var runtimeOutput = module == null ? (JsonElement?)null : NativeSchema(descriptor.Outputs.Single(o => o.Name == "Result").Type);
             catalog.RegisterActivity(new(descriptor.TypeName, ["text"], exits, [], ["result"],
-                Configuration: configuration.ToArray(), Version: descriptor.Version, GrantType: registration.GrantType, GrantId: registration.GrantId, NativeType: descriptor.TypeName));
+                Configuration: configuration.ToArray(), Version: descriptor.Version, GrantType: registration.GrantType, GrantId: registration.GrantId, NativeType: descriptor.TypeName,
+                InputSchema: runtimeInput, OutputSchema: runtimeOutput));
         }
+    }
+
+    private static JsonElement NativeSchema(Type type)
+    {
+        if (type == typeof(int)) return JsonSerializer.SerializeToElement(new { type = "integer", minimum = int.MinValue, maximum = int.MaxValue });
+        var options = new JsonSerializerOptions(WorkflowDesign.Json) { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict };
+        options.MakeReadOnly(populateMissingResolver: true);
+        var node = options.GetJsonSchemaAsNode(type, new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true });
+        return ValueSchema.Compile(JsonSerializer.SerializeToElement(node)).Document;
     }
 }
 
 public abstract class ModuleActivity : WorkflowBlock
 {
     public abstract ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input);
+}
+
+internal interface ITypedModuleActivity
+{
+    ValueTask<(JsonElement Value, string Outcome)> InvokeValue(ActivityExecutionContext context, JsonElement value);
+}
+
+public abstract class ModuleActivity<TInput, TResult> : ModuleActivity, ITypedModuleActivity
+{
+    [Elsa.Workflows.Attributes.Output]
+    public Output<TResult> Result { get; set; } = new();
+
+    protected abstract ValueTask<(TResult Result, string Outcome)> Evaluate(ActivityExecutionContext context, TInput input);
+
+    async ValueTask<(JsonElement Value, string Outcome)> ITypedModuleActivity.InvokeValue(ActivityExecutionContext context, JsonElement value)
+    {
+        var input = typeof(TInput) == typeof(int) ? (TInput)(object)checked((int)value.GetDecimal()) : value.Deserialize<TInput>(WorkflowDesign.Json)!;
+        var (result, outcome) = await Evaluate(context, input);
+        context.Set(Result, result);
+        return (JsonSerializer.SerializeToElement(result, WorkflowDesign.Json), outcome);
+    }
+
+    public sealed override async ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input)
+    {
+        var (value, outcome) = await ((ITypedModuleActivity)this).InvokeValue(context, JsonSerializer.Deserialize<JsonElement>(input));
+        return (value.GetRawText(), outcome);
+    }
 }

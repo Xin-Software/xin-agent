@@ -17,6 +17,8 @@ Usage: xin-agent COMMAND [OPTIONS]
   status [--json] | logs [--follow] Inspect the service
   update [--check] [--version TAG]        Install a verified release
   version | doctor                 Inspect this installation
+  types list | show ID | dependencies ID
+  types validate FILE | register FILE | export ID REVISION | retire ID | remove ID
   editor                           Launch the independent web client
   provider list | add | edit | show | test | remove
   config path | reference | get KEY | set KEY VALUE
@@ -137,6 +139,6 @@ For a private release, download install-web.sh with authenticated gh release dow
         done
         rm -f -- "${XDG_STATE_HOME:-$HOME/.local/state}/xin-agent/installation.json"
         echo 'Uninstalled Xin Agent.' ;;
-    auth|models|provider|tools|workspace|run) exec "$binary" --admin "$@" ;;
+    auth|models|provider|tools|types|workspace|run) exec "$binary" --admin "$@" ;;
     *) help >&2; exit 2 ;;
 esac

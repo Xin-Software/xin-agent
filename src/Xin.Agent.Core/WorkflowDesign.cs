@@ -12,7 +12,8 @@ public interface IWorkflowResourceValidation
 
 public sealed record WorkflowRoute(string Id, string Label, string? To, string? Value = null,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    string[]? Grants = null);
+    string[]? Grants = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? Return = null);
 
 public sealed record WorkflowRow(
     string Id,
@@ -37,14 +38,22 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Skills = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, JsonElement>? ProviderOptions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VariableScope = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool StreamResponse = false
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool StreamResponse = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? Value = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? Right = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? ResponseSchema = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PinnedToolContract? ToolContract = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolRevisions = null
 )
 {
     internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
 }
 
 public sealed record WorkflowDesign(string Id, string Title, string Start, WorkflowRow[] Rows,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallableContract? Callable = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallableContract? Callable = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, JsonElement>? LocalTypes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowData? Data = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TypeDependencies = null)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -80,6 +89,35 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             _ => ["done"],
         };
 
+    internal WorkflowDesign PinTypes(Catalog catalog)
+    {
+        if (Data == null && LocalTypes == null && Callable?.Input?.Contract == null && Callable?.Output?.Contract == null) return this;
+        var types = catalog.Types;
+        var definitions = NamedTypes.Definitions(types, LocalTypes);
+        var schemas = (LocalTypes?.Values.AsEnumerable() ?? []).Concat(Data?.Variables?.Where(v => v != null).Select(v => v.Schema) ?? [])
+            .Concat(Rows.Select(r => r.ResponseSchema).Append(Callable?.Input?.Contract).Append(Callable?.Output?.Contract)
+                .Append(Data?.Result).OfType<JsonElement>());
+        var pins = NamedTypes.Dependencies(types, schemas).Concat(TypeDependencies ?? []).Distinct().Order(StringComparer.Ordinal).ToArray();
+        return this with
+        {
+            TypeDependencies = pins.Length == 0 ? null : pins,
+            Data = Data?.Pin(definitions),
+            Rows = Rows.Select(r => r with
+            {
+                ResponseSchema = r.ResponseSchema is { } schema ? ValueSchema.Compile(schema, definitions).Document : null,
+                ToolContract = Data == null ? null : r.ToolContract ?? catalog.PinTool(r),
+                ToolRevisions = Data == null || r.Tools is not { Length: > 0 } ? null :
+                    r.ToolRevisions ?? r.Tools.Distinct().ToDictionary(key => key, key => catalog.ToolRevision(key) ?? throw new InvalidDataException("Unknown tool revision."))
+            }).ToArray(),
+            LocalTypes = LocalTypes?.ToDictionary(p => p.Key, p => ValueSchema.Compile(p.Value, definitions).Document),
+            Callable = Callable == null ? null : Callable with
+            {
+                Input = Callable.Input?.Pin(definitions) ?? throw new InvalidDataException("Missing callable input."),
+                Output = Callable.Output?.Pin(definitions) ?? throw new InvalidDataException("Missing callable output.")
+            }
+        };
+    }
+
     public string[] Check(Catalog catalog)
     {
         List<string> errors = [];
@@ -89,11 +127,21 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             || Rows is not { Length: > 0 and <= 64 }
         )
             return ["Give the workflow an ID, title and 1–64 blocks."];
-        if (Callable != null)
+        WorkflowDesign pinned;
+        try
         {
-            try { catalog.ValidateCallable(new(Id, Id, "draft", Callable.Description, Callable.Input, Callable.Output, Callable.Grants)); }
-            catch (InvalidDataException e) { errors.Add(e.Message); }
+            pinned = PinTypes(catalog);
+            if (Data == null && Rows.Any(r => r.Value != null || r.Right != null || r.ToolContract != null || r.ResponseSchema != null || r.Routes?.Any(e => e.Return != null) == true))
+                errors.Add("Typed bindings require workflow data version 2.");
+            if (pinned.Data != null && pinned.Callable != null && (pinned.Callable.Output.Contract == null || pinned.Callable.Output.Type != "schema" ||
+                !ValueSchema.Compile(pinned.Data.Result).AssignableTo(ValueSchema.Compile(pinned.Callable.Output.Contract!.Value))))
+                errors.Add("Typed callable output must accept the workflow result contract.");
+            if (pinned.Data != null && pinned.Callable?.Input.Type == "schema" && pinned.Rows.Any(r => r.Id == Start && Human(r.Kind)))
+                errors.Add("A typed callable must start with a data activity. Place human questions after its entry.");
+            if (pinned.Callable is { } contract)
+                catalog.ValidateCallable(new(Id, Id, "draft", contract.Description, contract.Input, contract.Output, contract.Grants));
         }
+        catch (InvalidDataException e) { return [e.Message]; }
         var ids = Rows.Select(r => r.Id).ToHashSet();
         if (ids.Count != Rows.Length || !ids.Contains(Start))
             errors.Add("Choose one entry and use unique block IDs.");
@@ -113,13 +161,13 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 continue;
             }
             if (
-                row.Id == Start
+                Data == null && row.Id == Start
                 && (catalog.Activities[row.Kind].Fields.Contains("model") || Binding.Matches(row.Text).Any(m => !m.Value.StartsWith("{{vars.session.", StringComparison.Ordinal)))
             )
                 Error("Entry requires an upstream value.");
             if (catalog.Activities[row.Kind].Fields.Contains("model"))
             {
-                if (Start != row.Id && !Binding.IsMatch(row.Text))
+                if (Data == null && Start != row.Id && !Binding.IsMatch(row.Text))
                     Error("Connect an upstream input in the prompt.");
                 if (row.Skills is { Length: > 16 } || row.Skills?.Any(id => !catalog.Resources.Any(r => r.Type == "skill" && r.Id == id)) == true)
                     Error("Unknown skill or too many skills.");
@@ -148,7 +196,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 Error("Live responses require a named provider on an Agent or Inference activity.");
             if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
                 Error("Select exactly one callable workflow.");
-            if (row.Kind == "Call workflow" && row.Tools is [var binding] && catalog.TryCallable(binding, out var callable) && !Binding.IsMatch(row.Text))
+            if (Data == null && row.Kind == "Call workflow" && row.Tools is [var binding] && catalog.TryCallable(binding, out var callable) && !Binding.IsMatch(row.Text))
             {
                 try { callable.Input.Validate(row.Text); }
                 catch (Exception e) when (e is InvalidDataException or JsonException) { Error("Literal input does not match the callable contract."); }
@@ -184,7 +232,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 && row.Routes.Select(r => r.Label).Distinct().Count() != row.Routes.Length
             )
                 Error("Choice labels must be unique.");
-            if (row.Kind == "Condition" && row.Id == Start)
+            if (Data == null && row.Kind == "Condition" && row.Id == Start)
                 Error("Condition requires an upstream value.");
             var extension = catalog.Activities.GetValueOrDefault(row.Kind);
             if (extension != null)
@@ -241,7 +289,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 errors.Add($"{row.Id} · Unreachable block.");
         }
         if (errors.Count == 0)
-            errors.AddRange(WorkflowConnections.Validate(this, catalog));
+            errors.AddRange(WorkflowConnections.Validate(pinned, catalog));
         return errors.ToArray();
     }
 
@@ -251,7 +299,8 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
 
     internal string Native(Catalog catalog, bool historicalLiteralTypes = false)
     {
-        var activities = Rows.Select(row =>
+        var pinned = PinTypes(catalog);
+        var activities = pinned.Rows.Select(row =>
         {
             var descriptor = catalog.Activities[row.Kind];
             var projected = row with
@@ -299,16 +348,22 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             },
             Json
         );
-        if (Callable == null) return body;
+        if (Callable == null && LocalTypes == null && Data == null) return body;
         var native = JsonNode.Parse(body)!.AsObject();
-        native["customProperties"] = new JsonObject { ["xinCallable"] = JsonSerializer.SerializeToNode(Callable, Json) };
+        var custom = new JsonObject();
+        if (Callable != null) custom["xinCallable"] = JsonSerializer.SerializeToNode(pinned.Callable, Json);
+        if (LocalTypes != null) custom["xinLocalTypes"] = JsonSerializer.SerializeToNode(pinned.LocalTypes, Json);
+        if (Data != null) custom["xinData"] = JsonSerializer.SerializeToNode(pinned.Data, Json);
+        if (pinned.TypeDependencies != null) custom["xinTypeDependencies"] = JsonSerializer.SerializeToNode(pinned.TypeDependencies);
+        native["customProperties"] = custom;
         return native.ToJsonString(Json);
     }
 
     internal static CallableContract? ReadContract(JsonElement def)
     {
         if (!def.TryGetProperty("customProperties", out var properties)) return null;
-        Fields.Object(properties, "xinCallable");
+        Fields.Object(properties, "xinCallable", "xinLocalTypes", "xinData", "xinTypeDependencies");
+        if (!properties.TryGetProperty("xinCallable", out _)) return null;
         return properties.GetProperty("xinCallable").Deserialize<CallableContract>(Json) ?? throw new InvalidDataException("invalid_callable");
     }
 
@@ -418,8 +473,25 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             def.GetProperty("definitionId").GetString()!,
             def.GetProperty("name").GetString()!,
             root.GetProperty("start").GetString()!,
-            rows, ReadContract(def)
+            rows, ReadContract(def), def.TryGetProperty("customProperties", out var custom) && custom.TryGetProperty("xinLocalTypes", out var types)
+                ? types.Deserialize<Dictionary<string, JsonElement>>(Json) : null,
+            custom.ValueKind == JsonValueKind.Object && custom.TryGetProperty("xinData", out var data) ? data.Deserialize<WorkflowData>(Json) : null,
+            custom.ValueKind == JsonValueKind.Object && custom.TryGetProperty("xinTypeDependencies", out var deps) ? deps.Deserialize<string[]>() : null
         );
+        // Only drafts may depend on a mutable catalogue alias. Imported native definitions
+        // already have a content hash, so all their schemas must be self-contained.
+        foreach (var schema in graph.LocalTypes?.Values ?? Enumerable.Empty<JsonElement>()) ValueSchema.Compile(schema);
+        if (graph.Data != null)
+        {
+            graph.Data.Pin(new Dictionary<string, JsonElement>());
+            foreach (var row in rows)
+            {
+                if (row.ResponseSchema is { } response) ValueSchema.Compile(response);
+                if (row.Tools is { Length: > 0 } && row.ToolRevisions == null) throw new InvalidDataException("Missing tool revisions.");
+                if (catalog.SelectedTool(row) != null && row.ToolContract == null)
+                    throw new InvalidDataException("Typed tool invocation needs a pinned contract.");
+            }
+        }
         if (used.Count != 0)
             throw new InvalidDataException("Connection refers to an unknown exit.");
         return graph;

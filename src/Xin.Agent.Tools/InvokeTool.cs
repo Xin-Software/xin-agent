@@ -38,7 +38,7 @@ public sealed class InvokeTool : ModuleActivity
             if (value.ValueKind != JsonValueKind.String) return value;
             var literal = value.GetString()!;
             var expanded = Expand(literal, values, block);
-            if (expected.GetProperty("type").GetString() != "string" && literal.StartsWith("{{", StringComparison.Ordinal) && literal.EndsWith("}}", StringComparison.Ordinal))
+            if ((expected.GetProperty("type").ValueKind != JsonValueKind.String || !expected.GetProperty("type").ValueEquals("string")) && literal.StartsWith("{{", StringComparison.Ordinal) && literal.EndsWith("}}", StringComparison.Ordinal))
                 return JsonSerializer.Deserialize<JsonElement>(expanded);
             return expanded;
         }
@@ -65,7 +65,16 @@ public sealed class InvokeTool : ModuleActivity
     private async ValueTask ResumeTool(ActivityExecutionContext context)
     {
         var receipt = context.GetRequiredService<IWorkflowInvocations>().Consume(context.ExecutionRunId(), context.Id).Single();
-        if (receipt.State == "completed") await Follow(context, Row(context), receipt.Output!, ["Done"]);
+        if (receipt.State == "completed")
+        {
+            var output = receipt.Output!;
+            var db = context.GetRequiredService<IBlockState>();
+            var catalog = context.GetRequiredService<Catalog>();
+            if (catalog.DesignFor(db.BlockVersion(context.ExecutionRunId()))?.Data != null &&
+                catalog.TryCallable(receipt.Binding, out var target) && target.Output.Type == "string")
+                output = JsonSerializer.Serialize(output);
+            await Follow(context, Row(context), output, ["Done"]);
+        }
         else await Fail(context, Row(context), "child_" + receipt.State);
     }
 
@@ -89,7 +98,13 @@ public sealed class InvokeTool : ModuleActivity
     {
         var tool = Resolve(context);
         using var args = JsonDocument.Parse(input);
-        var result = await tool.InvokeAsync(args.RootElement, context.ExecutionRunId(),
+        var run = context.ExecutionRunId();
+        if (context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run)))
+        {
+            var value = await tool.InvokeValueAsync(args.RootElement, run, context.GetRequiredService<IToolOperations>(), context.CancellationToken);
+            return (value.GetRawText(), "Done");
+        }
+        var result = await tool.InvokeAsync(args.RootElement, run,
             context.GetRequiredService<IToolOperations>(), context.CancellationToken);
         return (result, "Done");
     }

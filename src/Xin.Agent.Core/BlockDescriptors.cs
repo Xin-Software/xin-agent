@@ -10,7 +10,9 @@ public sealed record BlockDescriptor(
     string[] Outputs,
     bool Human = false,
     bool DynamicExits = false,
-    ActivityField[]? Configuration = null, int Version = 1, string? GrantType = null, string? GrantId = null, string? NativeType = null
+    ActivityField[]? Configuration = null, int Version = 1, string? GrantType = null, string? GrantId = null, string? NativeType = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] JsonElement? InputSchema = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] JsonElement? OutputSchema = null
 )
 {
     public static IEnumerable<BlockDescriptor> Available(Catalog catalog) =>

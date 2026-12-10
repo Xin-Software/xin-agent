@@ -3,6 +3,7 @@
 # ///
 """Exercise workflow publication and revision loops against an isolated AI fixture host."""
 
+import json
 import os
 from pathlib import Path
 import secrets
@@ -419,6 +420,104 @@ def exercise(state):
         )
         assert not any(w["name"] == key for w in run("workflow/list"))
         assert op("workflow/manage/get", id=key)["draft"]
+        counter = json.loads((ROOT / "examples/typed-workflows/counter.json").read_text())
+        counter_id = counter["id"]
+        counter["rows"][0]["value"]["value"] = "1"
+        revision = op("workflow/manage/save", id=counter_id, revision=0, design=counter)["revision"]
+        errors = op("workflow/manage/check", id=counter_id, revision=revision)["errors"]
+        assert any("integer" in e and "increment" in e for e in errors), errors
+        counter["rows"][0]["value"]["value"] = 1
+        revision = op("workflow/manage/save", id=counter_id, revision=revision, dataVersion=2, design=counter)["revision"]
+        assert not op("workflow/manage/check", id=counter_id, revision=revision)["errors"]
+        op("workflow/manage/publish", id=counter_id, revision=revision)
+        counter_run = run("run/submit", workflow=counter_id, idempotencyKey="counter")
+        for _ in range(200):
+            counter_run = run("run/get", runId=counter_run["runId"])
+            if counter_run["state"] not in ("queued", "running"):
+                break
+            time.sleep(0.05)
+        assert counter_run.get("result") == 3, (counter_run, run("execution/trace", runId=counter_run["runId"]))
+        visits = run("execution/blocks", runId=counter_run["runId"])
+        assert [v["output"] for v in visits if v["block"] == "increment"] == [1, 2, 3], visits
+        assert all(isinstance(v["output"], bool) for v in visits if v["block"] == "threshold"), visits
+        examples = ROOT / "examples/typed-workflows"
+
+        def findings_for(design):
+            rev = op("workflow/manage/save", id=design["id"], revision=0, design=design)["revision"]
+            return op("workflow/manage/check", id=design["id"], revision=rev)["errors"]
+
+        # Both arms can run before the join. Their increments must not race.
+        fork = dict(id="typed-fork", title="Typed parallel writes", start="split", data=counter["data"],
+                    rows=[parallel["rows"][0], *[
+                        dict(counter["rows"][0], id=arm, routes=[route("done","Done","join")])
+                        for arm in ("left","right")],
+                        dict(counter["rows"][0], id="join", routes=[route("done","Done","$finish")])])
+        assert any("Concurrent" in issue for issue in findings_for(fork))
+        uninitialised = json.loads(json.dumps(counter))
+        uninitialised["id"] = "uninitialised-counter"
+        del uninitialised["data"]["variables"][0]["initialValue"]
+        assert any("initialised" in issue for issue in findings_for(uninitialised))
+
+        def publish_typed(graph):
+            key = graph["id"]
+            revision = op("workflow/manage/save", id=key, revision=0, design=graph)["revision"]
+            findings = op("workflow/manage/check", id=key, revision=revision)["errors"]
+            assert not findings, findings
+            op("workflow/manage/publish", id=key, revision=revision)
+
+        def await_state(rid, expected):
+            for _ in range(200):
+                current = run("run/get", runId=rid)
+                if current["state"] == expected:
+                    return current
+                assert current["state"] not in ("completed", "failed", "uncertain"), current
+                time.sleep(0.05)
+            raise AssertionError((rid, expected))
+
+        local = json.loads((examples / "local-review.json").read_text())
+        publish_typed(local)
+        payload = {"accepted": False, "summary":"", "findings":["needs review"]}
+        result = run("run/submit", workflow=local["id"], input={"value":payload}, idempotencyKey="local")
+        assert await_state(result["runId"], "completed")["result"] == payload
+        assert not run("type/list")
+        convert = json.loads((examples / "convert-count.json").read_text())
+        publish_typed(convert)
+        for text, expected in [("42",43),("hello",None)]:
+            result = run("run/submit", workflow=convert["id"], input={"prompt":text}, idempotencyKey="convert-"+text)
+            final = await_state(result["runId"], "completed" if expected else "failed")
+            assert final["result"] == expected
+
+        definition = json.loads((examples / "review-result.json").read_text())
+        assert op("type/register", **definition)["revision"] == 1
+        answer_type = {"$ref":"global:ReviewResult"}
+        graph = dict(id="typed-resume", title="Typed session recovery", start="increment",
+            data=dict(version=2, variables=[dict(name="visits",scope="session",schema={"type":"integer"},initialValue=0)],
+                result={"type":"integer"}),
+            rows=[dict(id="increment", title="Count", kind="Set variable", text="", variable="visits",variableScope="session",op="add",
+                value={"kind":"literal","value":1},routes=[route("done","Continue","question")]),
+                dict(id="question", title="Review?",kind="Text input",text="Review",responseSchema=answer_type,
+                    routes=[dict(id="done",label="Done",to="$finish",**{"return":{"kind":"reference","source":"vars.session.visits"}})])])
+        publish_typed(graph)
+        turns = run("session/start", workflow=graph["id"])
+        for turn in (1,2):
+            rid = run("run/submit",sessionId=turns["sessionId"],idempotencyKey="typed-session-"+str(turn))["runId"]
+            await_state(rid,"suspended")
+            question = run("interaction/list",runId=rid)[0]
+            assert question["responseSchema"] == definition["schema"]
+            if turn == 1:
+                assert op("type/register",id="ReviewResult",description="Changed",schema={"type":"boolean"})["revision"] == 2
+                for ws in sockets: ws.close()
+                sockets.clear()
+                proc.kill()
+                proc.wait(timeout=20)
+                proc = start()
+                op, run = connect(operator), connect(runner)
+            response = dict(interactionId=question["interactionId"],expectedRevision=1,idempotencyKey="answer"+str(turn))
+            try: run("interaction/respond",response=True,**response)
+            except ValueError: pass
+            else: raise AssertionError("Recovered session used the new global revision")
+            run("interaction/respond",response=payload,**response)
+            assert await_state(rid,"completed")["result"] == turn
         # A session pins its version even after an operator unpublishes it.
         pub = op("workflow/manage/get", id=name)
         op(

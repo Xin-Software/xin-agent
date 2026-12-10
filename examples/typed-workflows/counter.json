@@ -1,0 +1,26 @@
+{
+  "id": "typed-counter",
+  "title": "Typed counter",
+  "start": "increment",
+  "data": {
+    "version": 2,
+    "variables": [{"name":"retryCount","scope":"run","schema":{"type":"integer"},"initialValue":0}],
+    "result": {"type":"integer"}
+  },
+  "rows": [
+    {
+      "id":"increment","title":"Increment retry count","kind":"Set variable","variable":"retryCount","op":"add","text":"",
+      "value":{"kind":"literal","value":1},
+      "routes":[{"id":"done","label":"Done","to":"threshold"}]
+    },
+    {
+      "id":"threshold","title":"Reached the threshold?","kind":"Condition","op":"atLeast","text":"",
+      "value":{"kind":"reference","source":"vars.retryCount"},
+      "right":{"kind":"literal","value":3},
+      "routes":[
+        {"id":"true","label":"Reached","to":"$finish","return":{"kind":"reference","source":"vars.retryCount"}},
+        {"id":"false","label":"Repeat","to":"increment"}
+      ]
+    }
+  ]
+}

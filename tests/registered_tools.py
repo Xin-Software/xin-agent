@@ -97,7 +97,7 @@ def exercise(directory, live_model=None, simulator=None):
                 "\n[limits]\nprovider_timeout_seconds=120\nmax_calls=16\nmax_tool_calls=32\nmax_input_tokens=262144\nmax_output_tokens=16384\nreuse_settled_reservations=true\n"
             )
         file.write(
-            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
+            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["workflow/review-with-approval","tool/review_summary","tool/review_changes", "tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
         )
     operator = secrets.token_hex(32)
     runner = secrets.token_hex(32)
@@ -108,12 +108,24 @@ def exercise(directory, live_model=None, simulator=None):
         ROOT / "examples/tool-platform/skills/development", directory / "state/skills/development"
     )
     shutil.copytree(ROOT / "examples/tool-platform/fixture", workspace, dirs_exist_ok=True)
+    typed_examples = ROOT / "examples/typed-workflows"
+    admin("types", "register", typed_examples / "review-result.json")
+    admin("tools", "register", typed_examples / "review-tool")
+    admin("tools", "register", typed_examples / "summary-tool")
     for name in ("calculate-statistics", "word-count", "verify-workspace"):
         admin("tools", "register", ROOT / "examples/tools" / name)
 
     def invalid(*args):
         rejection = subprocess.run([HOST, "--admin", *args], env=env, capture_output=True)
         assert rejection.returncode != 0, args
+
+    spare = directory / "scratch-type.json"
+    spare.write_text(json.dumps({"id":"Scratch", "description":"Temporary", "schema":{"type":"integer"}}))
+    admin("types", "register", spare)
+    invalid("types", "remove", "Scratch")
+    admin("types", "retire", "Scratch")
+    assert json.loads(admin("types", "remove", "Scratch"))["removed"] == "Scratch"
+    assert any(ref.startswith("tool-snapshot:") for ref in json.loads(admin("types", "dependencies", "ReviewResult")))
 
     package = directory / "candidate"
     shutil.copytree(ROOT / "examples/tools/calculate-statistics", package)
@@ -270,6 +282,64 @@ def exercise(directory, live_model=None, simulator=None):
                     return result
                 time.sleep(0.05)
             raise AssertionError("Run did not complete")
+
+        review = json.loads((typed_examples / "review-workflow.json").read_text())
+        # A package keeps its resolved output when the active global alias changes.
+        revised = rpc("type/register", id="ReviewResult", description="A later revision", schema={"type":"string"})
+        assert revised["revision"] == 2
+        review["data"]["result"]["$ref"] = "global:ReviewResult@1"
+        def publish_typed(graph):
+            key = graph["id"]
+            revision = rpc("workflow/manage/save", id=key, revision=0, design=graph)["revision"]
+            errors = rpc("workflow/manage/check", id=key, revision=revision)["errors"]
+            assert not errors, errors
+            rpc("workflow/manage/publish", id=key, revision=revision)
+
+        publish_typed(review)
+        consumers = rpc("type/dependencies", id="ReviewResult")
+        assert any(item.startswith("workflow:" + review["id"] + "@") for item in consumers), consumers
+        assert any(item.startswith("tool-snapshot:") for item in consumers), consumers
+
+        reviewed = execute(rpc("session/start", workflow=review["id"])["sessionId"], "sample")
+        assert reviewed["result"] == {"accepted": True, "summary": '"sample"', "findings": []}, reviewed
+        if not live_model:
+            review["id"] = "typed-agent-review"
+            review["rows"][1] = dict(id="review",title="Review",kind="Agent",text="",model="default",tools=["review_changes"],
+                responseSchema={"$ref":"global:ReviewResult@1"}, value={"kind":"reference","source":"request"},
+                routes=[dict(id="done",label="Done",to="accepted")])
+            publish_typed(review)
+            reviewed = execute(rpc("session/start", workflow=review["id"])["sessionId"], {"description":"agent review"})
+            assert reviewed["result"] == {"accepted":True, "summary":"agent review", "findings":[]}, reviewed
+
+        composition = json.loads((typed_examples / "compose-reviews.json").read_text())
+        publish_typed(composition)
+        summary = execute(rpc("session/start",workflow=composition["id"])["sessionId"], "composed")
+        assert summary["result"] == '"composed"', summary
+        composition["id"] = "incompatible-composition"
+        composition["rows"][-1]["value"]["source"] = "review.summary"
+        revision = rpc("workflow/manage/save",id=composition["id"],revision=0,design=composition)["revision"]
+        assert any("incompatible" in e for e in rpc("workflow/manage/check",id=composition["id"],revision=revision)["errors"])
+        if not live_model:
+            child = json.loads((typed_examples / "optional-approval.json").read_text())
+            publish_typed(child)
+            parent = json.loads((typed_examples / "approval-agent.json").read_text())
+            pinned = rpc("workflow/manage/get", id=child["id"])["published"]
+            parent["rows"][-1]["tools"] = ["workflow:"+child["id"]+"@"+pinned]
+            publish_typed(parent)
+            session = rpc("session/start",workflow=parent["id"])["sessionId"]
+            rid = rpc("run/submit",sessionId=session,input={"prompt":"approval"},idempotencyKey="typed-agent-approval")["runId"]
+            for _ in range(240):
+                pending = [q for q in rpc("interaction/list",runId=rid) if q["state"]=="pending"]
+                if pending: break
+                time.sleep(.05)
+            assert pending, rpc("execution/trace",runId=rid)
+            assert pending[0]["authority"]=="operator"
+            rpc("interaction/respond",interactionId=pending[0]["interactionId"],response="approve",expectedRevision=1,idempotencyKey="approve")
+            for _ in range(240):
+                receipt=rpc("run/get",runId=rid)
+                if receipt["state"] in ("completed","failed","uncertain"): break
+                time.sleep(.05)
+            assert receipt["result"] == {"accepted":True,"summary":"approval","findings":[]}, (receipt,rpc("execution/trace",runId=rid))
 
         for name, tool, payload, agent in [
             ("calculation", "calculate_statistics", {"values": [2, 3, 10]}, False),

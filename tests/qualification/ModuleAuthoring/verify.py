@@ -91,6 +91,20 @@ with tempfile.TemporaryDirectory() as state:
     with serve(state, "--omit") as call:
         assert kind not in [b["kind"] for b in call("workflow/manage/list")["blocks"]]
     with serve(state, "--grant") as call:
+        typed_kind = "Qualification.PositiveCount"
+        descriptor = next(d for d in call("workflow/manage/list")["blocks"] if d["kind"] == typed_kind)
+        assert descriptor["inputSchema"]["type"] == "integer" and descriptor["outputSchema"]["type"] == "boolean", descriptor
+        typed = dict(id="positive",title="Is positive?",start="compare",data=dict(version=2,variables=[],result={"type":"boolean"}),
+            rows=[dict(id="compare",title="Compare",kind=typed_kind,text="",value={"kind":"literal","value":1},
+                routes=[dict(id="Done",label="Done",to="$finish")])])
+        saved = call("workflow/manage/save",id="positive",revision=0,design=typed)
+        call("workflow/manage/publish",id="positive",revision=saved["revision"])
+        rid = call("run/submit",workflow="positive",idempotencyKey="positive-test")["runId"]
+        for _ in range(200):
+            final = call("run/get",runId=rid)
+            if final["state"] not in ("running","queued"): break
+            time.sleep(.05)
+        assert final["result"] is True, final
         revision = create_draft(call)
     with serve(state) as call:
         errors = call("workflow/manage/check", id="probe", revision=revision)["errors"]

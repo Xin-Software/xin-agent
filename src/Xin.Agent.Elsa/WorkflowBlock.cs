@@ -38,12 +38,26 @@ public class WorkflowBlock : Activity
                 await c.CompleteActivityWithOutcomesAsync("blocked");
                 return;
             }
+            var typed = graph.Data == null ? null : new TypedWorkflow(graph, c.GetRequiredService<Catalog>());
             var expanded = new Dictionary<string, string>(StringComparer.Ordinal);
             string Input(string text)
             {
                 if (expanded.TryGetValue(text, out var previous)) return previous;
-                var value = ResolveInput(c, text, values, row.Id);
-                if (text == row.Text) db.VisitInput(c.Id, "input", value);
+                string value;
+                string? evidence = null;
+                if (typed == null) value = ResolveInput(c, text, values, row.Id);
+                else if (row.Value == null) value = text;
+                else
+                {
+                    var input = typed.Resolve(row.Value, values);
+                    typed.Input(row)?.Validate(input, row.Id + ".input");
+                    evidence = input.GetRawText();
+                    var plain = row.Kind is "Agent" or "Inference" || row.Kind == "Call workflow" &&
+                        c.GetRequiredService<Catalog>().TryCallable(row.Tools![0], out var callable) && callable.Input.Type == "string";
+                    value = plain ? input.GetString()! : input.GetRawText();
+                    if (value.Length > 8192) throw new InvalidDataException("Activity input exceeds size limit.");
+                }
+                if (text == row.Text) db.VisitInput(c.Id, "input", evidence ?? (typed == null ? value : JsonSerializer.Serialize(value)));
                 if (row.Kind == "Condition" && text == (row.Operand ?? "")) db.VisitInput(c.Id, "operand", value);
                 expanded[text] = value;
                 return value;
@@ -53,6 +67,42 @@ public class WorkflowBlock : Activity
             if (descriptor.GrantType != null)
                 c.GetRequiredService<IResourceUse>().RecordResource(run, c.GetRequiredService<Catalog>().Resources.Single(r => r.Type == descriptor.GrantType && r.Id == descriptor.GrantId));
             if ((row.Tools is { Length: > 0 } || descriptor.Configuration?.Any(f => f.ResourceType == "tool") == true) && await Defer(c, row, Input(row.Text))) return;
+            if (typed != null && row.Kind == "Set variable")
+            {
+                var operand = typed.Resolve(row.Value!, values);
+                db.VisitInput(c.Id, "input", operand.GetRawText());
+                var assigned = db.AssignTypedVariable(run, c.Id, typed.Variable(row), operand, row.Op == "add");
+                await Follow(c, row, assigned, ["done"]);
+                return;
+            }
+            if (typed != null && row.Kind == "Condition")
+            {
+                var left = typed.Resolve(row.Value!, values);
+                var right = typed.Resolve(row.Right!, values);
+                typed.SourceSchema(row.Value!.Source!).Validate(right, row.Id + ".right");
+                db.VisitInput(c.Id, "input", left.GetRawText());
+                db.VisitInput(c.Id, "operand", right.GetRawText());
+                bool matches = row.Op switch
+                {
+                    "greater" => left.GetDecimal() > right.GetDecimal(),
+                    "atLeast" => left.GetDecimal() >= right.GetDecimal(),
+                    "equals" => JsonElement.DeepEquals(left, right),
+                    _ => throw new InvalidDataException("Unsupported comparison.")
+                };
+                var outcome = matches ? "true" : "false";
+                await Follow(c, row, outcome, [outcome]);
+                return;
+            }
+            if (typed != null && this is ITypedModuleActivity native)
+            {
+                var input = typed.Resolve(row.Value!, values);
+                typed.Input(row)!.Validate(input, row.Id + ".input");
+                db.VisitInput(c.Id, "input", input.GetRawText());
+                var (value, outcome) = await native.InvokeValue(c, input);
+                if (!descriptor.Exits.Contains(outcome)) throw new InvalidDataException("Invalid activity outcome.");
+                await Follow(c, row, value.GetRawText(), [outcome]);
+                return;
+            }
             if (this is ModuleActivity module)
             {
                 var result = await module.InvokeAsync(c, Input(row.Text));
@@ -85,7 +135,7 @@ public class WorkflowBlock : Activity
                 && !c.CancellationToken.IsCancellationRequested
             )
         {
-            await Fail(c, row, e.GetType().Name);
+            await Fail(c, row, graph.Data != null && e.Data.Contains("xin.value") ? e.Message : e.GetType().Name);
         }
     }
 
@@ -180,11 +230,24 @@ public class WorkflowBlock : Activity
     {
         var db = c.GetRequiredService<IBlockState>();
         var run = c.ExecutionRunId();
+        var catalog = c.GetRequiredService<Catalog>();
+        var graph = catalog.DesignFor(db.BlockVersion(run))!;
+        var typed = graph.Data == null ? null : new TypedWorkflow(graph, catalog);
+        if (typed != null)
+        {
+            if (row.Kind == "Parallel") output = "null";
+            else if (row.Kind == "Confirmation") output = exits.Single() == "approve" ? "true" : "false";
+            else if (row.Kind == "Choice" || row.Kind is "Text input" or "Agent" or "Inference" && row.ResponseSchema == null ||
+                row.Kind == "Call workflow" && catalog.TryCallable(row.Tools![0], out var target) && target.Output.Type == "string")
+                output = JsonSerializer.Serialize(output);
+            var element = JsonSerializer.Deserialize<JsonElement>(output);
+            typed.Output(row).Validate(element, row.Id + ".output");
+            catalog.Secrets.Reject(output);
+        }
         db.VisitOutput(c.Id, output);
         db.PutBlockValue(run, row.Id, output);
         var values = db.BlockValues(run);
-        // Connections live on the native Elsa flowchart. The row projection has their target IDs.
-        var graph = c.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(run))!;
+
         foreach (
             var route in graph
                 .Rows.Single(r => r.Id == row.Id)
@@ -194,10 +257,18 @@ public class WorkflowBlock : Activity
             var value = route.Value == null ? output : Expand(route.Value, values, row.Id);
             if (route.To == "$finish")
             {
+                if (typed != null && route.Value != "")
+                {
+                    var returned = route.Return == null ? JsonSerializer.Deserialize<JsonElement>(output) : typed.Resolve(route.Return, values);
+                    ValueSchema.Compile(graph.Data!.Result).Validate(returned, row.Id + ".return");
+                    value = returned.GetRawText();
+                    catalog.Secrets.Reject(value);
+                    if (value.Length > 8192) throw new InvalidDataException("Workflow result exceeds size limit.");
+                }
                 if (route.Value != "")
                 {
                     db.SetReply(run, c.Id);
-                    c.WorkflowExecutionContext.Output["result"] = value;
+                    c.WorkflowExecutionContext.Output["result"] = typed == null ? value : JsonSerializer.Deserialize<JsonElement>(value);
                 }
             }
             else

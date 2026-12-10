@@ -18,7 +18,16 @@ public abstract class GovernedTool(ProtectedValues secrets, SemaphoreSlim slot) 
         RejectSecrets(arguments);
     }
 
-    public async Task<string> InvokeAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation)
+    public Task<string> InvokeAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation) =>
+        Invoke(arguments, run, ledger, cancellation, false);
+
+    public async Task<JsonElement> InvokeValueAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation)
+    {
+        ValueSchema.Compile(Descriptor.InputSchema).Validate(arguments, Descriptor.Name + ".input");
+        return JsonSerializer.Deserialize<JsonElement>(await Invoke(arguments, run, ledger, cancellation, true));
+    }
+
+    private async Task<string> Invoke(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation, bool typed)
     {
         ValidateInput(arguments);
         ledger.RecordResource(run, Resource);
@@ -32,6 +41,7 @@ public abstract class GovernedTool(ProtectedValues secrets, SemaphoreSlim slot) 
                 var result = await Dispatch(arguments, run, ledger, call, cancellation);
                 if (Encoding.UTF8.GetByteCount(result) > 8192) throw new InvalidDataException("tool_result_limit");
                 using var document = JsonDocument.Parse(result);
+                if (typed) ValueSchema.Compile(Descriptor.OutputSchema).Validate(document.RootElement, Descriptor.Name + ".output");
                 RejectSecrets(document.RootElement);
                 ledger.EndLocalCall(run, call, true, new { tool = Resource.Id, Resource.Revision, result = document.RootElement });
                 return result;

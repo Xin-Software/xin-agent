@@ -15,6 +15,8 @@ public sealed record ToolDescriptor(string Name, string Version, string Category
     }
 }
 
+public sealed record PinnedToolContract(string Binding, string Revision, JsonElement Input, JsonElement Output);
+
 public interface IRegisteredTool
 {
     string Binding => Resource.Type == "command" ? "command:" + Resource.Id : Resource.Id;
@@ -22,6 +24,14 @@ public interface IRegisteredTool
     ToolDescriptor Descriptor { get; }
     void ValidateInput(JsonElement arguments);
     Task<string> InvokeAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation);
+
+    async Task<JsonElement> InvokeValueAsync(JsonElement arguments, string run, IToolOperations ledger, CancellationToken cancellation)
+    {
+        ValueSchema.Compile(Descriptor.InputSchema).Validate(arguments, Descriptor.Name + ".input");
+        var result = JsonSerializer.Deserialize<JsonElement>(await InvokeAsync(arguments, run, ledger, cancellation));
+        ValueSchema.Compile(Descriptor.OutputSchema).Validate(result, Descriptor.Name + ".output");
+        return result;
+    }
 }
 
 // Adapter for compiled capabilities whose dispatcher already owns accounting and intents.

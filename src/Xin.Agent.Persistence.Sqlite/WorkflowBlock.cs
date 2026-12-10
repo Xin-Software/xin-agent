@@ -42,6 +42,43 @@ public sealed partial class RunStore
         return value;
     });
 
+    public string AssignTypedVariable(string run, string visit, WorkflowVariable variable, JsonElement operand, bool add) => writer.Write(() =>
+    {
+        if (writer.Scalar("SELECT output FROM block_visits WHERE run=$0 AND visit=$1", run, visit) is string prior) return prior;
+        var schema = ValueSchema.Compile(variable.Schema);
+        if (add)
+        {
+            var current = writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name=$1", run, variable.Key) as string
+                ?? throw new InvalidDataException("Uninitialised arithmetic operand.");
+            var left = JsonSerializer.Deserialize<JsonElement>(current);
+            schema.Validate(left, variable.Key);
+            TypedWorkflow.Primitive(schema.Type).Validate(operand, variable.Key);
+            var a = left.GetDecimal();
+            var b = operand.GetDecimal();
+            var sum = a + b;
+            if (Units(a) + Units(b) != Units(sum))
+                throw new InvalidDataException("Addition exceeds the supported decimal precision.");
+            operand = JsonSerializer.SerializeToElement(sum);
+        }
+        schema.Validate(operand, variable.Key);
+        var output = operand.GetRawText();
+        Catalog.Secrets.Reject(output);
+        writer.Exec("INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)", run, variable.Key, output);
+        writer.Exec("UPDATE block_visits SET output=$2 WHERE run=$0 AND visit=$1", run, visit, output);
+        return output;
+    });
+
+    // Compare exact integer coefficients at the common 28-digit decimal scale.
+    private static System.Numerics.BigInteger Units(decimal value)
+    {
+        Span<int> bits = stackalloc int[4];
+        decimal.GetBits(value, bits);
+        var mantissa = ((System.Numerics.BigInteger)(uint)bits[2] << 64) |
+            ((System.Numerics.BigInteger)(uint)bits[1] << 32) | (uint)bits[0];
+        var units = mantissa * System.Numerics.BigInteger.Pow(10, 28 - ((bits[3] >> 16) & 255));
+        return bits[3] < 0 ? -units : units;
+    }
+
     public void PutBlockValue(string run, string key, string value) =>
         writer.Write(() =>
             writer.Exec(
@@ -159,7 +196,7 @@ public sealed partial class RunStore
     private List<Decision> Questions(string? owner, string? id, string? run) =>
         writer.Rows(
             """
-            SELECT q.id,q.run,q.kind,q.title,q.description,q.options,q.state,q.answer,q.created,q.expires FROM block_questions q
+            SELECT q.id,q.run,q.kind,q.title,q.description,q.options,q.state,q.answer,q.created,q.expires,q.block,r.version FROM block_questions q
             JOIN runs r ON r.id=q.run WHERE q.state!='staged' AND ($0 IS NULL OR r.owner=$0) AND ($1 IS NULL OR q.id=$1)
             AND ($2 IS NULL OR q.run IN (SELECT child FROM run_tree WHERE ancestor=$2)) ORDER BY (q.state='pending') DESC,q.rowid LIMIT 256
             """,
@@ -175,6 +212,7 @@ public sealed partial class RunStore
                 r.GetString(8)
             )
             {
+                ResponseSchema = r.GetString(2) == "text" ? Catalog.DesignFor(r.GetString(11))?.Rows.SingleOrDefault(x => x.Id == r.GetString(10))?.ResponseSchema : null,
                 Question = r.GetString(3),
                 Choices = JsonSerializer.Deserialize<string[]>(r.GetString(5)),
             },

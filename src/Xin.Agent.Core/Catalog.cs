@@ -15,6 +15,8 @@ public sealed class Catalog
     internal bool Known(string version) => Revision(version) != null;
     internal WorkflowDesign? DesignFor(string? version) => Revision(version)?.Design;
 
+    public bool UsesTypedData(string version) => DesignFor(version)?.Data != null;
+
     private readonly Dictionary<string, Func<JsonElement, bool>> sessionModelRules = new();
     private readonly Dictionary<string, Func<string, JsonElement, WorkflowDesign>> conversions = new();
     internal bool UsesSessionModel(JsonElement root) =>
@@ -34,6 +36,7 @@ public sealed class Catalog
                 graph.Entry.Kind,
                 graph.Entry.Title,
                 graph.Entry.Text,
+                inputSchema = graph.Data == null ? null : graph.Callable?.Input.Contract ?? (graph.Entry.Kind == "Text input" ? graph.Entry.ResponseSchema : null),
                 options = graph
                     .Entry.Routes.Where(r => r.Id != "failed")
                     .Select(r => new { r.Id, r.Label }),
@@ -61,6 +64,7 @@ public sealed class Catalog
 
     internal readonly AsyncLocal<(string Run, string Block, string Visit)?> CurrentBlock = new();
 
+    public IReadOnlyList<TypeRevision> Types { get; internal set; } = [];
     public ProtectedValues Secrets { get; } = new();
     public ExecutionPreviews Previews { get; }
     internal Dictionary<string, Action<JsonElement>> LegacyValidators { get; } = new(StringComparer.Ordinal);
@@ -157,6 +161,15 @@ public sealed class Catalog
     public void RegisterCallable(CallableWorkflow item)
     {
         EnsureConfigurable();
+        if (item.Input?.Contract != null || item.Output?.Contract != null)
+        {
+            var definitions = NamedTypes.Definitions(Types);
+            item = item with
+            {
+                Input = item.Input?.Pin(definitions) ?? throw new InvalidDataException("Missing input contract."),
+                Output = item.Output?.Pin(definitions) ?? throw new InvalidDataException("Missing output contract.")
+            };
+        }
         ValidateCallable(item);
         if (!callables.TryAdd(item.Binding, item)) throw new InvalidDataException("duplicate_callable");
         AddResource(new Resource("workflow", item.Name, 1, item.Revision, item.Description) { Capabilities = item });
@@ -200,6 +213,18 @@ public sealed class Catalog
         var key = value.GetString()!;
         return TryCallable(key, out var target) && !target.CompatibilityOnly ? CallableTool(target) :
             resources.GetValueOrDefault(key.StartsWith("command:", StringComparison.Ordinal) ? ("command", key[8..]) : ("tool", key))?.Capabilities as ToolDescriptor;
+    }
+
+    internal string? ToolRevision(string key) => TryCallable(key, out var callable) ? callable.Revision :
+        resources.GetValueOrDefault(key.StartsWith("command:", StringComparison.Ordinal) ? ("command", key[8..]) : ("tool", key))?.Revision;
+
+    internal PinnedToolContract? PinTool(WorkflowRow row)
+    {
+        if (SelectedTool(row) is not { } descriptor) return null;
+        var field = Activities[row.Kind].Configuration!.Single(f => f.ResourceType == "tool");
+        var key = row.Configuration![field.Name].GetString()!;
+        var revision = ToolRevision(key)!;
+        return new(key, revision, descriptor.InputSchema, descriptor.OutputSchema);
     }
 
     private static ToolDescriptor CallableTool(CallableWorkflow target) => new(target.Name, target.Version, "workflows", "callable-workflow",

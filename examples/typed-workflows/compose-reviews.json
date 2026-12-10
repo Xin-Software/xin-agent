@@ -1,0 +1,72 @@
+{
+  "id": "review-to-summary",
+  "title": "Review to summary",
+  "start": "request",
+  "rows": [
+    {
+      "id": "request",
+      "title": "Request",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "review"
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Review",
+      "kind": "Xin.InvokeTool",
+      "text": "",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "summary"
+        }
+      ],
+      "configuration": {
+        "tool": "review_changes"
+      },
+      "value": {
+        "kind": "object",
+        "properties": {
+          "description": {
+            "kind": "reference",
+            "source": "request"
+          }
+        }
+      }
+    },
+    {
+      "id": "summary",
+      "title": "Summary",
+      "kind": "Xin.InvokeTool",
+      "text": "",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "configuration": {
+        "tool": "review_summary"
+      },
+      "value": {
+        "kind": "reference",
+        "source": "review"
+      }
+    }
+  ],
+  "data": {
+    "version": 2,
+    "variables": [],
+    "result": {
+      "type": "string"
+    }
+  }
+}

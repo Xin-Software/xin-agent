@@ -57,6 +57,9 @@ public static class HostApplication
         if ((File.GetUnixFileMode(directory) & (UnixFileMode)63) != 0)
             throw new InvalidOperationException("The state directory must be private (0700)");
         using var writer = new FileStream(Path.Combine(directory, "writer.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var types = new TypeAdministration(directory, catalog);
+        catalog.Types = types.Read();
+        builder.Services.AddSingleton(types);
         var database = Path.Combine(directory, "elsa.db");
         if (File.Exists(database))
         {
@@ -237,6 +240,15 @@ public static class HostApplication
         });
         app.MapGet("/v1/models/{provider}", (HttpContext ctx, string provider, bool? refresh) =>
             Protocol.DiscoverModels(ctx, catalog, provider, refresh == true));
+        app.MapGet("/v1/types/{id}/dependencies", (string id, HttpContext ctx) =>
+        {
+            if (!Protocol.Principal(ctx).IsOperator) throw new ApiError(403, "operator_required");
+            if (!WorkflowDesign.Identifier(id)) throw new ApiError(422, "invalid_type_id");
+            return types.References(id);
+        });
+        app.MapGet("/v1/types", () => catalog.Types);
+        app.MapPost("/v1/types/{action}", (string action, JsonElement data, HttpContext ctx) =>
+            types.Manage(action, data, Protocol.Principal(ctx).IsOperator));
         app.MapGet("/v1/resources", (HttpContext ctx, string? type, int? offset, int? limit) =>
         {
             if (offset is < 0 or > 512 || limit is < 1 or > 128) throw new ApiError(422, "resource_page_limit");

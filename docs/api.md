@@ -144,3 +144,5 @@ With assistant-previews negotiated, execution/subscribe accepts previews=true. T
 Servers with the local tools module advertise `tool-registration`. Authenticated operators may call `tool/register` with a base64 `manifest` (up to 16 KiB decoded) and, for a manifest with an entry file, its plain `filename` and base64 `implementation` (up to 64 KiB decoded). This method accepts an operator frame up to 112 KiB. The existing 64 KiB limit applies to other requests.
 
 The response contains the tool `id`, content `revision` and `restartRequired`. Repeating an identical registration is safe. A different revision under an occupied name is rejected. Registration persists the package without executing it, changing resource grants or restarting the host.
+
+See [Typed workflows and shared contracts](typed-workflows.md) for catalogue administration, value semantics, migration and editable examples.

@@ -75,7 +75,14 @@ public sealed partial class RunStore
     {
         lock (writer.Sync)
         {
-            Get(owner, run);
+            var record = Get(owner, run);
+            var typed = Catalog.UsesTypedData(record.WorkflowVersion);
+            object? Value(Microsoft.Data.Sqlite.SqliteDataReader reader, int index)
+            {
+                if (reader.IsDBNull(index)) return null;
+                var value = reader.GetString(index);
+                return typed ? JsonSerializer.Deserialize<JsonElement>(value) : value;
+            }
             return writer.Rows(
                 "SELECT v.visit,block,title,number,output,i.value,o.value FROM block_visits v LEFT JOIN visit_inputs i ON i.visit=v.visit AND i.field='input' LEFT JOIN visit_inputs o ON o.visit=v.visit AND o.field='operand' WHERE run=$0 ORDER BY v.rowid",
                 r => new
@@ -84,9 +91,13 @@ public sealed partial class RunStore
                     block = r.GetString(1),
                     title = r.GetString(2),
                     number = r.GetInt32(3),
-                    input = r.IsDBNull(5) ? null : r.GetString(5),
-                    operand = r.IsDBNull(6) ? null : r.GetString(6),
-                    output = r.IsDBNull(4) ? null : r.GetString(4),
+                    typed,
+                    hasInput = !r.IsDBNull(5),
+                    hasOperand = !r.IsDBNull(6),
+                    hasOutput = !r.IsDBNull(4),
+                    input = Value(r, 5),
+                    operand = Value(r, 6),
+                    output = Value(r, 4),
                 },
                 run
             );

@@ -17,6 +17,7 @@ internal static partial class Administration
         var store = paths.Store;
         try
         {
+            if (args.FirstOrDefault() == "types") return TypeAdministration.Command(paths.Data, args);
             if (args is ["workspace", "create", var workspace]) return CreateWorkspace(paths, workspace);
             if (args.FirstOrDefault() == "tools" && args.ElementAtOrDefault(1) != "test") return ManageTools(paths, args);
             if (args is ["config", "migrate-env", var environmentFile])

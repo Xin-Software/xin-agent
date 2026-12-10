@@ -76,6 +76,7 @@ internal sealed class ProviderConnections : IModelDiscovery, IDisposable
 
     internal static bool ModelId(string? model) => model is { Length: > 0 and <= 128 } && model.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or ':' or '/');
 
+    internal bool NativeSchema(string name, string model) => connections.TryGetValue(name, out var c) && c.Adapter.Describe(model).StructuredOutput == "supported";
     internal bool Streaming(string name, string model) => connections.TryGetValue(name, out var c) && c.Adapter.Describe(model).Streaming == "supported";
 
     internal GuardedClient Open(string name, string model, int output, int contextBytes, string? reasoning, float? temperature, Dictionary<string, JsonElement>? providerOptions,
