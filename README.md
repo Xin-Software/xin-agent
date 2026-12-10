@@ -49,6 +49,10 @@ Setup offers the installed provider types. Press Enter to skip AI setup. If you 
 
 Configure OpenAI or Ollama on the server. Create a **Conversational agent** workflow, select a provider and discover or enter a model. Publish the draft, open a session and send a message. [Provider setup](docs/administration.md) · [Workflow authoring](clients/web/README.md#build-your-first-workflow)
 
+## Add a tool
+
+Register a Python script or existing executable, test it in **Resources**, then select it on an Agent or Invoke Tool block. [Register your first tool](docs/tools.md)
+
 ## Reuse a workflow
 
 Create a **Callable workflow**, edit its **Contract**, then publish. In a parent workflow, choose the pinned child revision in a **Call workflow** block or an Agent's tools. [Callable workflow walkthrough](clients/web/README.md#callable-workflows)
@@ -63,4 +67,4 @@ The independently installable Textual client, `xin`, remains available. Use it f
 
 - Check for releases with `xin-agent update --check`. Install a verified update with `xin-agent update`. [Installation, credentials, backups and migration](docs/administration.md)
 - Inspect problems with `xin-agent doctor` and `xin-agent logs`. [Sessions, workflow editing and recovery](docs/operations.md)
-- [Release notes](docs/releases/v0.5.1.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
+- [Release notes](docs/releases/v0.6.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)

@@ -6,7 +6,7 @@ namespace Xin.Agent.Hosting;
 
 public static class Replay
 {
-    public static async Task Stream(HttpContext ctx, string id, long? afterSequence, RunStore db)
+    public static async Task Stream(HttpContext ctx, string id, long? afterSequence, RunStore db, Catalog catalog)
     {
         var owner = Protocol.Owner(ctx);
         var cursor = afterSequence ?? 0;
@@ -15,6 +15,7 @@ public static class Replay
         ctx.Response.ContentType = "text/event-stream";
         ctx.Response.Headers.CacheControl = "no-store";
         await ctx.Response.StartAsync(ctx.RequestAborted);
+        ExecutionPreviews.Preview? prior = null;
         try
         {
             while (!ctx.RequestAborted.IsCancellationRequested)
@@ -35,6 +36,16 @@ public static class Replay
                     if (page.Count == 0) return;
                     continue;
                 }
+                var preview = catalog.Previews.Read(id);
+                if (preview != null && preview != prior)
+                {
+                    using var send = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
+                    send.CancelAfter(TimeSpan.FromSeconds(5));
+                    var data = JsonSerializer.Serialize(new { runId = id, type = preview.Kind, text = preview.Text });
+                    await ctx.Response.WriteAsync($"event: preview\ndata: {data}\n\n", send.Token);
+                    await ctx.Response.Body.FlushAsync(send.Token);
+                }
+                prior = preview;
                 await Task.Delay(150, ctx.RequestAborted);
                 page = db.Events(owner, id, cursor);
             }

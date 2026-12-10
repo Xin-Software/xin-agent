@@ -1,0 +1,29 @@
+schema_version = 1
+
+[tool]
+name = "calculate_statistics"
+description = "Return the mean and median of a nonempty list of numbers."
+version = "1.0.0"
+category = "analysis"
+
+[execution]
+executable = "python3"
+script = "calculate.py"
+arguments = ["-I", "calculate.py"]
+protocol = "json-stdio"
+timeout_seconds = 8
+
+[permissions]
+workspace = "none"
+network = "none"
+
+[input]
+type = "object"
+
+[input.properties.values]
+type = "array"
+items = { type = "number" }
+
+[output]
+type = "object"
+properties = { mean = "number", median = "number" }

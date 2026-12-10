@@ -305,6 +305,17 @@ public sealed class WorkflowLibrary(
 
     private object? Projection(string? version) => catalog.DesignFor(version) is { } g ? g : null;
 
+    private async Task<RunSession> TestSession(WorkflowDesign model, string owner, string? modelProfile, string? workspace)
+    {
+        var body = model.Native(catalog);
+        if (Encoding.UTF8.GetByteCount(body) > 32768) throw new ApiError(422, "definition_too_large");
+        var version = Hash(body);
+        var prepared = await Prepare(body, version);
+        store.RecordDefinition(new(model.Id, version, body, Path.Combine(location.Directory, model.Id + ".json")), false);
+        Remember(version, prepared, imported: true);
+        return sessions.CreateSession(owner, model.Id, modelProfile, version, workspace);
+    }
+
     public async Task<object> Manage(string action, JsonElement p, string owner)
     {
         await changes.WaitAsync();
@@ -319,11 +330,33 @@ public sealed class WorkflowLibrary(
                     blocks = BlockDescriptor.Available(catalog),
                     providers = catalog.Discover(owner).Where(r => r.Type == "provider" && r.Capabilities != null),
                     models = catalog.Models,
-                    tools = catalog.ActiveToolGrants.Where(t => !catalog.TryCallable(t, out var target) || catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version),
+                    assistantPreviews = true,
+                    toolDescriptors = catalog.DiscoverTools(owner),
+                    tools = catalog.ActiveToolGrants.Where(t => catalog.TryCallable(t, out var target)
+                        ? catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version
+                        : catalog.Permits(owner, t.StartsWith("command:", StringComparison.Ordinal) ? "command/" + t[8..] : "tool/" + t)),
                     callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Output, c.Grants }),
                     callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output.Schema()),
                     resources = catalog.Discover(owner).Select(r => r.Type + "/" + r.Id),
                 };
+            if (action == "tool-test-session")
+            {
+                Fields.Object(p, "tool", "workspaceId");
+                var key = Fields.Text(p, "tool", 256);
+                var tool = catalog.DiscoverTools(owner).SingleOrDefault(t => t.Id == key) ?? throw new ApiError(403, "tool_unavailable");
+                var block = catalog.Activities.Values.SingleOrDefault(d => d.Configuration?.Any(f => f.ResourceType == "tool") == true)
+                    ?? throw new ApiError(422, "tool_activity_unavailable");
+                var field = block.Configuration!.Single(f => f.ResourceType == "tool");
+                var graph = new WorkflowDesign("tool-test", "Test " + tool.Id, "request",
+                [
+                    new("request", "Tool arguments", "Text input", "Tool arguments", [new("done", "Done", "invoke")]),
+                    new("invoke", tool.Id, block.Kind, "{{input}}", [new("Done", "Done", "$finish")],
+                        Configuration: new() { [field.Name] = JsonSerializer.SerializeToElement(key) })
+                ]);
+                var issues = graph.Check(catalog);
+                if (issues.Length != 0) throw new ApiError(422, string.Join("\n", issues));
+                return await TestSession(graph, owner, null, Fields.Text(p, "workspaceId", 64));
+            }
             var id = Id(p);
             var active = catalog.Active.GetValueOrDefault(id);
             var draft = store.Draft(id);
@@ -429,6 +462,7 @@ public sealed class WorkflowLibrary(
                 throw new ApiError(404, "unknown_action");
             if (errors.Length != 0)
                 throw new ApiError(422, string.Join("\n", errors));
+            if (action == "try") return await TestSession(model, owner, Fields.Text(p, "modelProfile", 64), Fields.Text(p, "workspaceId", 64));
             var body = model.Native(catalog);
             if (Encoding.UTF8.GetByteCount(body) > 32768)
                 throw new ApiError(422, "definition_too_large");
@@ -438,17 +472,6 @@ public sealed class WorkflowLibrary(
                 ?? Path.Combine(location.Directory, id + ".json");
             var stored = new DefinitionFile(id, version, body, path);
             var prepared = await Prepare(body, version);
-            if (action == "try")
-            {
-                store.RecordDefinition(stored, false);
-                Remember(version, prepared, imported: true);
-                return sessions.CreateSession(
-                    owner,
-                    id,
-                    Fields.Text(p, "modelProfile", 64),
-                    version
-                );
-            }
             if (draft.Basis != active || invalidIds.Contains(id) || diagnostics.ContainsKey(path))
                 throw new ApiError(409, "publication_conflict");
             var temp = Path.Combine(

@@ -10,6 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Xin.Agent.Workflows;
 
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class RegisteredToolReferenceAttribute : Attribute;
+
 public sealed record AuthorableActivity(Type Type, string? GrantType, string? GrantId, BlockDescriptor? Projection = null);
 
 public static class AuthoringExtensions
@@ -59,6 +62,7 @@ public static class AuthoringExtensions
                     _ => throw new InvalidDataException($"Unsupported configuration schema for {descriptor.TypeName}.{input.Name}")
                 };
                 if (!field.Accepts(initial)) throw new InvalidDataException($"Invalid default for {input.Name}");
+                if (property.IsDefined(typeof(RegisteredToolReferenceAttribute))) field = field with { ResourceType = "tool" };
                 configuration.Add(field);
             }
             var exits = descriptor.Ports.Select(p => p.Name).ToArray();

@@ -36,7 +36,8 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] float? Temperature = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Skills = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, JsonElement>? ProviderOptions = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VariableScope = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? VariableScope = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool StreamResponse = false
 )
 {
     internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
@@ -133,7 +134,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     }
                     if (row.ProviderOptions?.Count > 16) Error("Too many provider options.");
                     if (string.IsNullOrWhiteSpace(row.Model) || row.Model == "session.model" ||
-                        row.Model.Length > 128 || row.MaxOutputTokens is < 1 or > 16384 || row.ContextBytes is < 256 or > 16128 || row.Temperature is < 0 or > 2)
+                        row.Model.Length > 128 || row.MaxOutputTokens is < 1 or > 16384 || row.ContextBytes is < 256 or > ExecutionLimits.MaximumContextBytes || row.Temperature is < 0 or > 2)
                         Error("Invalid model identifier or inference settings.");
                 }
                 else if (
@@ -143,6 +144,8 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 )
                     Error(catalog.Models.Count == 0 ? "Select a provider connection and enter a model identifier." : "Model profile unavailable.");
             }
+            if (row.StreamResponse && (row.Provider == null || row.Kind is not ("Agent" or "Inference")))
+                Error("Live responses require a named provider on an Agent or Inference activity.");
             if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
                 Error("Select exactly one callable workflow.");
             if (row.Kind == "Call workflow" && row.Tools is [var binding] && catalog.TryCallable(binding, out var callable) && !Binding.IsMatch(row.Text))
@@ -188,6 +191,8 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             {
                 if (!catalog.Grants(extension)) Error("Required resource grant unavailable.");
                 var fields = extension.Configuration ?? [];
+                if (fields.Any(f => f.ResourceType == "tool") && catalog.SelectedTool(row) == null)
+                    Error("Select an available registered tool.");
                 foreach (var (key, value) in row.Configuration ?? [])
                 {
                     var field = fields.SingleOrDefault(f => f.Name == key);

@@ -76,13 +76,15 @@ internal sealed class ProviderConnections : IModelDiscovery, IDisposable
 
     internal static bool ModelId(string? model) => model is { Length: > 0 and <= 128 } && model.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or ':' or '/');
 
+    internal bool Streaming(string name, string model) => connections.TryGetValue(name, out var c) && c.Adapter.Describe(model).Streaming == "supported";
+
     internal GuardedClient Open(string name, string model, int output, int contextBytes, string? reasoning, float? temperature, Dictionary<string, JsonElement>? providerOptions,
         string run, IResourceUse resources, IResourceAccounting accounting, Action<string> recordBinding)
     {
         resources.DemandResource(run, "provider", name);
         if (!connections.TryGetValue(name, out var connection)) throw new InvalidDataException("unknown_provider_connection");
         if (!connection.Authenticated) throw new InvalidDataException("provider_authentication_required");
-        if (!ModelId(model) || output is < 1 or > 16384 || contextBytes is < 256 or > 16128 ||
+        if (!ModelId(model) || output is < 1 or > 16384 || contextBytes is < 256 or > ExecutionLimits.MaximumContextBytes ||
             temperature is < 0 or > 2 || reasoning != null && (!connection.Adapter.SupportsReasoning || reasoning is not ("low" or "medium" or "high" or "none")))
             throw new InvalidDataException("invalid_model_settings");
         var configure = connection.Adapter.PrepareOptions(model, providerOptions ?? []);
@@ -105,7 +107,7 @@ internal sealed class ProviderConnections : IModelDiscovery, IDisposable
             }
             entry.Uses++;
             entry.Touched = ++clock;
-            return new(entry.Client, accounting, run, output, 16384, contextBytes,
+            return new(entry.Client, accounting, run, output, Math.Max(16384, contextBytes + 256), contextBytes,
                 () => { lock (clients) entry.Uses--; }, temperature, reasoning,
                 connection.Adapter.DisableReasoningWithTools(model), configure);
         }

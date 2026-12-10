@@ -91,8 +91,19 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		return ctl.Flush()
 	}
 	// EventSource reconnects using the last delivered cursor. Only invalidations
-	// cross this boundary; snapshots and event content remain owned by the server.
+	// and explicitly public response previews cross this boundary.
 	err := c.Follow(ctx, id, cursor, func(event protocol.Event) error {
+		if event.Type == "assistant.preview" || event.Type == "process.preview" {
+			data, err := json.Marshal(map[string]string{"text": event.Text, "kind": event.Type})
+			if err != nil {
+				return err
+			}
+			ctl.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if _, err = fmt.Fprintf(w, "event: preview\ndata: %s\n\n", data); err != nil {
+				return err
+			}
+			return ctl.Flush()
+		}
 		cursor = event.Sequence
 		if event.Terminal() {
 			return send("terminal", cursor)

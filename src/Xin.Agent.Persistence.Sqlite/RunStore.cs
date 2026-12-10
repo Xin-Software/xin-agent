@@ -91,6 +91,11 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         writer.Exec("CREATE TABLE IF NOT EXISTS session_labels(session TEXT PRIMARY KEY REFERENCES sessions(id), title TEXT, archived INTEGER NOT NULL DEFAULT 0)");
         writer.Exec("CREATE TABLE IF NOT EXISTS session_models(session TEXT PRIMARY KEY REFERENCES sessions(id),profile TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS resource_scopes(run TEXT REFERENCES runs(id),block TEXT,grants TEXT NOT NULL,PRIMARY KEY(run,block))");
+        writer.Exec("CREATE TABLE IF NOT EXISTS session_workspaces(session TEXT PRIMARY KEY REFERENCES sessions(id),workspace TEXT NOT NULL,revision TEXT NOT NULL)");
+        writer.Exec("CREATE TABLE IF NOT EXISTS workspace_usage(workspace TEXT PRIMARY KEY,files INTEGER NOT NULL,bytes INTEGER NOT NULL)");
+        writer.Exec("CREATE TABLE IF NOT EXISTS tool_artifacts(id TEXT PRIMARY KEY REFERENCES local_calls(id),run TEXT REFERENCES runs(id),root TEXT NOT NULL,expires INTEGER NOT NULL,body TEXT NOT NULL,size INTEGER NOT NULL)");
+        writer.Exec("CREATE INDEX IF NOT EXISTS tool_artifacts_run ON tool_artifacts(run)");
+        writer.Exec("CREATE TABLE IF NOT EXISTS tool_approvals(visit TEXT PRIMARY KEY REFERENCES block_questions(id),digest TEXT NOT NULL,call TEXT UNIQUE REFERENCES local_calls(id))");
         InitializeInvocations();
         InitializeWorkflows();
         accounting.InitializeUsage();

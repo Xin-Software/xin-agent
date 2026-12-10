@@ -4,8 +4,11 @@ using System.Text.Json.Serialization;
 namespace Xin.Agent.Core;
 
 public sealed record ExecutionLimits(int Calls = 4, int CumulativeInput = 65536, int CumulativeOutput = 1024,
-    int Activities = 128, int Tools = 8, int RunAgeSeconds = 3600, int ProviderSeconds = 30)
+    int Activities = 128, int Tools = 8, int RunAgeSeconds = 3600, int ProviderSeconds = 30,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ReuseSettledReservations = false)
 {
+    public const int MaximumContextBytes = 64 * 1024;
+
     public static ExecutionLimits Load(string? file)
     {
         var limits = file == null ? new ExecutionLimits() : JsonSerializer.Deserialize<ExecutionLimits>(

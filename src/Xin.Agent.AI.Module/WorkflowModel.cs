@@ -8,9 +8,9 @@ using Microsoft.Extensions.AI;
 
 namespace Xin.Agent.AI;
 
-internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConnections connections, Skills skills, ISessionStore sessions, IResourceUse resources, IResourceAccounting accounting, IEnumerable<AgentTool> registrations) : IWorkflowModel
+internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConnections connections, Skills skills, ISessionStore sessions, IResourceUse resources, IResourceAccounting accounting, IEnumerable<AgentTool> registrations, IEnumerable<IRegisteredTool> registeredTools) : IWorkflowModel
 {
-    private readonly Dictionary<string, AgentTool> toolsByGrant = registrations.ToDictionary(t => t.Grant);
+    private readonly Dictionary<string, AgentTool> toolsByGrant = registrations.Concat(registeredTools.Select(tool => new AgentTool(tool.Binding, tool.Resource.Type, tool.Resource.Id, c => new RegisteredFunction(tool, c)))).ToDictionary(t => t.Grant);
 
     public async Task<string> Invoke(
         WorkflowRow row,
@@ -59,7 +59,7 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
             catalog.Secrets.Reject(model);
             try
             {
-                return connections.Open(provider, model, output, size, reasoning, row.Temperature, row.ProviderOptions, run, resources, accounting, revision =>
+                var client = connections.Open(provider, model, output, size, reasoning, row.Temperature, row.ProviderOptions, run, resources, accounting, revision =>
             {
                 var binding = new { provider, model, revision, maxOutputTokens = output, contextBytes = size, reasoning, row.Temperature, row.ProviderOptions };
                 var serialized = JsonSerializer.Serialize(binding);
@@ -68,6 +68,13 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
                 context.SetProperty("inferenceBinding", serialized);
                 db.BlockEvent(run, row.Id, context.Id, "inference.bound", binding);
             });
+                if (row.StreamResponse)
+                {
+                    if (!connections.Streaming(provider, model)) { client.Dispose(); throw new InvalidDataException("streaming_unavailable"); }
+                    client.Previews = catalog.Previews;
+                }
+                client.CompactHistory = row.History && row.ContextBytes.HasValue;
+                return client;
             }
             catch (Exception error) when (error.Message is "provider_authentication_required" or "resource_grant_denied" or "unknown_provider_connection"
                 or "unsupported_provider_options" or "invalid_model_settings" or "provider_binding_changed" or "inference_binding_changed" or "provider_client_capacity")

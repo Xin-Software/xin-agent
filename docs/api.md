@@ -126,3 +126,15 @@ Named connections appear as granted `provider` resources. `models/list` takes a 
 When `initialize.features` contains `execution-topology`, call `execution/topology` with an owned `runId` to inspect the pinned revision's entry, activities and named route destinations. The result contains `workflowVersion` and `design`. Native definitions without an authoring projection return a null design. This read operation omits activity configuration, prompts, route values and resource grants.
 
 Servers advertising `model-prompts` persist model request content atomically with the attempt reservation. Each part has a role, text, and optional structured data. Known credentials are redacted. Transport headers, opaque provider metadata and hidden reasoning are excluded. Old attempts have no prompt snapshot. Content is available through owner-scoped inspection, separate from replay, streaming and telemetry.
+
+
+### Registered tools and workspaces
+
+Negotiate registered-tools, session-workspaces and tool-artifacts independently. tool/list returns the principal's visible functions as resources with versioned descriptors, input/output schemas, implementation and policy metadata. Its id is the selection binding, including the command prefix or callable workflow revision where applicable. workflow/manage/list includes toolDescriptors for authoring.
+
+session/start accepts optional workspaceId, an authorised resource identifier. The session records that selection and its revision. The operator-only workflow/manage/tool-test-session takes tool and optional workspaceId and returns a pinned session. Submit the tool argument object as the JSON text of input.prompt using ordinary run/submit with a fresh idempotency key. The same action is available at POST /v1/workflows/manage/tool-test-session. Tool tests can produce real side effects.
+
+execution/artifacts takes runId. execution/artifact takes runId, artifactId and an optional zero-based character offset; each page contains up to 4,096 characters. Both enforce run ownership. Use execution/subscribe and execution/replay to observe tool proposals, starts, approvals, evidence, failures, artefact creation and context compaction.
+
+
+With assistant-previews negotiated, execution/subscribe accepts previews=true. Transient execution/preview notifications carry runId, type (assistant.preview or process.preview) and text. The HTTP execution stream emits the same payload as a preview event without an SSE id. Replace the preceding preview and keep the journal cursor unchanged. Consumers must use the terminal snapshot for the authoritative result.

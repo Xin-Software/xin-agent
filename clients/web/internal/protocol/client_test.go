@@ -110,6 +110,7 @@ func TestDurableStreamGapAndResume(t *testing.T) {
 			t.Error("wrong replay cursor")
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
+		w.Write([]byte("event: preview\ndata: {\"runId\":\"run\",\"type\":\"assistant.preview\",\"text\":\"Hello\"}\n\n"))
 		w.Write([]byte("id: 5\ndata: {\"runId\":\"run\",\"sequence\":5,\"type\":\"execution.completed\"}\n\n"))
 	}))
 	defer server.Close()
@@ -118,7 +119,7 @@ func TestDurableStreamGapAndResume(t *testing.T) {
 	if e := c.Follow(context.Background(), "run", 0, func(ev Event) error { seen = append(seen, ev); return nil }); e != nil {
 		t.Fatal(e)
 	}
-	if len(seen) < 2 || seen[0].Sequence != 4 || !seen[1].Terminal() || seen[1].Sequence != 5 {
+	if len(seen) != 3 || seen[0].Sequence != 4 || seen[1].Text != "Hello" || !seen[2].Terminal() || seen[2].Sequence != 5 {
 		t.Fatal(seen)
 	}
 }

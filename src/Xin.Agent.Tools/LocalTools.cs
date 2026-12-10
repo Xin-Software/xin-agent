@@ -10,13 +10,15 @@ using Elsa.Workflows.Attributes;
 
 namespace Xin.Agent.Tools;
 
-public sealed record CommandDefinition(string Name, string Executable, string[] Arguments, string Network, NetworkTarget[]? Targets = null);
+public sealed record CommandDefinition(string Name, string Executable, string[] Arguments, string Network, NetworkTarget[]? Targets = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)] bool AllowArguments = false);
 public sealed class LocalTools : ILocalToolRunner
 {
     private readonly Dictionary<string, CommandDefinition> commands = new(StringComparer.Ordinal);
     private readonly string workspaces;
     private readonly SemaphoreSlim slot = new(1, 1);
 
+    internal List<IRegisteredTool> Capabilities { get; } = [];
     internal bool CommandsEnabled { get; }
     public bool Contains(string name) => commands.ContainsKey(name);
     private readonly ProtectedValues secrets;
@@ -27,6 +29,24 @@ public sealed class LocalTools : ILocalToolRunner
         if (Environment.UserName == "root") throw new InvalidOperationException("Local tools require a non-root service identity");
         workspaces = Path.Combine(state, "workspaces");
         Directory.CreateDirectory(workspaces);
+        var text = new CallValue("string");
+        void Add(Resource resource, string operation, CallValue output, string access, string network, params string[] fields)
+        {
+            var schema = new CallValue("object", fields.ToDictionary(f => f, _ => JsonSerializer.SerializeToElement("string")));
+            var tool = new NativeTool(resource, schema, output, access, network, (args, run, ledger, token) =>
+            {
+                var payload = args.Deserialize<Dictionary<string, object?>>()!;
+                payload["operation"] = operation;
+                if (operation == "command") payload["command"] = resource.Id;
+                return Invoke(JsonSerializer.Serialize(payload), run, ledger, token, operation == "command" ? "command:" + resource.Id : resource.Id);
+            });
+            Capabilities.Add(tool);
+            catalog.AddResource(tool.Resource, requiresExplicitGrant: resource.Type == "command" && commands[resource.Id].AllowArguments);
+        }
+        Add(new("tool", "list_files", 1, "v1", "List session attachments"), "list", new("array", Items: text), "session-read", "none");
+        Add(new("tool", "read_file", 1, "v1", "Read a session attachment"), "read", text, "session-read", "none", "name");
+        if (CommandsEnabled)
+            Add(new("tool", "write_file", 1, "v1", "Write a session attachment"), "write", text, "session-write", "none", "name", "text");
         if (path == null) return;
         var entries = JsonSerializer.Deserialize<CommandDefinition[]>(Skills.ReadFile(path, 16384), JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("Missing commands");
@@ -50,7 +70,15 @@ public sealed class LocalTools : ILocalToolRunner
                 throw new InvalidDataException("Invalid command configuration");
             commands.Add(c.Name, c);
             var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(c)));
-            catalog.AddResource(new Resource("command", c.Name, 1, digest, $"Named command with {c.Network} network access"));
+            Add(new("command", c.Name, 1, digest, $"Named command with {c.Network} network access"), "command", text, "session-read", c.Network, "stdin");
+        }
+        var flexible = commands.Values.Where(c => c.AllowArguments).ToArray();
+        if (flexible.Any(c => c.Network != "none")) throw new InvalidDataException("Commands allowing caller arguments require isolated networking.");
+        if (flexible.Length > 0)
+        {
+            var processTool = new ProcessTool(state, flexible, catalog, SandboxLimits.From(config));
+            catalog.AddResource(processTool.Resource, requiresExplicitGrant: true);
+            Capabilities.Add(processTool);
         }
         if (entries.Length == 0) return;
         foreach (var required in new[] { "/usr/bin/bwrap", "/usr/bin/prlimit" })
@@ -165,8 +193,9 @@ public sealed class LocalTools : ILocalToolRunner
                 store.DemandResource(run, "command", command.Name);
                 var stdin = Fields.Text(p, "stdin", 4096) ?? "";
                 if (command.Network != "none") store.LocalIntent(run, call);
-                var result = await Execute(dir, command, stdin, ct);
-                return result;
+                var result = await RunProcess(dir, command, stdin, ct);
+                if (result.ExitCode != 0) throw new InvalidOperationException("sandbox_command_failed");
+                return result.Stdout;
             default: throw new InvalidOperationException("operation_denied");
         }
     }
@@ -179,8 +208,22 @@ public sealed class LocalTools : ILocalToolRunner
         return name;
     }
 
-    private static async Task<string> Execute(string dir, CommandDefinition command, string input, CancellationToken ct)
+    internal sealed record ProcessObservation(int ExitCode, string Stdout, string Stderr, long DurationMs)
     {
+        internal static JsonElement Schema => JsonSerializer.SerializeToElement(new { type = "object", properties = new { exitCode = new { type = "integer" }, stdout = new { type = "string" }, stderr = new { type = "string" }, durationMs = new { type = "integer" }, truncated = new { type = "boolean" }, artifact = new { type = new[] { "string", "null" } } } });
+        internal string Result(IToolOperations ledger, string run, string call)
+        {
+            var truncated = Stdout.Length + Stderr.Length > 1024;
+            string Preview(string text) => truncated ? text[..Math.Min(512, text.Length)] : text;
+            var artifact = truncated ? ledger.StoreToolArtifact(run, call, Stdout + "\n[stderr]\n" + Stderr) : null;
+            return JsonSerializer.Serialize(new { ExitCode, stdout = Preview(Stdout), stderr = Preview(Stderr), DurationMs, truncated, artifact }, JsonSerializerOptions.Web);
+        }
+    }
+
+    internal static async Task<ProcessObservation> RunProcess(string? dir, CommandDefinition command, string input,
+        CancellationToken ct, int timeout = 8, string? script = null, int outputLimit = 8192, bool packaged = false, SandboxLimits? limits = null, string workingDirectory = ".", Action<string>? preview = null)
+    {
+        limits ??= new();
         var info = new ProcessStartInfo("/usr/bin/prlimit")
         {
             UseShellExecute = false,
@@ -190,7 +233,7 @@ public sealed class LocalTools : ILocalToolRunner
         };
         info.Environment.Clear();
         await using var grant = command.Network == "whitelist" ? new NetworkGrant(command.Targets!) : null;
-        foreach (var arg in new[] { "--as=268435456", "--cpu=5", "--fsize=1048576", "--nofile=128", "--",
+        foreach (var arg in new[] { $"--as={(long)limits.MemoryMiB * 1048576}", $"--cpu={limits.CpuSeconds}", "--fsize=1048576", "--nofile=128", "--",
             "/usr/bin/bwrap", "--unshare-all", "--unshare-user", "--disable-userns", "--die-with-parent", "--new-session", "--clearenv",
             "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib" })
             info.ArgumentList.Add(arg);
@@ -205,36 +248,72 @@ public sealed class LocalTools : ILocalToolRunner
         }
         if (Directory.Exists("/usr/lib64"))
             foreach (var arg in new[] { "--symlink", "usr/lib64", "/lib64" }) info.ArgumentList.Add(arg);
-        foreach (var arg in new[] { "--proc", "/proc", "--dev", "/dev", "--size", "4194304", "--tmpfs", "/tmp",
-            "--ro-bind", dir, "/work", "--chdir", "/work", "--setenv", "PATH", "/usr/bin", "--", "/usr/bin/prlimit", "--nproc=64", "--", command.Executable })
+        foreach (var arg in new[] { "--proc", "/proc", "--dev", "/dev", "--size", ((long)limits.TemporaryMiB * 1048576).ToString(System.Globalization.CultureInfo.InvariantCulture), "--tmpfs", "/tmp",
+            "--dir", "/tool" }) info.ArgumentList.Add(arg);
+        if (dir != null)
+            foreach (var arg in new[] { "--ro-bind", dir, "/work" }) info.ArgumentList.Add(arg);
+        if (script != null)
+            foreach (var arg in new[] { "--ro-bind", script, "/tool/" + Path.GetFileName(script) }) info.ArgumentList.Add(arg);
+        if (packaged) foreach (var arg in new[] { "--cap-drop", "ALL", "--remount-ro", "/" }) info.ArgumentList.Add(arg);
+        foreach (var arg in new[] { "--chdir", dir == null ? "/tool" : "/work/" + workingDirectory, "--setenv", "PATH", "/usr/bin", "--", "/usr/bin/prlimit", $"--nproc={limits.Processes}", "--" })
             info.ArgumentList.Add(arg);
+        // A completion trailer distinguishes sandbox setup failure from the program's exit status.
+        if (packaged)
+            foreach (var arg in new[] { "/bin/sh", "-c", "\"$@\"; code=$?; printf '\\nXIN_EXIT=%d\\n' \"$code\" >&2", "xin-tool" }) info.ArgumentList.Add(arg);
+        info.ArgumentList.Add(command.Executable);
         foreach (var arg in command.Arguments) info.ArgumentList.Add(arg);
+        var elapsed = Stopwatch.StartNew();
         using var process = Process.Start(info) ?? throw new InvalidOperationException("sandbox_unavailable");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(8));
+        deadline.CancelAfter(TimeSpan.FromSeconds(timeout));
         void Kill() { try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } }
         using var registration = deadline.Token.Register(Kill);
-        async Task<byte[]> Read(Stream stream)
+        async Task<byte[]> Read(Stream stream, string name)
         {
             using var output = new MemoryStream();
             var buffer = new byte[2048];
+            long nextPreview = 0;
             int n;
             while ((n = await stream.ReadAsync(buffer, deadline.Token)) != 0)
             {
-                if (output.Length + n > 8192) { Kill(); throw new InvalidOperationException("command_output_limit"); }
+                if (output.Length + n > outputLimit) { Kill(); throw new InvalidOperationException("command_output_limit"); }
                 output.Write(buffer, 0, n);
+                if (preview != null && output.Length <= 2048 && Environment.TickCount64 >= nextPreview)
+                {
+                    var data = output.GetBuffer();
+                    var end = Array.LastIndexOf(data, (byte)10, (int)output.Length - 1, (int)output.Length);
+                    if (end >= 0)
+                    {
+                        var text = Encoding.UTF8.GetString(data, 0, end + 1);
+                        if (!text.Contains("XIN_EXIT=", StringComparison.Ordinal)) preview(name + "\n" + text);
+                        nextPreview = Environment.TickCount64 + 100;
+                    }
+                }
             }
             return output.ToArray();
         }
-        var stdout = Read(process.StandardOutput.BaseStream);
-        var stderr = Read(process.StandardError.BaseStream);
+        var stdout = Read(process.StandardOutput.BaseStream, "stdout");
+        var stderr = Read(process.StandardError.BaseStream, "stderr");
         try
         {
             await process.StandardInput.WriteAsync(input.AsMemory(), deadline.Token);
             process.StandardInput.Close();
             await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token));
-            if (process.ExitCode != 0) throw new InvalidOperationException("sandbox_command_failed");
-            return new UTF8Encoding(false, true).GetString(await stdout);
+            var encoding = new UTF8Encoding(false, true);
+            var errors = encoding.GetString(await stderr);
+            var code = process.ExitCode;
+            if (packaged)
+            {
+                var marker = errors.LastIndexOf("\nXIN_EXIT=", StringComparison.Ordinal);
+                if (code != 0 || marker < 0 || !int.TryParse(errors[(marker + 10)..].TrimEnd(), out code))
+                    throw new InvalidOperationException("sandbox_command_failed");
+                errors = errors[..marker];
+            }
+            return new(code, encoding.GetString(await stdout), errors, elapsed.ElapsedMilliseconds);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException("command_timeout");
         }
         finally
         {

@@ -44,13 +44,13 @@ First-run TOML contains only `schema_version = 1`. Edit using `xin-agent config 
 | execution | slots (1, maximum 8) |
 | storage | database_limit_mib (512, application ledger) |
 | workflows | default, callables (optional callable-contract file), cache_entries (16) |
-| limits | max_calls (4), max_input_tokens (65536), max_output_tokens (1024), max_activities (128), max_tool_calls (8), max_workflow_age_seconds (3600), provider_timeout_seconds (30) |
+| limits | max_calls (4), max_input_tokens (65536), max_output_tokens (1024), max_activities (128), max_tool_calls (8), max_workflow_age_seconds (3600), provider_timeout_seconds (30), reuse_settled_reservations (false) |
 | invocation | max_depth (4), max_children (32), max_outstanding (8), max_batch (8) |
 | access | runner_grants, operator_grants. Each optional array contains exact resource keys such as `provider/local`. Omission retains the dedicated principal's unrestricted resource catalogue. An empty array grants no resources. |
 | logging | level (warning, information or error) |
 | telemetry | endpoint (optional OTLP receiver) |
 | events | source, signing_credential, previous_signing_credential, token_credential |
-| modules.local_tools | enabled, workspace ("read"), commands (command-definition file), network ("none", "whitelist" or "yes"), network_targets (comma-separated IP:port entries) |
+| modules.local_tools | enabled, workspace ("read"), commands (command-definition file), network ("none", "whitelist" or "yes"), network_targets (comma-separated IP:port entries), memory_mib, cpu_seconds, processes, temporary_mib |
 | modules.delegation | enabled, contract (external service contract file), credential |
 | providers.NAME | type, base_url, credential (API key reference for OpenAI) |
 | updates | channel ("stable") |

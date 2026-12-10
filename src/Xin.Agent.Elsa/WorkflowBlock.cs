@@ -42,7 +42,7 @@ public class WorkflowBlock : Activity
             string Input(string text)
             {
                 if (expanded.TryGetValue(text, out var previous)) return previous;
-                var value = Expand(text, values, row.Id);
+                var value = ResolveInput(c, text, values, row.Id);
                 if (text == row.Text) db.VisitInput(c.Id, "input", value);
                 if (row.Kind == "Condition" && text == (row.Operand ?? "")) db.VisitInput(c.Id, "operand", value);
                 expanded[text] = value;
@@ -52,7 +52,7 @@ public class WorkflowBlock : Activity
             if (!c.GetRequiredService<Catalog>().Grants(descriptor)) throw new InvalidOperationException("activity_grant_denied");
             if (descriptor.GrantType != null)
                 c.GetRequiredService<IResourceUse>().RecordResource(run, c.GetRequiredService<Catalog>().Resources.Single(r => r.Type == descriptor.GrantType && r.Id == descriptor.GrantId));
-            if (row.Tools is { Length: > 0 } && await Defer(c, row, Input(row.Text))) return;
+            if ((row.Tools is { Length: > 0 } || descriptor.Configuration?.Any(f => f.ResourceType == "tool") == true) && await Defer(c, row, Input(row.Text))) return;
             if (this is ModuleActivity module)
             {
                 var result = await module.InvokeAsync(c, Input(row.Text));
@@ -88,6 +88,8 @@ public class WorkflowBlock : Activity
             await Fail(c, row, e.GetType().Name);
         }
     }
+
+    protected virtual string ResolveInput(ActivityExecutionContext context, string text, Dictionary<string, string> values, string block) => Expand(text, values, block);
 
     protected virtual ValueTask<bool> Defer(ActivityExecutionContext context, WorkflowRow row, string input) =>
         ValueTask.FromResult(false);

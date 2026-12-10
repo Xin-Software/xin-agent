@@ -130,7 +130,10 @@ public sealed partial class RunStore
     {
         lock (writer.Sync)
             return visits.All(v => Waiting(run, v) ||
-                writer.Scalar("SELECT id FROM block_questions WHERE run=$0 AND id=$1", run, v) != null
+                writer.Scalar("""
+                    SELECT id FROM block_questions WHERE run=$0 AND id=$1
+                    AND NOT EXISTS (SELECT 1 FROM tool_approvals WHERE visit=$1 AND call IS NOT NULL)
+                    """, run, v) != null
             );
     }
 

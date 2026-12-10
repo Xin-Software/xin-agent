@@ -14,13 +14,15 @@
           >Published workflow<select name="workflow" required>
             {{ range .Workflows }}<option>{{ .name }}</option>{{ end }}
           </select></label
-        ><button class="primary">New session</button>
+        >{{ if .Workspaces }}<label>Workspace<select name="workspaceId"><option value="">No workspace</option>
+            {{ range .Workspaces }}<option value="{{ .id }}">{{ .id }}</option>{{ end }}
+          </select></label>{{ end }}<button class="primary">New session</button>
       </form>
       <hr />
       <a href="{{ .Base }}/sessions?archived={{ not .Archived }}"
         >Show {{ if .Archived }}active{{ else }}archived{{ end }} sessions</a
       >{{ range .Items }}
-        <a class="listrow" href="{{ $.Base }}/sessions?id={{ .sessionId }}"
+        <a class="listrow" {{ if and $.Session (eq .sessionId $.Session.sessionId) }}aria-current="page"{{ end }} href="{{ $.Base }}/sessions?id={{ .sessionId }}"
           >{{ or .title .workflow }}</a
         >
       {{ end }}
@@ -30,6 +32,7 @@
         <h2>{{ or .Session.title .Session.workflow }}</h2>
         <details>
           <summary>Session settings</summary>
+          {{ if .Session.workspaceId }}<p>Workspace · {{ .Session.workspaceId }}</p>{{ end }}
           <form method="post" action="{{ .Base }}/action/rename">
             {{ template "csrf" . }}<input
               name="id"
@@ -76,6 +79,9 @@
               <h3>You</h3>
               <p class="literal">{{ .prompt }}</p>
               <h3>Workflow</h3>
+              {{ if .actions }}<details><summary>{{ .lastAction }}</summary><ul>
+                {{ range .actions }}<li>{{ . }}</li>{{ end }}
+              </ul></details>{{ end }}
               {{ if .result }}
                 <div class="markdown" hx-disable>{{ markdown .result }}</div>
               {{ end }}<a href="{{ $.Base }}/executions?id={{ .runId }}"
@@ -84,7 +90,7 @@
             </article>
           {{ else }}
             <p class="empty">Send the first input to this workflow.</p>
-          {{ end }}{{ template "requests" . }}
+          {{ end }}{{ if .Stream }}<section hidden data-assistant-preview><h3>Response in progress</h3><p class="literal"></p></section>{{ end }}{{ template "requests" . }}
         </div>
         <form
           method="post"
@@ -102,7 +108,11 @@
             type="hidden"
             name="key"
             value="{{ key }}"
-          />{{ $entry:=.Session.entry }}{{ if or (not $entry) (eq $entry.kind "Text input") }}
+          />{{ $entry:=.Session.entry }}{{ if .TestTool }}
+            <div data-tool-inputs="{{ pretty .TestTool.capabilities.inputSchema }}"></div>
+            <label>Tool arguments<textarea required name="prompt">{}</textarea></label>
+            <p>This test executes {{ .TestTool.id }} with your grants and can perform real actions.</p><button>Run tool test</button>
+          {{ else if or (not $entry) (eq $entry.kind "Text input") }}
             <label
               >{{ or $entry.text "Message" }}<textarea
                 name="prompt"
@@ -246,6 +256,11 @@
             >Child · {{ .binding }} <span>{{ .state }} →</span></a
           >
         {{ end }}
+        {{ if .Artifacts }}<h3>Retained output</h3>{{ range .Artifacts }}
+          <a class="listrow" href="{{ $.Base }}/executions?id={{ $.Run }}&amp;artifact={{ .id }}#artifact">Retained output · {{ .bytes }} bytes</a>
+        {{ end }}{{ end }}
+        {{ if .Artifact }}<section id="artifact"><h3>Retained output</h3><pre>{{ .Artifact.text }}</pre>
+          {{ if .Artifact.more }}<a href="{{ .Base }}/executions?id={{ .Run }}&amp;artifact={{ .Artifact.id }}&amp;offset={{ .NextOffset }}#artifact">Next section</a>{{ end }}</section>{{ end }}
         {{ if .ModelCalls }}
           <h3>Model calls</h3>
           <ol>
@@ -328,12 +343,20 @@
         type="search"
         data-filter
         placeholder="Filter by name or type" /></label
-    >{{ range .Items }}
+    ><div class="resource-grid">{{ range .Items }}
       <article class="item" data-filter-item>
         <small>{{ .type }}</small>
         <h3>{{ .id }}</h3>
         <p>{{ .description }}</p>
         {{ if .capabilities }}<details><summary>Capability details</summary><pre>{{ pretty .capabilities }}</pre></details>{{ end }}
+        {{ if .testBinding }}
+          <form method="post" action="{{ $.Base }}/action/tool-test">{{ template "csrf" $ }}
+            <input type="hidden" name="tool" value="{{ .testBinding }}"/>
+            {{ if $.Workspaces }}<label>Workspace<select name="workspaceId"><option value="">No workspace</option>
+            {{ range $.Workspaces }}<option>{{ .id }}</option>{{ end }}</select></label>{{ end }}
+            <button>Prepare tool test</button>
+          </form>
+        {{ end }}
         {{ if eq .type "provider" }}
           <a
             hx-boost="true"
@@ -345,7 +368,7 @@
           >
         {{ end }}
       </article>
-    {{ end }}{{ if .Detail }}
+    {{ end }}</div>{{ if .Detail }}
       <h2>Model discovery · {{ .Detail.status }}</h2>
       {{ range .Detail.models }}
         <p class="listrow">

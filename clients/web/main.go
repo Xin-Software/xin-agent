@@ -123,14 +123,14 @@ func (a *app) reset() {
 }
 
 type page struct {
-	PendingCount                                                    int
-	Area, Heading, ID, Name, Base, CSRF, Error, Notice, Local, Role string
-	Connected, Operator, Author, Archived                           bool
-	Profiles                                                        map[string]profile.Connection
-	Items, Workflows, Pending, Turns, Visits, Children, Journal     []M
-	Detail, Session, Usage                                          M
-	ModelCalls                                                      []M
-	Prompt                                                          []struct {
+	PendingCount, NextOffset                                                           int
+	Area, Heading, ID, Name, Base, CSRF, Error, Notice, Local, Role                    string
+	Connected, Operator, Author, Archived                                              bool
+	Profiles                                                                           map[string]profile.Connection
+	Items, Workflows, Workspaces, Artifacts, Pending, Turns, Visits, Children, Journal []M
+	Detail, Session, Usage, Artifact, TestTool                                         M
+	ModelCalls                                                                         []M
+	Prompt                                                                             []struct {
 		Role, Text string
 		Data       *json.RawMessage
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/coder/websocket/wsjson"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -14,6 +15,7 @@ type Event struct {
 	RunID    string
 	Sequence int64
 	Type     string
+	Text     string
 }
 
 func (e Event) Terminal() bool {
@@ -32,6 +34,9 @@ var errGap = errors.New("execution replay gap")
 func (c Client) Follow(ctx context.Context, id string, cursor int64, emit func(Event) error) error {
 	terminal := false
 	receive := func(ev Event) error {
+		if ev.RunID == id && (ev.Type == "assistant.preview" || ev.Type == "process.preview") && ev.Sequence == 0 && len(ev.Text) <= 32768 {
+			return emit(ev)
+		}
 		if ev.RunID != id || ev.Sequence <= cursor {
 			return nil
 		}
@@ -116,7 +121,11 @@ func (c Client) readSubscription(ctx context.Context, id string, cursor int64, r
 		return e
 	}
 	defer s.Close()
-	e = s.Call(handshake, "execution/subscribe", map[string]any{"runId": id, "afterSequence": cursor}, nil)
+	params := map[string]any{"runId": id, "afterSequence": cursor}
+	if slices.Contains(s.Caps.Features, "assistant-previews") {
+		params["previews"] = true
+	}
+	e = s.Call(handshake, "execution/subscribe", params, nil)
 	done()
 	if e != nil {
 		var rpc *RPCError
@@ -139,7 +148,7 @@ func (c Client) readSubscription(ctx context.Context, id string, cursor int64, r
 		if n.Method == "execution/gap" {
 			return errGap
 		}
-		if n.Method != "execution/event" {
+		if n.Method != "execution/event" && n.Method != "execution/preview" {
 			continue
 		}
 		if e = receive(n.Params); e != nil {

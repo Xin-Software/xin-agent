@@ -25,6 +25,9 @@ Usage: xin-agent COMMAND [OPTIONS]
   auth logout NAME | list | status Inspect or remove credentials
   auth set REF [--stdin]           Store a module or event credential
   config migrate-env FILE          Import a protected legacy environment file
+  workspace create NAME              Prepare an authorised workspace directory
+  tools list | show NAME | validate PATH | register PATH [--replace] | retire NAME
+  tools test NAME --stdin [--workspace NAME]   Execute with operator grants
   models list | refresh [--provider NAME] [--json]
   uninstall [--purge]              Remove binaries, retaining data by default
 HELP
@@ -134,6 +137,6 @@ For a private release, download install-web.sh with authenticated gh release dow
         done
         rm -f -- "${XDG_STATE_HOME:-$HOME/.local/state}/xin-agent/installation.json"
         echo 'Uninstalled Xin Agent.' ;;
-    auth|models|provider|run) exec "$binary" --admin "$@" ;;
+    auth|models|provider|tools|workspace|run) exec "$binary" --admin "$@" ;;
     *) help >&2; exit 2 ;;
 esac

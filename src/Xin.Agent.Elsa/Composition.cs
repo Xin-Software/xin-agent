@@ -93,13 +93,18 @@ public sealed class CallWorkflow : WorkflowBlock
         string input
     )
     {
-        var binding = row.Tools!.Single();
+        return BeginCall(context, row.Tools!.Single(), input, ResumeCall);
+    }
+
+    public static ValueTask<bool> BeginCall(ActivityExecutionContext context, string binding, string input,
+        Elsa.Workflows.ExecuteActivityDelegate resume, bool tool = false)
+    {
         var bookmark = WorkflowCall.WaitId(context.ExecutionRunId(), context.Id);
         context
             .GetRequiredService<IWorkflowInvocations>()
-            .BeginCalls(context.ExecutionRunId(), context.Id, bookmark, [new("direct", binding, input)]);
+            .BeginCalls(context.ExecutionRunId(), context.Id, bookmark, [new("direct", binding, input)], tool);
         context.CreateBookmark(
-            new CreateBookmarkArgs { BookmarkId = bookmark, Callback = ResumeCall }
+            new CreateBookmarkArgs { BookmarkId = bookmark, Callback = resume }
         );
         return ValueTask.FromResult(true);
     }

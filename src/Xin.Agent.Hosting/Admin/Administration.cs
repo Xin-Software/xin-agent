@@ -17,6 +17,8 @@ internal static partial class Administration
         var store = paths.Store;
         try
         {
+            if (args is ["workspace", "create", var workspace]) return CreateWorkspace(paths, workspace);
+            if (args.FirstOrDefault() == "tools" && args.ElementAtOrDefault(1) != "test") return ManageTools(paths, args);
             if (args is ["config", "migrate-env", var environmentFile])
             {
                 paths.Prepare();
@@ -147,6 +149,8 @@ internal static partial class Administration
             if (args is ["run", "--port", var port]) values["XIN_PORT"] = port;
             var config = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
             var address = Validate(config, modules);
+            if (args is ["tools", "test", _, "--stdin"] or ["tools", "test", _, "--stdin", "--workspace", _])
+                return await TestTool(address, config["XIN_OPERATOR_TOKEN"]!, args[2], args.Length == 6 ? args[5] : null);
             if (args is ["run"] or ["run", "--port", _])
             {
                 Directory.SetCurrentDirectory(paths.Data);

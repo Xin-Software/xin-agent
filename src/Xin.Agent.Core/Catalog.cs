@@ -56,11 +56,13 @@ public sealed class Catalog
         principalGrants.Add(principal.Subject, principal.ResourceGrants?.ToHashSet(StringComparer.Ordinal));
     internal IReadOnlySet<string>? SubjectGrants(string owner) => principalGrants.GetValueOrDefault(owner);
     internal bool Permits(string owner, string key) => (principalGrants.Count == 0 || principalGrants.ContainsKey(owner)) &&
-        (SubjectGrants(owner)?.Contains(key) ?? true);
+        (SubjectGrants(owner)?.Contains(key) ?? !explicitGrants.Contains(key));
+    private readonly HashSet<string> explicitGrants = [];
 
     internal readonly AsyncLocal<(string Run, string Block, string Visit)?> CurrentBlock = new();
 
     public ProtectedValues Secrets { get; } = new();
+    public ExecutionPreviews Previews { get; }
     internal Dictionary<string, Action<JsonElement>> LegacyValidators { get; } = new(StringComparer.Ordinal);
     public void RegisterLegacyActivity(string type, Action<JsonElement> validate,
         Func<JsonElement, bool>? usesSessionModel = null, Func<string, JsonElement, WorkflowDesign>? convert = null)
@@ -72,7 +74,11 @@ public sealed class Catalog
     }
 
     internal LocalDefinitions Legacy { get; }
-    public Catalog() => Legacy = new(this);
+    public Catalog()
+    {
+        Legacy = new(this);
+        Previews = new(Secrets);
+    }
 
     private readonly List<ModelChoice> models = [];
     public IReadOnlyList<ModelChoice> Models => models.AsReadOnly();
@@ -186,11 +192,35 @@ public sealed class Catalog
         PolicyRevision = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { inputs, endpoint, limits })));
     }
 
+    internal ToolDescriptor? SelectedTool(WorkflowRow row)
+    {
+        var field = Activities.GetValueOrDefault(row.Kind)?.Configuration?.FirstOrDefault(f => f.ResourceType == "tool");
+        if (field == null || row.Configuration?.GetValueOrDefault(field.Name) is not { ValueKind: JsonValueKind.String } value)
+            return null;
+        var key = value.GetString()!;
+        return TryCallable(key, out var target) && !target.CompatibilityOnly ? CallableTool(target) :
+            resources.GetValueOrDefault(key.StartsWith("command:", StringComparison.Ordinal) ? ("command", key[8..]) : ("tool", key))?.Capabilities as ToolDescriptor;
+    }
+
+    private static ToolDescriptor CallableTool(CallableWorkflow target) => new(target.Name, target.Version, "workflows", "callable-workflow",
+        target.Input.ToolParameters(), JsonSerializer.SerializeToElement(target.Output.Schema()), "workflow", "delegated", "delegated", 0);
+
+    public IEnumerable<Resource> DiscoverTools(string owner)
+    {
+        foreach (var resource in Discover(owner))
+        {
+            if (resource.Capabilities is ToolDescriptor) yield return resource.Type == "command" ? resource with { Id = "command:" + resource.Id } : resource;
+            else if (resource.Capabilities is CallableWorkflow target && !target.CompatibilityOnly)
+                yield return new Resource("workflow", target.Binding, 1, target.Revision, target.Description) { Capabilities = CallableTool(target) };
+        }
+    }
+
     public IEnumerable<Resource> Resources => resources.Values;
-    public void AddResource(Resource resource)
+    public void AddResource(Resource resource, bool requiresExplicitGrant = false)
     {
         if (sealedPolicy || !resources.TryAdd((resource.Type, resource.Id), resource))
             throw new InvalidOperationException($"Resource registration failed: {resource.Type}/{resource.Id}");
+        if (requiresExplicitGrant) explicitGrants.Add(resource.Type + "/" + resource.Id);
     }
 
     public IEnumerable<Resource> Discover(string owner) => Resources.Where(r => r.Capabilities is not CallableWorkflow callable || Available(callable)).Concat(ActiveContracts()

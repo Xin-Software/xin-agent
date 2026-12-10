@@ -47,7 +47,11 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
         catalog.EnableSessionModel("agent");
         catalog.EnableSessionModel("workspace-agent");
         LegacyActivities.Register(catalog);
-        AgentTools.RegisterLocalAdapters(services, catalog);
+        var serviceName = new NativeTool(new("tool", "service_name", 1, "v1", "Read the service name"),
+            new("object", []), new("string"), "none", "none", (_, run, ledger, _) => Task.FromResult(ledger.ServiceName(run)));
+        catalog.AddResource(serviceName.Resource);
+        catalog.RegisterTool(serviceName.Resource.Id);
+        services.AddSingleton<IRegisteredTool>(serviceName);
         var providers = Providers(catalog.Secrets, config);
         var connections = new ProviderConnections(config, providers, catalog.Secrets);
         connections.Register(catalog);

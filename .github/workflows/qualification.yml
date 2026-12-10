@@ -37,6 +37,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 -m pip install websocket-client==1.9.0 textual==8.2.8
+      - name: Install isolated process tooling
+        run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap util-linux
       - run: ./scripts/qualify.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -135,6 +137,7 @@ jobs:
       - name: Exercise packaged applications in Chromium
         run: |
           set -eu
+          sudo apt-get update -qq && sudo apt-get install -y bubblewrap util-linux
           pip install playwright==1.59.0
           playwright install --with-deps chromium
           tar xzf server-release/v*/xin-agent-ai-*-linux-x64.tar.gz -C "$RUNNER_TEMP"
@@ -142,6 +145,7 @@ jobs:
           (cd clients/web; go build -o "$RUNNER_TEMP/tls-gateway" ./tests/tlsgateway)
           web=$(echo "$RUNNER_TEMP"/xin-web-*/xin-web)
           python clients/web/tests/browser.py "$web" "$RUNNER_TEMP"/xin-agent-ai-*/bin/Xin.Agent.AI --tls-gateway "$RUNNER_TEMP/tls-gateway"
+          python clients/web/tests/browser.py "$web" "$RUNNER_TEMP"/xin-agent-ai-*/bin/Xin.Agent.AI --tls-gateway "$RUNNER_TEMP/tls-gateway" --tool-package examples/tools/calculate-statistics
           dotnet restore tests/qualification/ModuleAuthoring --locked-mode
           dotnet build tests/qualification/ModuleAuthoring --no-restore
           python clients/web/tests/browser.py "$web" tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring --module

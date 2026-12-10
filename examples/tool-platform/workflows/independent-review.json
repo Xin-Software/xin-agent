@@ -1,0 +1,55 @@
+{
+  "id": "independent-review",
+  "title": "Independent review",
+  "start": "ask",
+  "rows": [
+    {
+      "id": "ask",
+      "title": "Evidence",
+      "kind": "Text input",
+      "text": "Request and verification evidence",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "review"
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Evaluate changes",
+      "kind": "Inference",
+      "text": "Independently evaluate the request, implementation report and verification observations below. Accept only when verification passed and the requested change is supported by the evidence. Return verdict and findings.\n{{input}}",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "provider": "local",
+      "model": "qwen3.5:4b",
+      "schema": {
+        "accepted": "boolean",
+        "findings": "string"
+      }
+    }
+  ],
+  "callable": {
+    "description": "Review implementation and verification evidence in an isolated execution.",
+    "input": {
+      "type": "string"
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "accepted": "boolean",
+        "findings": "string"
+      }
+    },
+    "grants": [
+      "provider/local"
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+schema_version = 1
+
+[tool]
+name = "count_words"
+description = "Count words in a supplied text."
+version = "1.0.0"
+
+[execution]
+protocol = "command"
+executable = "wc"
+stdin_field = "text"
+arguments = ["-w"]
+
+[permissions]
+workspace = "none"
+network = "none"
+
+[input]
+type = "object"
+properties = { text = "string" }
