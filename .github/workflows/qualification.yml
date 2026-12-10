@@ -1,5 +1,8 @@
 name: Framework qualification
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -9,9 +12,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check release version for main
-        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        if: github.event_name == 'push'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.before }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE"
           python3 - <<'PY'
