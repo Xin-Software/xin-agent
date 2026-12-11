@@ -30,7 +30,7 @@ def cancellation_measurements():
             rid=api("run/submit",workflow=design["id"],input={"value":True},idempotencyKey="cancel-bench-"+str(number))["runId"]
             question=pending(api,rid,1)[0]
             for _ in range(200):
-                if any("background" in o["phases"] for o in occurrence(api,rid,"left")):break
+                if any(o["phases"].get("background") is not None for o in occurrence(api,rid,"left")):break
                 time.sleep(.01)
             else:raise AssertionError("Background operation did not start")
             # End-to-end request/settlement includes RPC and native completion delivery.

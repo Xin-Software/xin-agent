@@ -83,6 +83,7 @@ def serialization_failure(state):
         original=working_state(state,run)
         history_before=native_history_count(state,run)
         checkpoint_before=api("execution/detail",executionId=run)["nativeCheckpointObservedAt"]
+        assert checkpoint_before is not None, "missing successful initial checkpoint observation"
         occurrences_before={r["id"]: r for r in records(api,run)}
         (state/"fail-save").touch()
         answer(api,question)

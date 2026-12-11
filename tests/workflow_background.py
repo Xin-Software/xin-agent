@@ -49,16 +49,16 @@ def running_race(api, cooperative):
     rid=api("run/submit",workflow=d["id"],input={"value":None},idempotencyKey=d["id"])["runId"]
     assert finish(api,rid)["result"]==500
     observed=records(api,rid)
-    race=next(o for o in observed if o["activityId"]=="race" and "cancellationRequest" in (o["provenance"] or {}))
+    race=next(o for o in observed if o["activityId"]=="race" and (o["provenance"] or {}).get("cancellationRequest") is not None)
     assert race["provenance"]["cancellationRequest"]["winner"]["source"]=="first",race
     for key in ("first","second"):
         operation=next(o for o in observed if o["activityId"]==key)
         # Native dispatch and detached execution are phases of one occurrence.
-        assert "dispatch" in operation["phases"] and "background" in operation["phases"], operation
+        assert operation["phases"].get("dispatch") is not None and operation["phases"].get("background") is not None, operation
         assert operation["startedAt"] <= race["startedAt"], observed
     second=next(o for o in observed if o["activityId"]=="second")
     assert (second["resultCase"]=="cancelled")==cooperative,observed
-    assert sum("cancellationRequest" in (o["provenance"] or {}) for o in observed)==1
+    assert sum((o["provenance"] or {}).get("cancellationRequest") is not None for o in observed)==1
 
 
 def exercise(state):
@@ -74,12 +74,12 @@ def exercise(state):
         question=pending(api,rid,1)[0]
         for _ in range(200):
             starts=occurrence(api,rid,"left")
-            if starts and "background" in starts[0]["phases"]:break
+            if starts and starts[0]["phases"].get("background") is not None:break
             time.sleep(.02)
         else:raise AssertionError("Native background operation did not start")
         answer(api,question)
         for _ in range(100):
-            if any("cancellationRequest" in (e["provenance"] or {}) for e in records(api,rid)) and api("run/get",runId=rid)["state"]=="suspended":break
+            if any((e["provenance"] or {}).get("cancellationRequest") is not None for e in records(api,rid)) and api("run/get",runId=rid)["state"]=="suspended":break
             time.sleep(.02)
         else:raise AssertionError("Cancellation request was not recorded")
         assert api("run/get",runId=rid)["state"]=="suspended"
@@ -125,7 +125,7 @@ def exercise(state):
                 observed=records(api,rid)
                 assert len(occurrence(api,rid,"right"))==1,observed
                 assert occurrence(api,rid,"right")[0]["outcomes"]==["done"],observed
-                assert sum("cancellationRequest" in (o["provenance"] or {}) for o in observed)==1,observed
+                assert sum((o["provenance"] or {}).get("cancellationRequest") is not None for o in observed)==1,observed
             starts=occurrence(api,rid,"left")
             assert len(starts)==1,starts
     print("Background native faults and interrupted cancellation recovery passed")
