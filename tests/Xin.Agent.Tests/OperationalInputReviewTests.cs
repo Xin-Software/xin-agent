@@ -67,7 +67,7 @@ public sealed class OperationalInputReviewTests
     [Fact]
     public void OnlyDynamicallySelectedToolsContributeOperationalArguments()
     {
-        var row = new WorkflowRow("agent", "Agent", "Agent", "", [], Tools: ["first", "second"],
+        var row = new WorkflowRow("agent", "Managed Agent", "Managed Agent", "", [], Tools: ["first", "second"],
             InferenceSettings: new() { ["tools"] = new("literal", Json("[\"second\"]")) },
             ToolArguments: new()
             {

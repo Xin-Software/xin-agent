@@ -17,7 +17,7 @@ public sealed record Submission(string Workflow, string Version, string Prompt, 
             typed = input.TryGetProperty("value", out var value);
             Fields.Object(input, typed ? "value" : "prompt");
             supplied = typed ? value.GetRawText() : Fields.Text(input, "prompt", 8192);
-            if (supplied?.Length > 8192) throw new ApiError(422, "input_limit");
+            if (supplied?.Length > (typed ? 131072 : 8192)) throw new ApiError(422, "input_limit");
         }
         var prompt = supplied ?? "";
         db.Catalog.Secrets.Reject(prompt);

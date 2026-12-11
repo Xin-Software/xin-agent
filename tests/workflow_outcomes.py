@@ -36,8 +36,8 @@ def child_graph():
 
 def parent_graph(api, binding, kind):
     call=dict(id="invoke",title="Invoke",kind=kind,text="",tools=[binding],value=literal("original operation"),routes=[])
-    if kind == "Inference":
-        call.update(toolAssignmentIds={binding:"review-assignment"},responseSchema={"type":"boolean"})
+    if kind == "Intelligent Dispatch":
+        call.update(toolAssignmentIds={binding:"review-assignment"})
     graph=dict(id="outcome-parent-"+kind.lower().replace(" ","-"),title="Projected "+kind,start="entry",scheduling="explicit",
         data=dict(version=2,variables=[]), callable=copy.deepcopy(child_graph()["callable"]),
         rows=[row("entry","Workflow Input","",[route("done","Continue","invoke")]),call])
@@ -61,7 +61,7 @@ def exercise(state):
         child=child_graph()
         published=publish(api,child)
         binding="workflow:outcome-child@"+published["basis"]
-        for kind in ("Call workflow","Inference"):
+        for kind in ("Call workflow","Intelligent Dispatch"):
             parent=parent_graph(api,binding,kind)
             publish(api,parent)
             for outcome,expected in [("accepted",{"accepted":True}),("clarify",'[1,2]'),("absent",None),("rejected",{"code":"declined","message":"Application rejected the proposal."})]:
@@ -77,13 +77,11 @@ def exercise(state):
         direct=copy.deepcopy(parent)
         direct["id"]="outcome-direct-response"
         call=direct["rows"][1]
-        call.pop("responseSchema")
         call["inferenceSettings"]={"tools":literal([])}
-        next(o for o in direct["callable"]["outcomes"] if o["id"]=="response")["schema"]={"type":"string"}
         publish(api,direct)
         direct_id=api("run/submit",workflow=direct["id"],input={"value":"start"},idempotencyKey="direct")["runId"]
-        final=finish(api,direct_id)
-        assert final["outcome"]=="response" and final["result"]=="fixture: original operation",final
+        final=finish(api,direct_id,"failed")
+        assert final["result"] is None,final
         assert not records(api,direct_id,"children")
         # Wrong outcome references and wrong Return types fail server validation.
         bad=copy.deepcopy(parent)
@@ -100,7 +98,7 @@ def exercise(state):
         agent=dict(id="outcome-agent",title="Agent receives outcome",start="entry",scheduling="explicit",data=dict(version=2,variables=[]),
             callable=dict(description="Agent receives an application outcome",input=dict(type="schema",contract={"type":"null"}),outcomes=[dict(id="done",label="Done",schema={"type":"string"})],grants=[]),
             rows=[row("entry","Workflow Input","",[route("done","Continue","agent")]),
-                dict(id="agent",title="Agent",kind="Agent",text="",tools=[binding],value=literal("original operation"),routes=[route("done","Done","ret")]),
+                dict(id="agent",title="Managed Agent",kind="Managed Agent",text="",tools=[binding],value=literal("original operation"),routes=[route("done","Done","ret")]),
                 dict(id="ret",title="Return",kind="Return",text="",outcome="done",value=dict(kind="reference",source="ports.agent.done"),routes=[route("done","Done","$finish")])])
         publish(api,agent)
         rid=api("run/submit",workflow=agent["id"],input={"value":None},idempotencyKey="agent-recovery")["runId"]

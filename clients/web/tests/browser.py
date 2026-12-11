@@ -530,8 +530,28 @@ def main():
             print("Explicit Input/Return authoring and execution passed.")
 
             library()
+            create("browser-context-manager", "Explicit Context identity", "Workflow Input and Return")
+            page.get_by_role("button", name="Contract", exact=True).click()
+            page.get_by_label("input type", exact=True).select_option("context")
+            page.locator("#inspect summary").filter(has_text="Done").click()
+            page.get_by_label("Outcome type", exact=True).select_option("context")
+            publish()
+            library()
+            create("browser-custom-context", "Explicit model Context", "Workflow Input and Return")
+            for kind in ("Managed Inference", "Custom Inference", "Managed Agent", "Custom Agent", "Intelligent Dispatch"):
+                expect(page.get_by_role("button", name=kind, exact=True)).to_have_count(1)
+            page.get_by_role("button", name="Custom Agent", exact=True).click()
+            manager=page.get_by_label("Context management workflow", exact=True)
+            selected=next(value for value in manager.locator("option").evaluate_all("options => options.map(o => o.value)") if value.startswith("workflow:browser-context-manager@"))
+            manager.select_option(selected)
+            expect(page.get_by_label("Context replacement outcome", exact=True)).to_have_value("done")
+            expect(page.get_by_label("Instructions", exact=True)).to_have_count(0)
+            expect(page.get_by_label("Context management workflow", exact=True)).not_to_contain_text("browser-boundary")
+            print("Context contracts, five AI activities and compatible management assignment inspected in Chromium.")
+
+            library()
             create("browser-projected", "Projected callable outcomes", "Workflow Input and Return")
-            page.get_by_role("button", name="Inference", exact=True).click()
+            page.get_by_role("button", name="Intelligent Dispatch", exact=True).click()
             page.get_by_label("Provider connection", exact=True).fill("testing")
             page.get_by_label("Provider connection", exact=True).press("Tab")
             page.get_by_label("Model identifier", exact=True).fill("test-chat")
@@ -542,8 +562,8 @@ def main():
             tools=page.get_by_label("Tools and callable revisions", exact=True)
             binding=next(value for value in tools.locator("option").evaluate_all("options => options.map(o => o.value)") if value.startswith("workflow:browser-boundary@"))
             tools.select_option([binding])
-            port_labels=["Response","browser-boundary · Completed value","browser-boundary · Not found"]
-            for label in port_labels[1:]:
+            port_labels=["browser-boundary · Completed value","browser-boundary · Not found"]
+            for label in port_labels:
                 page.get_by_role("button", name="Add port: "+label, exact=True).click()
             # Each application outcome has its own continuation. No implicit merge or union.
             for index,label in enumerate(port_labels):
@@ -556,7 +576,7 @@ def main():
                 page.get_by_label("Return value mode",exact=True).select_option("literal")
                 page.get_by_label("Return value",exact=True).fill(label)
                 page.get_by_label("Return value",exact=True).press("Tab")
-                page.locator(".drawflow-node").filter(has=page.get_by_text("Inference",exact=True)).click()
+                page.locator(".drawflow-node").filter(has=page.get_by_text("Intelligent Dispatch",exact=True)).click()
                 box=page.locator("#inspect details").filter(has=page.locator("summary").filter(has_text=label+" →")).first
                 if box.get_attribute("open") is None:box.locator("summary").first.click()
                 box.get_by_label("Destination",exact=True).select_option(label="Return"+(" "+str(index) if index else ""))
@@ -564,14 +584,14 @@ def main():
             page.get_by_label("Activity title",exact=True).fill("Propagate")
             page.get_by_label("Activity title",exact=True).press("Tab")
             page.get_by_label("Terminal outcome",exact=True).select_option("")
-            page.locator(".drawflow-node").filter(has=page.get_by_text("Inference",exact=True)).click()
+            page.locator(".drawflow-node").filter(has=page.get_by_text("Intelligent Dispatch",exact=True)).click()
             page.get_by_role("button",name="Add operational continuation",exact=True).click()
             box=page.locator("#inspect details").filter(has=page.locator("summary").filter(has_text="Failure or cancellation →")).first
             if box.get_attribute("open") is None:box.locator("summary").first.click()
             box.get_by_label("Destination",exact=True).select_option(label="Propagate")
             page.locator(".drawflow-node").filter(has_text="Workflow Input").click()
             page.locator("#inspect summary").filter(has_text="done →").click()
-            page.get_by_label("Destination",exact=True).select_option(label="Inference")
+            page.get_by_label("Destination",exact=True).select_option(label="Intelligent Dispatch")
             publish()
             print("Projected callable outcome ports authored and published through the inspector.")
 
@@ -686,7 +706,7 @@ def main():
             create(
                 "dynamic-editor", "Configure a model and a question", "Workflow Input and Return"
             )
-            page.get_by_role("button", name="Inference", exact=True).click()
+            page.get_by_role("button", name="Managed Inference", exact=True).click()
             page.get_by_label("Provider connection", exact=True).fill("testing")
             page.get_by_label("Provider connection", exact=True).press("Tab")
 
@@ -705,7 +725,7 @@ def main():
             page.get_by_label("Prompt mode", exact=True).select_option("literal")
             page.get_by_label("Prompt", exact=True).fill("Produce a proposal")
             page.get_by_label("Prompt", exact=True).press("Tab")
-            inference_id=page.locator('.drawflow-node').filter(has=page.get_by_text('Inference',exact=True)).get_attribute('data-row')
+            inference_id=page.locator('.drawflow-node').filter(has=page.get_by_text('Managed Inference',exact=True)).get_attribute('data-row')
             def dynamic_node(title):return page.locator('.drawflow-node').filter(has=page.locator('.node-label').filter(has_text=re.compile('^'+re.escape(title)+'$')))
             def dynamic_route(label,target):
                 box=page.locator('#inspect details').filter(has=page.locator('summary').filter(has_text=label+' →')).first
@@ -713,7 +733,7 @@ def main():
                 box.get_by_label('Destination',exact=True).select_option(label=target)
             page.get_by_role('button',name='Confirmation',exact=True).click()
             page.get_by_label('Question mode',exact=True).select_option('template')
-            page.get_by_label('Question',exact=True).fill('Approve the proposal? {{ports.'+inference_id+'.response}}')
+            page.get_by_label('Question',exact=True).fill('Approve the proposal? {{ports.'+inference_id+'.done}}')
             page.get_by_label('Question',exact=True).press('Tab')
             page.get_by_role('button',name='Merge',exact=True).click()
             dynamic_route('done','Return')
@@ -726,10 +746,10 @@ def main():
             dynamic_node('Confirmation').click()
             page.get_by_role('button',name='Add operational continuation',exact=True).click()
             dynamic_route('Failure or cancellation','Propagate')
-            dynamic_node('Inference').click();dynamic_route('Response','Confirmation')
-            dynamic_node('Workflow Input').click();dynamic_route('done','Inference')
+            dynamic_node('Managed Inference').click();dynamic_route('done','Confirmation')
+            dynamic_node('Workflow Input').click();dynamic_route('done','Managed Inference')
             dynamic_node('Return').click()
-            page.get_by_label('Return value binding',exact=True).select_option('ports.'+inference_id+'.response')
+            page.get_by_label('Return value binding',exact=True).select_option('ports.'+inference_id+'.done')
             publish()
             print('Published dynamic model configuration and a typed confirmation template in Chromium.')
 
@@ -780,7 +800,7 @@ def main():
             page.get_by_label("Scope", exact=True).select_option("session")
             page.locator("summary").filter(has_text="policy · session").click()
             page.get_by_label("Initialise", exact=True).check()
-            page.get_by_role("button", name="Agent", exact=True).click()
+            page.get_by_role("button", name="Managed Agent", exact=True).click()
             tools = page.get_by_label("Tools and callable revisions")
             keys = [tools.locator("option").filter(has_text="workflow:" + name + "@").get_attribute("value")
                     for name in ("review-child", "second-review")]
@@ -794,13 +814,13 @@ def main():
             page.get_by_role("button", name="Save draft", exact=True).click()
             expect(page.locator("#feedback")).to_contain_text("Draft saved")
             page.reload()
-            page.locator(".drawflow-node").filter(has_text="Agent").click()
+            page.locator(".drawflow-node").filter(has_text="Managed Agent").click()
             for tool, key in [("review-child", "request"), ("second-review", "collection")]:
                 page.locator("summary").filter(has_text=tool + " · argument ownership").click()
                 expect(page.get_by_label(key + " binding")).to_have_value("vars.session.policy")
             library()
             create("infer-contract-editor", "Check Inference output", "Workflow Input and Return")
-            page.get_by_role("button", name="Inference", exact=True).click()
+            page.get_by_role("button", name="Intelligent Dispatch", exact=True).click()
             page.get_by_label("Tools and callable revisions").select_option(keys[0])
             expect(page.get_by_role('button',name='Add port: review-child · Done',exact=True)).to_be_visible()
             # Independent callable results are not forced into the ordinary response contract.

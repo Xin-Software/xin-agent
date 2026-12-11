@@ -42,10 +42,10 @@ public sealed record CallValue(string Type, Dictionary<string, JsonElement>? Pro
         return current != null;
     }
     public object Schema() => RuntimeSchema.Document;
-    public JsonElement ToolParameters() => JsonSerializer.SerializeToElement(ObjectParameters() ? Schema() : new
+    public JsonElement ToolParameters() => JsonSerializer.SerializeToElement<object>(ObjectParameters() ? RuntimeSchema.ProviderSchema() : new
     {
         type = "object",
-        properties = new { input = Schema() },
+        properties = new { input = RuntimeSchema.ProviderSchema() },
         required = new[] { "input" },
         additionalProperties = false
     });
@@ -53,14 +53,14 @@ public sealed record CallValue(string Type, Dictionary<string, JsonElement>? Pro
     {
         if (ObjectParameters()) return arguments.GetRawText();
         if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty("input", out var arg) || arguments.EnumerateObject().Count() != 1)
-            throw new InvalidDataException("expected_single_tool_input");
+            throw ValueSchema.Error("arguments", "Expected exactly one input property.");
         return Encode(arg);
     }
     public string Encode(JsonElement value) => value.GetRawText();
     public object Decode(string value) => JsonSerializer.Deserialize<JsonElement>(value);
     public void Validate(string value)
     {
-        if (value.Length > 8192) throw new InvalidDataException("call_value_limit");
+        if (value.Length > (RuntimeSchema.ContainsContext ? RuntimeSchema.MaximumBytes : 8192)) throw new InvalidDataException("call_value_limit");
         using var document = JsonDocument.Parse(value);
         RuntimeSchema.Validate(document.RootElement);
     }
@@ -102,7 +102,7 @@ public sealed record CallableWorkflow(
 
     internal void ValidateResult(string? outcome, string value)
     {
-        if (value.Length > 8192) throw new InvalidDataException("call_value_limit");
+        if (value.Length > (OutcomeSchema(outcome).ContainsContext ? OutcomeSchema(outcome).MaximumBytes : 8192)) throw new InvalidDataException("call_value_limit");
         OutcomeSchema(outcome).Validate(JsonSerializer.Deserialize<JsonElement>(value));
     }
 

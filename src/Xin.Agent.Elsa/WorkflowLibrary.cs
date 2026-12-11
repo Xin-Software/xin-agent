@@ -369,7 +369,7 @@ public sealed class WorkflowLibrary(
                             outputPorts = typedWorkflow.OutputContracts(selected),
                             configuration = descriptor.Configuration,
                             failure = TypedWorkflow.Failure.Document,
-                            inferenceSettings = selected.Kind is "Agent" or "Inference" ? TypedWorkflow.Settings.ToDictionary(k => k.Key, k => k.Value.Document) : null,
+                            inferenceSettings = selected.IsAi ? TypedWorkflow.Settings.ToDictionary(k => k.Key, k => k.Value.Document) : null,
                             recoveryInput = selected.Kind is not ("Workflow Input" or "Return" or "Parallel" or "Join" or "Merge" or "Race" or "Loop" or "Cancel" or "Wait for settlement") && selected.Right == null
                                 ? typedWorkflow.Input(selected)?.Document : (JsonElement?)null,
                             operationalContinuationRequired = selected.Kind != "Parallel" && typedWorkflow.DeclaredOutcomes(selected).Length > 1,
@@ -383,7 +383,7 @@ public sealed class WorkflowLibrary(
                     {
                         if (bindings.Count >= 512) return;
                         bindings.Add(new { source = name, schema = source.Document, compatible = source.AssignableTo(destination) });
-                        if (source.Document.TryGetProperty("properties", out var properties))
+                        if ((source.Type == "context" ? ContextContract.Structure : source.Document).TryGetProperty("properties", out var properties))
                             foreach (var property in properties.EnumerateObject())
                                 if (source.Property(property.Name) is { } child) Add(name + "." + property.Name, child);
                     }
@@ -423,6 +423,7 @@ public sealed class WorkflowLibrary(
                     models = catalog.Models,
                     assistantPreviews = true,
                     dataVersion = 2,
+                    contextStructure = ContextContract.Structure,
                     types = catalog.Types,
                     toolDescriptors = catalog.DiscoverTools(owner),
                     tools = catalog.ActiveToolGrants.Where(t => catalog.TryCallable(t, out var target)

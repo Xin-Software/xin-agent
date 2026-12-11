@@ -18,6 +18,8 @@ public sealed record WorkflowRoute(string Id, string Label, string? To,
     string[]? Grants = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowPortValue? Output = null);
 
+public sealed record ContextWorkflowAssignment(string Binding, string Outcome, string? Revision = null);
+
 public sealed record WorkflowRow(
     string Id,
     string Title,
@@ -53,9 +55,13 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolAssignmentIds = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? CancellationSources = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepeatOutcome = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? RecoveryInput = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? RecoveryInput = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContextWorkflowAssignment? ContextWorkflow = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Instructions = null
 )
 {
+    [JsonIgnore] public bool IsAi => Kind is "Managed Agent" or "Managed Inference" or "Custom Agent" or "Custom Inference" or "Intelligent Dispatch";
+    [JsonIgnore] public bool IsCustomAi => Kind is "Custom Agent" or "Custom Inference";
     public Dictionary<string, ValueBinding>? ArgumentsFor(string binding) =>
         ToolArguments?.GetValueOrDefault(binding);
 
@@ -139,6 +145,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             {
                 Routes = r.Routes.Select(e => e with { Output = e.Output is { } port ? port with { Schema = ValueSchema.Compile(port.Schema, definitions).Document } : null }).ToArray(),
                 ResponseSchema = r.ResponseSchema is { } schema ? ValueSchema.Compile(schema, definitions).Document : null,
+                ContextWorkflow = r.ContextWorkflow is { } manager ? manager with { Revision = manager.Revision ?? catalog.ToolRevision(manager.Binding) } : null,
                 ToolContract = Data == null ? null : r.ToolContract ?? catalog.PinTool(r),
                 ToolRevisions = Data == null || r.Tools is not { Length: > 0 } ? null :
                     r.ToolRevisions ?? r.Tools.Distinct().ToDictionary(key => key, key => catalog.ToolRevision(key) ?? throw new InvalidDataException("Unknown tool revision."))
@@ -246,7 +253,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 )
                     Error(catalog.Models.Count == 0 ? "Select a provider connection and enter a model identifier." : "Model profile unavailable.");
             }
-            if (row.StreamResponse && (row.Provider == null && row.InferenceSettings?.ContainsKey("provider") != true || row.Kind is not ("Agent" or "Inference")))
+            if (row.StreamResponse && (row.Provider == null && row.InferenceSettings?.ContainsKey("provider") != true || !row.IsAi))
                 Error("Live responses require a named provider on an Agent or Inference activity.");
             if (row.Kind is "Call workflow" or "Loop" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
                 Error("Select exactly one callable workflow.");
@@ -255,7 +262,22 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 try { callable.Input.Validate(row.Text); }
                 catch (Exception e) when (e is InvalidDataException or JsonException) { Error("Literal input does not match the callable contract."); }
             }
-            if (row.Kind == "Inference" && row.Tools?.Any(t => !catalog.TryCallable(t, out _)) == true)
+            if (row.Kind == "Intelligent Dispatch" && row.Tools is not { Length: > 0 }) Error("Assign at least one callable workflow.");
+            if (row.Kind == "Managed Inference" && row.Tools is { Length: > 0 }) Error("Managed Inference does not invoke tools.");
+            if (row.History && row.Kind != "Managed Agent") Error("Managed conversation history belongs to Managed Agent only.");
+            if (row.IsCustomAi && (row.InferenceSettings?.ContainsKey("skills") == true || row.History || row.Skills is { Length: > 0 } || row.Instructions != null || row.StreamResponse))
+                Error("Custom activities use only their explicit Context; managed history, skills, instructions and text streaming are unavailable.");
+            if (row.Instructions != null && (row.Kind is not ("Managed Inference" or "Managed Agent" or "Intelligent Dispatch") || row.Instructions.Length > 8192))
+                Error("Instructions require a managed activity or Intelligent Dispatch and must fit the text bound.");
+            if (pinned.Rows.Single(r => r.Id == row.Id).ContextWorkflow is { } management)
+            {
+                if (!row.IsCustomAi || !catalog.TryCallable(management.Binding, out var manager) || manager.Input.Contract is not { } managerInput ||
+                    !ValueSchema.Compile(ContextContract.Schema).AssignableTo(ValueSchema.Compile(managerInput)) ||
+                    manager.Outcomes?.SingleOrDefault(o => o.Id == management.Outcome) is not { } terminal ||
+                    !ValueSchema.Compile(terminal.Schema).AssignableTo(ValueSchema.Compile(ContextContract.Schema)) || management.Revision != catalog.ToolRevision(management.Binding))
+                    Error("Select a pinned Context-to-Context callable and an explicit Context output outcome.");
+            }
+            if (row.Kind == "Intelligent Dispatch" && row.Tools?.Any(t => !catalog.TryCallable(t, out _)) == true)
                 Error("Inference tools must be callable workflows.");
             foreach (var tool in row.Tools ?? [])
                 if (!catalog.Activities[row.Kind].Fields.Contains("tools") || !catalog.HasTool(tool))
@@ -403,7 +425,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 }
             }, Json)!.AsObject();
             if (row.Kind == "Loop") node["iterations"] = LoopNative(row);
-            if (UsesExplicitScheduling && row.CancellationSources is { Length: > 0 }) node["operation"] = OperationNative(row);
+            if (UsesExplicitScheduling && (row.CancellationSources is { Length: > 0 } || row.IsCustomAi)) node["operation"] = OperationNative(row);
             if (UsesExplicitScheduling) node["customProperties"] = new JsonObject { ["mergeMode"] = row.Kind == "Join" ? "Merge" : "Cascade" };
             foreach (var field in descriptor?.Configuration ?? [])
                 node[field.Name] = Literal(field.Type, row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default);
@@ -522,7 +544,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     Json
                 )!;
                 if (activity.TryGetProperty("operation", out var operation) &&
-                    (row.CancellationSources is not { Length: > 0 } || !JsonNode.DeepEquals(JsonNode.Parse(operation.GetRawText()), OperationNative(row))))
+                    (row.CancellationSources is not { Length: > 0 } && !row.IsCustomAi || !JsonNode.DeepEquals(JsonNode.Parse(operation.GetRawText()), OperationNative(row))))
                     throw new InvalidDataException("Native operation differs from the pinned contract.");
                 if (row.Kind == "Loop" && (!activity.TryGetProperty("iterations", out var iterations) || !JsonNode.DeepEquals(JsonNode.Parse(iterations.GetRawText()), LoopNative(row))))
                     throw new InvalidDataException("Native Loop semantics differ from the pinned contract.");
@@ -605,6 +627,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             foreach (var row in rows)
             {
                 if (row.ResponseSchema is { } response) ValueSchema.Compile(response);
+                if (row.ContextWorkflow is { Revision: null }) throw new InvalidDataException("Missing Context workflow revision.");
                 if (row.Tools is { Length: > 0 } && row.ToolRevisions == null) throw new InvalidDataException("Missing tool revisions.");
                 if (catalog.SelectedTool(row) != null && row.ToolContract == null)
                     throw new InvalidDataException("Typed tool invocation needs a pinned contract.");

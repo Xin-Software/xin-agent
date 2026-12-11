@@ -13,7 +13,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     public IResourceAccounting Accounting => accounting;
     public IWorkflowDefinitions Definitions { get; }
     private readonly SemaphoreSlim wake = new(0, 8);
-    internal const int SupportedSchema = 6;
+    internal const int SupportedSchema = 7;
     private const string Columns = "id,workflow,version,state,created,result,session,CASE WHEN result IS NOT NULL THEN (SELECT CASE WHEN json_valid(body) THEN json_type(body,'$.customProperties.xinData') END FROM workflow_revisions WHERE version=runs.version) END,(SELECT value FROM block_values WHERE run=runs.id AND name='reply.outcome' AND runs.state='completed')";
 
     public Catalog Catalog { get; }
@@ -40,7 +40,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (Convert.ToInt32(writer.Scalar("PRAGMA user_version")) > SupportedSchema)
             throw new InvalidOperationException("Unsupported application database version");
         var schema = Convert.ToInt32(writer.Scalar("PRAGMA user_version"));
-        if (schema is not (0 or 6)) throw new InvalidDataException("Obsolete development database. Reset Xin state before starting the typed-only server.");
+        if (schema is not (0 or 7)) throw new InvalidDataException("Obsolete development database. Reset Xin state before starting the typed-only server.");
         if (schema == 0) writer.Write(() => writer.Exec("""
             CREATE TABLE runs(id TEXT PRIMARY KEY, owner TEXT NOT NULL, key TEXT NOT NULL,
               workflow TEXT NOT NULL, version TEXT NOT NULL, prompt TEXT NOT NULL, state TEXT NOT NULL,
@@ -52,7 +52,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
                 binding TEXT,checkpoint TEXT);
             CREATE TABLE session_updates(run TEXT PRIMARY KEY REFERENCES runs(id),binding TEXT NOT NULL,checkpoint TEXT NOT NULL);
             CREATE TABLE preferences(owner TEXT PRIMARY KEY,workflow TEXT);
-            PRAGMA user_version=6;
+            PRAGMA user_version=7;
             """));
         writer.Exec("CREATE TABLE IF NOT EXISTS resolutions(run TEXT NOT NULL REFERENCES runs(id),type TEXT NOT NULL,id TEXT NOT NULL,revision TEXT NOT NULL)");
         writer.Exec("CREATE INDEX IF NOT EXISTS resolutions_run ON resolutions(run)");

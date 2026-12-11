@@ -55,17 +55,17 @@
       "outcome": "done",
       "value": {
         "kind": "reference",
-        "source": "ports.respond.response"
+        "source": "ports.respond.done"
       }
     },
     {
       "id": "respond",
       "title": "Respond",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "Response",
           "to": "ret"
         }
@@ -75,8 +75,7 @@
       "value": {
         "kind": "reference",
         "source": "ports.entry.done"
-      },
-      "toolAssignmentIds": {}
+      }
     }
   ]
 }

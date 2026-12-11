@@ -58,11 +58,11 @@
     {
       "id": "review",
       "title": "Review",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "response",
           "to": "ret"
         },
@@ -110,7 +110,7 @@
       "outcome": "done",
       "value": {
         "kind": "reference",
-        "source": "ports.review.response"
+        "source": "ports.review.done"
       }
     },
     {

@@ -130,7 +130,7 @@ def exercise(root, server):
                     continue
                 if phase == "start":
                     from workflow_invocation import publish, typed_graph, row, route, ref, ret
-                    work=dict(row("agent","Agent","",[route("done","Done","ret")]),model="wire",history=True,
+                    work=dict(row("agent","Managed Agent","",[route("done","Done","ret")]),model="wire",history=True,
                               tools=["read_file","list_files"],value=ref("ports.entry.done"))
                     with closing(open_service(url,env["XIN_OPERATOR_TOKEN"])) as admin:
                         publish(lambda method,**params:request(admin,method,params),typed_graph("wire-workspace",[work,ret("ret","ports.agent.done")]))

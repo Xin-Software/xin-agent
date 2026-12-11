@@ -83,8 +83,8 @@ public sealed class ProviderLifetimeTests
                  "callable":{"description":"Provider lifetime qualification","input":{"type":"schema","contract":{"type":"string"}},"outcomes":[{"id":"done","label":"Done","schema":{"type":"string"}}],"grants":[]},
                  "rows":[
                   {"id":"entry","title":"Input","kind":"Workflow Input","text":"","routes":[{"id":"done","label":"Done","to":"infer"}]},
-                  {"id":"infer","title":"Inference","kind":"Inference","text":"","model":"{{{{alias}}}}","toolAssignmentIds":{},"value":{"kind":"reference","source":"ports.entry.done"},"routes":[{"id":"response","label":"Response","to":"ret"}]},
-                  {"id":"ret","title":"Return","kind":"Return","text":"","outcome":"done","value":{"kind":"reference","source":"ports.infer.response"},"routes":[{"id":"done","label":"Done","to":"$finish"}]}]}
+                  {"id":"infer","title":"Managed Inference","kind":"Managed Inference","text":"","model":"{{{{alias}}}}","value":{"kind":"reference","source":"ports.entry.done"},"routes":[{"id":"done","label":"Response","to":"ret"}]},
+                  {"id":"ret","title":"Return","kind":"Return","text":"","outcome":"done","value":{"kind":"reference","source":"ports.infer.done"},"routes":[{"id":"done","label":"Done","to":"$finish"}]}]}
                 """);
                 using var saved = await admin.PostAsJsonAsync("/v1/workflows/manage/save", new { id = alias, revision = 0, design = graph, dataVersion = 2 }, stop.Token);
                 saved.EnsureSuccessStatusCode();

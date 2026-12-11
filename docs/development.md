@@ -27,4 +27,4 @@ For a PR into `main`, increment the numeric `Version` in `Directory.Build.props`
 
 ## Execution-record development state
 
-The record consolidation uses Xin SQLite schema 6. Older pre-release execution databases are rejected; retain them for diagnosis and configure a new empty `XIN_STATE` directory. No automatic deletion or migration is performed. See [execution records](execution-records-implementation.md). Native memory, receipts and resource authority remain separate from optional evidence.
+The Context/AI cutover uses Xin SQLite schema 7, with distinct identities for repeated tool approvals within one activity occurrence. Older pre-release execution databases are rejected; retain them for diagnosis and configure a new empty `XIN_STATE` directory. No automatic deletion or migration is performed. See [execution records](execution-records-implementation.md) and [Context/AI implementation](context-ai-implementation.md). Native memory, receipts and resource authority remain separate from optional evidence.

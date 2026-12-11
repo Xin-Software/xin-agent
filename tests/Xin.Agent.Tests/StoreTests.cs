@@ -20,6 +20,42 @@ public sealed class StoreTests : IDisposable
     private Run Admit(string key = "test") => store.Admit("owner", new Submission("echo", "xin-echo-v1", "hello", key, null, key));
 
     [Fact]
+    public void RepeatedToolApprovalsBelongToDistinctOperationsOfOneOccurrence()
+    {
+        var run = Admit();
+        run = store.Next()!.Value.Run;
+        var schema = JsonSerializer.Deserialize<JsonElement>("{\"type\":\"object\"}");
+        var tool = new Resource("tool", "approved", 1, "v1", "")
+        {
+            Capabilities = new ToolDescriptor("approved", "v1", "test", "test", schema, schema, "none", "none", "none", 10, true)
+        };
+        store.Catalog.AddResource(tool);
+        var arguments = JsonSerializer.Deserialize<JsonElement>("{}");
+        store.Catalog.CurrentBlock.Value = (run.RunId, "agent", "visit");
+        try
+        {
+            for (var index = 0; index < 2; index++)
+            {
+                var question = "operation-" + index;
+                store.StageToolApproval(run.RunId, "visit", "agent", tool, arguments, question);
+                store.WaitQuestions(store.Get("owner", run.RunId), ["visit"]);
+                Assert.Equal(question, Assert.Single(store.Interactions("owner"), i => i.State == "pending").InteractionId);
+                store.Respond("owner", "owner", question, "approve", 1, "answer-" + index);
+                Assert.Equal("visit", store.ResolvedVisit(run.RunId, ["visit"]));
+                using var operation = new OperationScope(run.RunId, "visit", CancellationToken.None);
+                var call = store.BeginLocalCall(run.RunId, "approved");
+                using (new ToolInvocationScope(index == 1 ? "operation-0" : "unrelated"))
+                    Assert.Throws<InvalidOperationException>(() => store.ConsumeToolApproval(run.RunId, call, tool, arguments));
+                using (new ToolInvocationScope(question)) store.ConsumeToolApproval(run.RunId, call, tool, arguments);
+                store.EndLocalCall(run.RunId, call, true);
+                Assert.Null(store.ResolvedVisit(run.RunId, ["visit"]));
+            }
+            Assert.Equal(2, store.Interactions("owner").Count);
+        }
+        finally { store.Catalog.CurrentBlock.Value = null; }
+    }
+
+    [Fact]
     public void SuspendedWorkRequiresAnOperationCapabilityAndStillEnforcesBudget()
     {
         var run = Admit();

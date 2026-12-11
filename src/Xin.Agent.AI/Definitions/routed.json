@@ -76,7 +76,7 @@
     {
       "id": "respond",
       "title": "Respond",
-      "kind": "Agent",
+      "kind": "Managed Agent",
       "text": "",
       "routes": [
         {

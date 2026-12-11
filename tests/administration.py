@@ -181,10 +181,10 @@ def exercise(root, endpoint):
         assert endpoint.lookups == 1
         def execute(name, allowed):
             graph=typed_graph(name,[
-                dict(row("infer","Inference","",[route("response","Response","agent"),route("operational","Propagate","op")]),
+                dict(row("infer","Managed Inference","",[route("done","Response","agent"),route("operational","Propagate","op")]),
                     provider="first",model="manual-first",maxOutputTokens=42,value=ref("ports.entry.done"),
                     inferenceSettings={"model":ref("ports.entry.done")}),
-                dict(row("agent","Agent","",[route("done","Done","ret")]),provider="second",model="manual-other",maxOutputTokens=64,value=ref("ports.infer.response")),
+                dict(row("agent","Managed Agent","",[route("done","Done","ret")]),provider="second",model="manual-other",maxOutputTokens=64,value=ref("ports.infer.done")),
                 ret("ret","ports.agent.done"),ret("op")])
             graph["rows"][0]["routes"][0]["grants"]=allowed
             draft = rpc("workflow/manage/save", id=name, revision=0, design=graph)

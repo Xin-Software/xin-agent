@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as folder:
   graphs=json.loads(subprocess.check_output(['node','--input-type=module','-e',code],input=json.dumps(descriptors).encode()))
   for graph in graphs:
    for row in graph['rows']:
-    if row['kind'] in ('Agent','Inference'):row['model']='default'
+    if row['kind'] in ('Managed Agent','Managed Inference','Intelligent Dispatch'):row['model']='default'
    assert graph['data']['version']==2 and graph['scheduling']=='explicit'
    assert sum(r['kind']=='Workflow Input' for r in graph['rows'])==1
    assert graph['callable']['outcomes'] and 'output' not in graph['callable']

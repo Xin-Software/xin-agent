@@ -19,7 +19,7 @@
     {
       "id": "review",
       "title": "Review",
-      "kind": "Agent",
+      "kind": "Managed Agent",
       "text": "",
       "routes": [
         {

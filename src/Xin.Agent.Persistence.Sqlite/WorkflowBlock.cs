@@ -7,7 +7,7 @@ public sealed partial class RunStore
 {
     public void CancelVisit(string run, string visit) => writer.Write(() =>
     {
-        if (writer.Exec("UPDATE block_questions SET state='cancelled' WHERE run=$0 AND id=$1 AND state IN ('staged','pending')", run, visit) > 0)
+        if (writer.Exec("UPDATE block_questions SET state='cancelled' WHERE run=$0 AND visit=$1 AND state IN ('staged','pending')", run, visit) > 0)
             writer.DescendantProjectionChanged(run);
         foreach (var child in writer.Rows("SELECT child,state FROM invocations JOIN runs ON id=child WHERE parent=$0 AND visit=$1 AND state IN ('queued','running','resuming','suspended')",
             r => (Id: r.GetString(0), State: r.GetString(1)), run, visit))
@@ -97,7 +97,7 @@ public sealed partial class RunStore
     ) =>
         writer.Write(() =>
             writer.Exec(
-                "INSERT OR IGNORE INTO block_questions VALUES($0,$1,$2,$3,$4,$5,$6,'staged',NULL,NULL,NULL,$7,$8)",
+                "INSERT OR IGNORE INTO block_questions VALUES($0,$1,$2,$3,$4,$5,$6,'staged',NULL,NULL,NULL,$7,$8,$0)",
                 visit,
                 run,
                 block,
@@ -127,7 +127,7 @@ public sealed partial class RunStore
         lock (writer.Sync)
             return visits.FirstOrDefault(v => Ready(run, v) ||
                 writer.Scalar(
-                    "SELECT id FROM block_questions WHERE id=$0 AND run=$1 AND state='resolved'",
+                    "SELECT id FROM block_questions q WHERE visit=$0 AND run=$1 AND state='resolved' AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.visit=q.id AND a.call IS NOT NULL)",
                     v,
                     run
                 ) != null
@@ -139,8 +139,8 @@ public sealed partial class RunStore
         lock (writer.Sync)
             return visits.All(v => Waiting(run, v) ||
                 writer.Scalar("""
-                    SELECT id FROM block_questions WHERE run=$0 AND id=$1
-                    AND NOT EXISTS (SELECT 1 FROM tool_approvals WHERE visit=$1 AND call IS NOT NULL)
+                    SELECT id FROM block_questions q WHERE run=$0 AND visit=$1
+                    AND NOT EXISTS (SELECT 1 FROM tool_approvals a WHERE a.visit=q.id AND call IS NOT NULL)
                     """, run, v) != null
             );
     }
@@ -158,7 +158,7 @@ public sealed partial class RunStore
             foreach (var v in visits)
                 if (
                     writer.Exec(
-                        "UPDATE block_questions SET state='pending' WHERE id=$0 AND run=$1 AND state='staged'",
+                        "UPDATE block_questions SET state='pending' WHERE visit=$0 AND run=$1 AND state='staged'",
                         v,
                         run.RunId
                     ) > 0

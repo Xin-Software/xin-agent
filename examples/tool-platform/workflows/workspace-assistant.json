@@ -43,7 +43,7 @@
     {
       "id": "work",
       "title": "Work",
-      "kind": "Agent",
+      "kind": "Managed Agent",
       "text": "",
       "routes": [
         {

@@ -19,6 +19,7 @@ export function dataEditor({
     "object",
     "array",
     "null",
+    "context",
   ];
   const latest = () =>
     [...new Map((catalog.types || []).map((t) => [t.id, t])).values()].filter(
@@ -50,7 +51,7 @@ export function dataEditor({
               key === "global:" + t.id + "@" + t.revision,
           )?.schema;
     }
-    return s || {};
+    return s?.type === "context" ? {...catalog.contextStructure, ...s, properties:catalog.contextStructure?.properties, required:["messages"]} : s || {};
   };
   const primary = (s) =>
     Array.isArray(s.type) ? s.type.find((t) => t !== "null") : s.type;
@@ -58,7 +59,7 @@ export function dataEditor({
     if (depth > 12) throw Error("Type nesting limit exceeded.");
     s = resolve(s);
     if (s.enum) return s.enum[0];
-    if (primary(s) === "object")
+    if (["object","context"].includes(primary(s)))
       return Object.fromEntries(
         (s.required || []).map((key) => [
           key,
@@ -234,7 +235,7 @@ export function dataEditor({
       field(panel, name, JSON.stringify(value), (v) => save(JSON.parse(v)), {
         options: s.enum.map((v) => [String(v), JSON.stringify(v)]),
       });
-    } else if (type === "object") {
+    } else if (["object","context"].includes(type)) {
       for (const [key, child] of Object.entries(s.properties || {})) {
         const box = group(panel, key);
         if (!(s.required || []).includes(key)) {
@@ -328,7 +329,7 @@ export function dataEditor({
           "literal",
           "reference",
           ...(type === "string" ? ["template"] : []),
-          ...(type === "object" ? ["object"] : []),
+          ...(["object","context"].includes(type) ? ["object"] : []),
           ...(type === "array" ? ["array"] : []),
           ...(allowAbsent ? ["optional"] : []),
           "has",
@@ -390,16 +391,15 @@ export function dataEditor({
         .then((items) => {
           if (!selected.isConnected) return;
           const objects = items.filter(
-            (item) => primary(item.schema) === "object",
+            (item) => ["object","array","context"].includes(primary(item.schema)),
           );
           selected.replaceChildren(
             new Option("Select object", ""),
             ...objects.map((item) => new Option(item.source, item.source)),
           );
           selected.value = b.source || "";
-          const props =
-            objects.find((item) => item.source === b.source)?.schema
-              .properties || {};
+          const selectedSchema=resolve(objects.find(item=>item.source===b.source)?.schema);
+          const props=primary(selectedSchema)==="array" ? Object.fromEntries(Array.from({length:selectedSchema.maxItems ?? 256},(_,i)=>[String(i),selectedSchema.items])) : selectedSchema.properties || {};
           field(
             panel,
             name + " property",

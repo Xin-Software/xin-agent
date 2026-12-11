@@ -29,7 +29,7 @@ def inspect(state):
 def exercise(destination):
     destination.mkdir(parents=True)
     samples=[]
-    for name,operation in [('agent-child',lambda p:invocation(p,'Agent')),('inference-child',lambda p:invocation(p,'Inference')),('loop-parallel',lambda p:loops(p,True)),('background',background)]:
+    for name,operation in [('agent-child',lambda p:invocation(p,'Managed Agent')),('inference-child',lambda p:invocation(p,'Intelligent Dispatch')),('loop-parallel',lambda p:loops(p,True)),('background',background)]:
         state=destination/name;state.mkdir(mode=0o700)
         start=time.perf_counter();operation(state)
         samples.append(dict(scenario=name,wallSeconds=time.perf_counter()-start,inspection=inspect(state)))

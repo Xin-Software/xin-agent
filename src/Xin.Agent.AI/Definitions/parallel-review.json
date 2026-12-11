@@ -92,11 +92,11 @@
     {
       "id": "draft",
       "title": "Draft",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "Response",
           "to": "join"
         }
@@ -106,17 +106,16 @@
       "value": {
         "kind": "reference",
         "source": "ports.entry.done"
-      },
-      "toolAssignmentIds": {}
+      }
     },
     {
       "id": "review",
       "title": "Review",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "Response",
           "to": "join"
         }
@@ -126,8 +125,7 @@
       "value": {
         "kind": "reference",
         "source": "ports.entry.done"
-      },
-      "toolAssignmentIds": {}
+      }
     },
     {
       "id": "join",
@@ -175,11 +173,11 @@
         "properties": {
           "draft": {
             "kind": "reference",
-            "source": "ports.draft.response"
+            "source": "ports.draft.done"
           },
           "review": {
             "kind": "reference",
-            "source": "ports.review.response"
+            "source": "ports.review.done"
           }
         }
       }

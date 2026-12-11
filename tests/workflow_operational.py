@@ -126,31 +126,31 @@ def exercise(state):
         child=copy.deepcopy(design);child["id"]="operational-child"
         revision=publish(api,child)
         binding="workflow:"+child["id"]+"@"+revision["basis"]
-        for kind in ("Call workflow","Inference","Agent"):
+        for kind in ("Call workflow","Intelligent Dispatch","Managed Agent"):
             parent=copy.deepcopy(design);parent["id"]="operational-parent-"+kind.lower().replace(" ","-")
-            parent["callable"]["outcomes"][0]["schema"]={"type":"string"} if kind=="Agent" else {"type":"integer"}
+            parent["callable"]["outcomes"][0]["schema"]={"type":"string"} if kind=="Managed Agent" else {"type":"integer"}
             call=dict(id="invoke",title="Invoke child",kind=kind,text="",value=dict(kind="literal",value="invalid"),tools=[binding],routes=[])
-            if kind=="Inference":call["toolAssignmentIds"]={binding:"child"}
+            if kind=="Intelligent Dispatch":call["toolAssignmentIds"]={binding:"child"}
             parent["rows"]=[row("entry","Workflow Input","",[route("done","Done","invoke")]),call]
-            ports=api("workflow/manage/contracts",design=parent,activity="invoke")["declaredOutcomes"] if kind!="Agent" else [dict(id="done",label="Done",schema={"type":"string"})]
+            ports=api("workflow/manage/contracts",design=parent,activity="invoke")["declaredOutcomes"] if kind!="Managed Agent" else [dict(id="done",label="Done",schema={"type":"string"})]
             for port in ports:
-                outcome="response" if kind=="Inference" and port["id"]=="response" else "done"
+                outcome="response" if kind=="Intelligent Dispatch" and port["id"]=="response" else "done"
                 if outcome=="response":parent["callable"]["outcomes"].append(dict(id="response",label="Response",schema={"type":"string"}))
                 call["routes"].append(route(port["id"],port["label"],"ret-"+outcome))
                 parent["rows"].append(dict(id="ret-"+outcome,title="Return",kind="Return",text="",outcome=outcome,value=ref("ports.invoke."+port["id"]),routes=[route("done","Done","$finish")]))
-            if kind=="Inference":
+            if kind=="Intelligent Dispatch":
                 call["routes"].append(route("operational","Operational continuation","op-return"))
                 parent["rows"].append(dict(id="op-return",title="Propagate",kind="Return",text="",routes=[route("done","Done","$finish")]))
-            if kind in ("Inference","Agent"):
+            if kind in ("Intelligent Dispatch","Managed Agent"):
                 call["cancellationSources"]=["cancel-parent"]
                 destination=call["routes"][0]["to"]
                 call["routes"][0]["to"]="cancel-parent"
                 parent["rows"].append(row("cancel-parent","Cancel","",[route("done","Done",destination)]))
             publish(api,parent)
             rid=api("run/submit",workflow=parent["id"],input={"value":"start"},idempotencyKey=kind.replace(" ","-"))["runId"]
-            result=finish(api,rid,"completed" if kind=="Agent" else "failed")
+            result=finish(api,rid,"completed" if kind=="Managed Agent" else "failed")
             child_receipt,=records(api,rid,"children")
-            if kind=="Agent":
+            if kind=="Managed Agent":
                 tool_result=json.loads(result["result"])
                 assert tool_result["status"]=="failure",tool_result
                 assert tool_result["failure"]["evidence"]["runId"]==child_receipt["child"],tool_result

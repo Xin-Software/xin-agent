@@ -22,13 +22,13 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
         using var client = OpenClient(row, run, context);
         var messages = Messages(row, prompt, run);
         string result;
-        if (row.Kind == "Inference")
-            result = (
-                await client.GetResponseAsync(
-                    messages,
-                    cancellationToken: OperationTokens.Token(context)
-                )
-            ).Text;
+        if (row.Kind == "Managed Inference")
+        {
+            var response = await client.GetResponseAsync(messages, cancellationToken: OperationTokens.Token(context));
+            if (response.Messages.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Any())
+                throw ValueSchema.Error("response", "Managed Inference does not execute function calls.");
+            result = response.Text;
+        }
         else
         {
             var tools = new List<AITool>();
@@ -143,8 +143,9 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
                 "\nReturn a JSON object with these field types: "
                 + JsonSerializer.Serialize(row.Schema);
         var messages = new List<ChatMessage>();
+        if (row.Instructions != null) messages.Add(new(ChatRole.System, row.Instructions));
         if (row.ResponseSchema is { } contract)
-            messages.Add(new(ChatRole.System, "Return a JSON value matching this schema: " + contract.GetRawText()));
+            messages.Add(new(ChatRole.System, "Return a JSON value matching this schema: " + ValueSchema.Compile(contract).ProviderSchema().GetRawText()));
         foreach (var id in row.Skills ?? [])
         {
             resources.DemandResource(run, "skill", id);
@@ -152,7 +153,7 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
             resources.RecordResource(run, skill.Resource);
             messages.Add(new(ChatRole.System, skill.Content));
         }
-        if (row.History && row.Kind == "Inference")
+        if (row.History && row.Kind == "Managed Inference")
             foreach (var (user, text) in sessions.ChatHistory(run))
                 messages.Add(new(user ? ChatRole.User : ChatRole.Assistant, text));
         messages.Add(new(ChatRole.User, prompt));
@@ -196,4 +197,11 @@ internal sealed class WorkflowModel(Catalog catalog, Models models, ProviderConn
 public sealed class AuthoredAgent : CallableModelActivity;
 
 [Elsa.Workflows.Attributes.Activity("Xin")]
-public sealed class AuthoredInference : CallableModelActivity;
+public sealed class IntelligentDispatch : CallableModelActivity;
+
+[Elsa.Workflows.Attributes.Activity("Xin")]
+public sealed class ManagedInference : DynamicModuleActivity
+{
+    public override async ValueTask<(string, string)> InvokeAsync(ActivityExecutionContext context, string input) =>
+        (await context.GetRequiredService<IWorkflowModel>().Invoke(Row(context), input, context), "done");
+}

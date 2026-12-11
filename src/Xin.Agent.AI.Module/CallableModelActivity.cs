@@ -19,7 +19,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
         string input
     )
     {
-        if (row.Tools?.Any(t => t.StartsWith("workflow:", StringComparison.Ordinal)) != true)
+        if (row.Kind != "Intelligent Dispatch" && row.Tools?.Any(t => t.StartsWith("workflow:", StringComparison.Ordinal)) != true)
             return false;
         var messages = context.GetRequiredService<WorkflowModel>().Messages(row, input, context.ExecutionRunId());
         await Turn(context, row, messages, 0);
@@ -32,7 +32,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
     ) =>
         (
             await context.GetRequiredService<IWorkflowModel>().Invoke(Row(context), input, context),
-            Row(context).Kind == "Inference" ? "response" : "done"
+            "done"
         );
 
     private async ValueTask<ModelTurn> RequestTurn(
@@ -70,11 +70,11 @@ public abstract class CallableModelActivity : DynamicModuleActivity
             throw new InvalidDataException("duplicate_tool_name");
         IReadOnlyList<ChatMessage> response;
         string? checkpoint = null;
-        if (row.Kind == "Inference")
+        if (row.Kind == "Intelligent Dispatch")
             response = (
                 await client.GetResponseAsync(
                     messages,
-                    new ChatOptions { Tools = tools },
+                    new ChatOptions { Tools = tools, ToolMode = tools.Count > 0 ? ChatToolMode.RequireAny : null, AllowMultipleToolCalls = false },
                     OperationTokens.Token(c)
                 )
             ).Messages.ToArray();
@@ -109,6 +109,8 @@ public abstract class CallableModelActivity : DynamicModuleActivity
                 await agent.SerializeSessionAsync(session, cancellationToken: OperationTokens.Token(c))
             ).GetRawText();
         }
+        if (response.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Any(call => call.Exception != null))
+            throw ValueSchema.Error("arguments", "The provider returned malformed function arguments.");
         return new(response.ToArray(), checkpoint);
     }
 
@@ -148,17 +150,18 @@ public abstract class CallableModelActivity : DynamicModuleActivity
         var response = turn.Messages;
         var checkpoint = turn.Checkpoint;
         var pending =
-            response.LastOrDefault()?.Contents.OfType<FunctionCallContent>().ToArray() ?? [];
+            (row.Kind == "Intelligent Dispatch" ? response.SelectMany(m => m.Contents) : response.LastOrDefault()?.Contents ?? []).OfType<FunctionCallContent>().ToArray();
         if (pending.Length == 0)
         {
+            if (row.Kind == "Intelligent Dispatch") throw ValueSchema.Error("dispatch", "Select exactly one assigned callable workflow.");
             var text = response.LastOrDefault()?.Text ?? "";
             model.ValidateResult(row, text);
             if (checkpoint != null) model.SaveAgentSession(row, c, checkpoint);
-            await Follow(c, row, text, [row.Kind == "Inference" ? "response" : "done"]);
+            await Follow(c, row, text, ["done"]);
             return;
         }
-        if (row.Kind == "Inference" && pending.Length > 1 && catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(run)))
-            throw new InvalidDataException("inference_requires_single_call") { Data = { ["xin.diagnostic"] = "call_count" } };
+        if (row.Kind == "Intelligent Dispatch" && pending.Length > 1 && catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(run)))
+            throw new InvalidDataException("dispatch_requires_single_call") { Data = { ["xin.diagnostic"] = "call_count" } };
         if (checkpoint != null)
             catalog.Secrets.Reject(checkpoint);
         if (checkpoint != null && System.Text.Encoding.UTF8.GetByteCount(checkpoint) > 65536)
@@ -170,7 +173,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
                     string.IsNullOrEmpty(call.CallId)
                     || !targets.TryGetValue(call.Name, out var target)
                 )
-                    throw new InvalidDataException("unexpected_tool_call");
+                    throw ValueSchema.Error("dispatch", "The response selected an unknown callable.");
                 var args = JsonSerializer.SerializeToElement(call.Arguments);
                 if (row.ArgumentsFor(target.Binding) is { } bound)
                 {
@@ -179,7 +182,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
                     var values = WorkflowValues.ReadOperational(c);
                     var fields = args.Deserialize<Dictionary<string, JsonElement>>() ?? throw new InvalidDataException("invalid_tool_arguments");
                     if (bound.Keys.Any(fields.ContainsKey))
-                        throw new InvalidDataException("workflow_bound_argument");
+                        throw ValueSchema.Error("arguments", "A model cannot supply workflow-owned arguments.");
                     foreach (var (key, binding) in bound)
                         fields.Add(key, typed.ResolveValue(binding, values));
                     args = JsonSerializer.SerializeToElement(fields);
@@ -198,7 +201,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
         c.CreateBookmark(new CreateBookmarkArgs { BookmarkId = bookmark, Callback = ResumeTools });
     }
 
-    private static JsonElement ModelParameters(CallValue input, Dictionary<string, ValueBinding>? bound)
+    internal static JsonElement ModelParameters(CallValue input, Dictionary<string, ValueBinding>? bound)
     {
         var parameters = input.ToolParameters();
         if (bound == null) return parameters;
@@ -216,7 +219,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
         var row = Row(c);
         var calls = c.GetRequiredService<IWorkflowInvocations>();
         var receipts = calls.Consume(c.ExecutionRunId(), c.Id);
-        if (row.Kind == "Inference" && receipts is [var operationalReceipt] && operationalReceipt.Operational is { } operation)
+        if (row.Kind == "Intelligent Dispatch" && receipts is [var operationalReceipt] && operationalReceipt.Operational is { } operation)
         {
             if (operationalReceipt.State is not ("failed" or "cancelled") || operationalReceipt.InvalidOutput)
                 throw new InvalidDataException("Invalid operational receipt.");
@@ -228,9 +231,9 @@ public abstract class CallableModelActivity : DynamicModuleActivity
         try
         {
             if (receipts.Any(r => r.State == "cancelled" && r.Operational == null)) { await Fail(c, row, "child_cancelled"); return; }
-            if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Agent" && (r.State == "failed" || r.State == "cancelled" && r.Operational != null))))
+            if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Managed Agent" && (r.State == "failed" || r.State == "cancelled" && r.Operational != null))))
                 throw new InvalidDataException("workflow_tool_failed");
-            if (row.Kind == "Inference")
+            if (row.Kind == "Intelligent Dispatch")
             {
                 var catalog = c.GetRequiredService<Catalog>();
                 if (receipts is not [var receipt] || !catalog.TryCallable(receipt.Binding, out var target))
@@ -261,7 +264,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
         }
     }
 
-    private static JsonElement ModelOperation(OperationalValue<JsonElement> operation) => operation switch
+    internal static JsonElement ModelOperation(OperationalValue<JsonElement> operation) => operation switch
     {
         OperationalFailure failure => JsonSerializer.SerializeToElement(new { status = "failure", failure }, WorkflowDesign.Json),
         OperationalCancelled cancelled => JsonSerializer.SerializeToElement(new { status = "cancelled", evidence = cancelled.Evidence }, WorkflowDesign.Json),

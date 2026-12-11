@@ -83,8 +83,8 @@ public partial class WorkflowBlock : Activity
                     evidence = input.GetRawText();
                     if (row.Kind == "Call workflow" && c.GetRequiredService<Catalog>().TryCallable(row.Tools![0], out var callable))
                         value = callable.Input.Encode(input);
-                    else value = WorkflowDesign.Human(row.Kind) || row.Kind is "Agent" or "Inference" ? input.GetString()! : input.GetRawText();
-                    if (value.Length > 8192) throw new InvalidDataException("Activity input exceeds size limit.");
+                    else value = WorkflowDesign.Human(row.Kind) || row.Kind is "Managed Agent" or "Managed Inference" or "Intelligent Dispatch" ? input.GetString()! : input.GetRawText();
+                    if (value.Length > (typed.Input(row)?.ContainsContext == true ? typed.Input(row)!.MaximumBytes : 8192)) throw new InvalidDataException("Activity input exceeds size limit.");
                 }
                 if (text == row.Text) db.VisitInput(c.Id, "input", evidence ?? JsonSerializer.Serialize(value));
                 if (row.Kind == "Condition" && text == (row.Operand ?? "")) db.VisitInput(c.Id, "operand", value);
@@ -214,7 +214,7 @@ public partial class WorkflowBlock : Activity
             if (this is DynamicModuleActivity module)
             {
                 var result = await module.InvokeAsync(c, Input(row.Text));
-                if (!(typed.ProjectsCallableOutcomes(row) ? typed.DeclaredOutcomes(row).Any(o => o.Id == result.Outcome) : descriptor.Exits.Contains(result.Outcome)) || result.Output.Length > 8192)
+                if (!(typed.ProjectsCallableOutcomes(row) ? typed.DeclaredOutcomes(row).Any(o => o.Id == result.Outcome) : descriptor.Exits.Contains(result.Outcome)) || result.Output.Length > (typed.Output(row, result.Outcome).ContainsContext ? typed.Output(row, result.Outcome).MaximumBytes : 8192))
                     throw new InvalidDataException("invalid_activity_result");
                 await Follow(c, row, result.Output, [result.Outcome]);
                 return;
@@ -364,7 +364,7 @@ public partial class WorkflowBlock : Activity
             else if (row.Kind == "Confirmation") output = exits.Single() == "approve" ? "true" : "false";
             else if (row.Kind == "Choice") output = row.Routes.Single(r => r.Id == exits.Single()).Output?.Value.GetRawText()
                 ?? throw new InvalidDataException("Missing Choice output value.");
-            else if ((row.Kind is "Text input" or "Agent" || row.Kind == "Inference" && exits is ["response"]) && row.ResponseSchema == null)
+            else if ((row.Kind is "Text input" or "Managed Agent" or "Managed Inference") && row.ResponseSchema == null)
                 output = JsonSerializer.Serialize(output);
             element = JsonSerializer.Deserialize<JsonElement>(output);
             foreach (var exit in exits) typed.Output(row, exit).Validate(element, row.Id + "." + exit);
@@ -385,7 +385,7 @@ public partial class WorkflowBlock : Activity
                 var returned = JsonSerializer.Deserialize<JsonElement>(output);
                 typed.ReturnContract(row).Validate(returned, row.Id + ".return");
                 catalog.Secrets.Reject(output);
-                if (output.Length > 8192) throw new InvalidDataException("Workflow result exceeds size limit.");
+                if (output.Length > (typed.ReturnContract(row).ContainsContext ? typed.ReturnContract(row).MaximumBytes : 8192)) throw new InvalidDataException("Workflow result exceeds size limit.");
                 db.SetReply(run, c.Id, row.Outcome);
                 c.WorkflowExecutionContext.Output["result"] = returned;
             }

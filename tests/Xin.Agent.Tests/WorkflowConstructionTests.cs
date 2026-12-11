@@ -77,7 +77,7 @@ public sealed class WorkflowConstructionTests
     [Fact]
     public void TrustedArgumentsFreezeAfterDynamicSelectionWithoutCrossToolLeakage()
     {
-        var row = new WorkflowRow("agent", "Agent", "Agent", "", [], Tools: ["first", "second"],
+        var row = new WorkflowRow("agent", "Managed Agent", "Managed Agent", "", [], Tools: ["first", "second"],
             ToolArguments: new()
             {
                 ["first"] = new() { ["policy"] = new("reference", Source: "vars.session.policy") },

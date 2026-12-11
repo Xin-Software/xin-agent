@@ -226,12 +226,12 @@ public sealed class WorkflowPortTests
         Assert.Equal("integer", typed.SourceSchema("ports.call." + ports[0].Id).Type);
         Assert.Equal("null", typed.SourceSchema("ports.call." + ports[1].Id).Type);
         Assert.Throws<InvalidDataException>(() => typed.SourceSchema("call"));
-        var infer = call with { Kind = "Inference", ToolAssignmentIds = new() { [target.Binding] = "assigned" }, ResponseSchema = Json("""{"type":"boolean"}""") };
+        var infer = call with { Kind = "Intelligent Dispatch", ToolAssignmentIds = new() { [target.Binding] = "assigned" } };
         var projected = typed.DeclaredOutcomes(infer);
-        Assert.Equal("response", projected[0].Id);
-        Assert.Equal("boolean", projected[0].Schema.GetProperty("type").GetString());
-        Assert.Equal(WorkflowOutcome.PortId("assigned", "accepted"), projected[1].Id);
-        Assert.NotEqual(projected[1].Id, WorkflowOutcome.PortId("other-assignment", "accepted"));
+        Assert.Equal(2, projected.Length);
+        Assert.DoesNotContain(projected, p => p.Id == "response");
+        Assert.Equal(WorkflowOutcome.PortId("assigned", "accepted"), projected[0].Id);
+        Assert.NotEqual(projected[0].Id, WorkflowOutcome.PortId("other-assignment", "accepted"));
         Assert.Equal(projected.Select(p => p.Id), typed.DeclaredOutcomes(infer with { Title = "Renamed" }).Select(p => p.Id));
         Assert.Throws<InvalidDataException>(() => typed.DeclaredOutcomes(infer with { ToolAssignmentIds = [] }));
     }

@@ -132,10 +132,11 @@ public partial class WorkflowBlock
             "conversion" => "The value could not be converted to the requested type.",
             "tool_output" => "The tool returned a value incompatible with its output contract.",
             "permission" => "The required resource grant was denied.",
-            "call_count" => "Inference accepts one callable result per response. No children were admitted.",
+            "context_limit" => "The explicit Context exceeds the configured provider request limit. No model request was dispatched.",
+            "call_count" => "Intelligent Dispatch requires exactly one callable selection. No children were admitted.",
             _ => "The operation could not satisfy its declared contract."
         }, new(context.ExecutionRunId(), context.Id));
 
     internal static bool KnownOperational(Exception error) => error.Data.Contains("xin.value") ||
-        error.Data["xin.diagnostic"] is "permission" or "tool_output" or "conversion" or "call_count";
+        error.Data["xin.diagnostic"] is "permission" or "tool_output" or "conversion" or "call_count" or "context_limit";
 }

@@ -173,15 +173,15 @@ def text(key, target):
 
 def caller(api,key,kind,binding,destination=None):
     call=dict(row(key,kind,"",[]),tools=[binding],value=ref("ports.entry.done"),model="default")
-    if kind=="Inference":call["toolAssignmentIds"]={binding:key+"-assignment"}
+    if kind=="Intelligent Dispatch":call["toolAssignmentIds"]={binding:key+"-assignment"}
     probe=typed_graph("projection",[call])
-    ports=[dict(id="done",label="Done")] if kind=="Agent" else api("workflow/manage/contracts",design=probe,activity=key)["declaredOutcomes"]
+    ports=[dict(id="done",label="Done")] if kind=="Managed Agent" else api("workflow/manage/contracts",design=probe,activity=key)["declaredOutcomes"]
     returns=[]
     for port in ports:
         target=destination or "ret-"+port["id"][:16]
         call["routes"].append(route(port["id"],port["label"],target))
         if not destination:returns.append(ret(target,"ports."+key+"."+port["id"]))
-    if kind in ("Call workflow","Inference"):
+    if kind in ("Call workflow","Intelligent Dispatch"):
         call["routes"].append(route("operational","Propagate",destination or key+"-operational"))
         if not destination:returns.append(ret(key+"-operational"))
     return call,returns
@@ -266,10 +266,10 @@ def exercise(directory, kind, *, crash=False, typed=False):
             idempotencyKey="answer",
         )
         completed = finish(api, rid)
-        assert (json.loads(completed["result"])["value"] if kind=="Agent" else completed["result"]) == "Approved", completed
+        assert (json.loads(completed["result"])["value"] if kind=="Managed Agent" else completed["result"]) == "Approved", completed
         assert (
             api("usage/get", runId=rid)["calls"]
-            == {"Call workflow": 0, "Inference": 1, "Agent": 2}[kind]
+            == {"Call workflow": 0, "Intelligent Dispatch": 1, "Managed Agent": 2}[kind]
         )
         (child,) = records(api,rid,"children")
         assert api("execution/detail", executionId=child["child"])["parentExecutionId"] == rid
@@ -319,21 +319,21 @@ def agent_failures(directory):
         saved=api("workflow/manage/save",id=invalid["id"],revision=0,design=invalid,dataVersion=2)
         errors=api("workflow/manage/check",id=invalid["id"],revision=saved["revision"])["errors"]
         assert any("incompatible" in error for error in errors),errors
-        for kind in ("Agent","Inference"):
+        for kind in ("Managed Agent","Intelligent Dispatch"):
             call,returns=caller(api,"invoke",kind,binding)
-            graph=typed_graph("failure-"+kind.lower(),[call,*returns])
-            if kind=="Inference":
+            graph=typed_graph("failure-"+kind.lower().replace(" ","-"),[call,*returns])
+            if kind=="Intelligent Dispatch":
                 # Direct response and child result have independent application contracts.
                 graph["callable"]["outcomes"].append(dict(id="number",label="Number",schema={"type":"integer"}))
                 for item in returns:
                     if item.get("value") and not item["value"]["source"].endswith(".response"):item["outcome"]="number"
             publish(api,graph)
-            run=api("run/submit",workflow=graph["id"],input={"value":"invalid"},idempotencyKey=kind)["runId"]
-            result=finish(api,run,"completed" if kind=="Agent" else "failed")
+            run=api("run/submit",workflow=graph["id"],input={"value":"invalid"},idempotencyKey=kind.replace(" ","-"))["runId"]
+            result=finish(api,run,"completed" if kind=="Managed Agent" else "failed")
             receipt,=records(api,run,"children")
             assert receipt["state"]=="failed",receipt
-            assert api("usage/get",runId=run)["calls"]==(2 if kind=="Agent" else 1)
-            if kind=="Agent":assert "conversion_invalid" in result["result"],result
+            assert api("usage/get",runId=run)["calls"]==(2 if kind=="Managed Agent" else 1)
+            if kind=="Managed Agent":assert "conversion_invalid" in result["result"],result
 
 
 def parallel_and_faults(directory):
@@ -437,12 +437,12 @@ def parallel_and_faults(directory):
 
 
 if __name__ == "__main__":
-    for kind in ("Call workflow", "Inference", "Agent"):
+    for kind in ("Call workflow", "Intelligent Dispatch", "Managed Agent"):
         with tempfile.TemporaryDirectory() as temp:
             exercise(Path(temp), kind)
         print(f"{kind} invocation passed", flush=True)
     with tempfile.TemporaryDirectory() as temp:
-        exercise(Path(temp), "Inference", typed=True)
+        exercise(Path(temp), "Intelligent Dispatch", typed=True)
     print("Typed Inference recovery, cancellation and uncertain child passed", flush=True)
     with tempfile.TemporaryDirectory() as temp:
         exercise(Path(temp), "Call workflow", crash=True)

@@ -15,6 +15,7 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
     internal ExecutionPreviews? Previews { get; set; }
     internal JsonElement? ResponseSchema { get; set; }
     internal bool CompactHistory { get; set; }
+    internal bool AuthoritativeContext { get; set; }
 
     public override async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
         CancellationToken cancellationToken = default)
@@ -22,7 +23,9 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         var history = messages.ToArray();
         options = options?.Clone() ?? new ChatOptions();
         configure?.Invoke(options);
-        if (ResponseSchema is { } schema) options.ResponseFormat = ChatResponseFormat.ForJsonSchema(schema, "workflow_response");
+        if (AuthoritativeContext && (options.ConversationId != null || options.ContinuationToken != null || options.Instructions != null || CompactHistory))
+            throw ValueSchema.Error("context", "Provider-managed history and injected instructions are unavailable for Custom activities.");
+        if (ResponseSchema is { } schema) options.ResponseFormat = ChatResponseFormat.ForJsonSchema(ValueSchema.Compile(schema).ProviderSchema(), "workflow_response");
         // Charge the full qualified input ceiling for every attempt, including framework function-loop calls.
         var overhead = System.Text.Encoding.UTF8.GetByteCount(options.Instructions ?? "") +
             (options.Tools?.OfType<AIFunctionDeclaration>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
@@ -48,7 +51,9 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         if (requestBytes > contextBytes)
         {
             store.SetReason(run, "context_limit");
-            throw new InvalidOperationException("context_limit");
+            var error = new InvalidOperationException("context_limit");
+            error.Data["xin.diagnostic"] = "context_limit";
+            throw error;
         }
         options.MaxOutputTokens = outputCap;
         if (temperature.HasValue) options.Temperature = temperature;
@@ -151,6 +156,8 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
             store.SetReason(run, "usage_uncertain");
             throw new InvalidOperationException("usage_uncertain");
         }
+        if (AuthoritativeContext && (response.ConversationId != null || response.ContinuationToken != null))
+            throw ValueSchema.Error("context", "This provider requires unsupported opaque continuation state.");
         // Optional inspection evidence is separate from the mandatory attempt and
         // conversation checkpoint. Hidden reasoning and provider internals are excluded.
         var responseParts = new List<PromptPart>();

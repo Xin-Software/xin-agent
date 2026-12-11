@@ -50,11 +50,11 @@ def exercise(binary, directory):
         assert not any(pkg.startswith(("Microsoft.Agents.AI/", "Microsoft.Extensions.AI", "OpenAI/")) for pkg in packages)
     if ai_host:
         env["XIN_PROFILES"] = os.path.abspath("examples/profiles.json")
-        steps=[dict(row("step-"+str(i),"Inference","",[route("response","Response","step-"+str(i+1) if i<4 else "ret"),route("operational","Propagate","op-"+str(i))]),
+        steps=[dict(row("step-"+str(i),"Managed Inference","",[route("done","Response","step-"+str(i+1) if i<4 else "ret"),route("operational","Propagate","op-"+str(i))]),
             value=ref("ports.entry.done")) for i in range(5)]
-        designs.append(typed_graph("budget-limit",[*steps,ret("ret","ports.step-4.response"),*[ret("op-"+str(i)) for i in range(5)]]))
+        designs.append(typed_graph("budget-limit",[*steps,ret("ret","ports.step-4.done"),*[ret("op-"+str(i)) for i in range(5)]]))
         approval=dict(row("approval","Confirmation","",[route("approve","Approve","agent"),route("reject","Reject","no"),route("operational","Propagate","op")]),value={"kind":"literal","value":"service_name:{}"})
-        agent=dict(row("agent","Agent","",[route("done","Done","ret")]),tools=["service_name"],value=ref("ports.entry.done"))
+        agent=dict(row("agent","Managed Agent","",[route("done","Done","ret")]),tools=["service_name"],value=ref("ports.entry.done"))
         designs.append(typed_graph("smoke-live",[approval,agent,ret("ret","ports.agent.done"),ret("no","ports.entry.done"),ret("op")]))
     event_secret = secrets.token_hex(32)
     env["XIN_EVENT_TOKEN"] = secrets.token_hex(32)
@@ -131,7 +131,7 @@ def exercise(binary, directory):
                              arguments=["--silent", "--fail", "--max-time", "1", f"http://127.0.0.1:{remote.server_port}/tasks/test-1/result"],
                              network="none"))
         if ai_host:
-            work=dict(row("agent","Agent","",[route("done","Done","ret")]),tools=["command:count"],value={"kind":"literal","value":json.dumps({"stdin":"fixture"})})
+            work=dict(row("agent","Managed Agent","",[route("done","Done","ret")]),tools=["command:count"],value={"kind":"literal","value":json.dumps({"stdin":"fixture"})})
             designs.append(typed_graph("command-agent",[work,ret("ret","ports.agent.done")]))
         env["XIN_NETWORK"] = "whitelist"
         env["XIN_NETWORK_TARGETS"] = f"127.0.0.1:{remote.server_port}"

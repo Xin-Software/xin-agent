@@ -13,6 +13,7 @@ public static class WorkflowValues
     internal const string Format = "Xin:NativeValues";
     private static string Slot(string key) => "xin.value." + key;
     private static IEnumerable<string> Keys(WorkflowDesign graph) => graph.Rows.SelectMany(row => row.Routes.Select(route => TypedWorkflow.PortKey(row, route.Id)))
+        .Concat(graph.Rows.Where(r => r.IsCustomAi).Select(r => "working." + r.Id))
         .Concat(graph.Data!.Variables.Where(v => v.Scope == "run").Select(v => v.Key));
     private static ActivityExecutionContext Owner(ActivityExecutionContext context)
     {
@@ -54,7 +55,7 @@ public static class WorkflowValues
     {
         var owner = Owner(context);
         if (key.StartsWith("failure.", StringComparison.Ordinal)) key = "ports." + key[8..] + ".failed";
-        else if (!key.StartsWith("ports.", StringComparison.Ordinal) && !key.StartsWith("vars.", StringComparison.Ordinal))
+        else if (!key.StartsWith("ports.", StringComparison.Ordinal) && !key.StartsWith("vars.", StringComparison.Ordinal) && !key.StartsWith("working.", StringComparison.Ordinal))
         {
             // Existing single-output source notation resolves to its selected real port.
             var outcome = Names(owner, "outcome." + key).FirstOrDefault();
@@ -79,6 +80,16 @@ public static class WorkflowValues
         var owner = Owner(context);
         if (!owner.ExpressionExecutionContext.Memory.TryGetBlock(Slot(key), out var block)) throw new InvalidDataException("Undeclared native value slot.");
         block.Value = value;
+    }
+
+    public static JsonElement WorkingContext(ActivityExecutionContext context, string activity) =>
+        TryRead(context, "working." + activity, out var value) && value is Successful<JsonElement> success
+            ? success.Value : throw new InvalidDataException("Missing working Context.");
+
+    public static void WorkingContext(ActivityExecutionContext context, string activity, JsonElement value)
+    {
+        ContextContract.Validate(value);
+        Set(context, "working." + activity, new Successful<JsonElement>(value.Clone()));
     }
 
     internal static OperationalLookup ReadOperational(ActivityExecutionContext context, OperationalFailure? error = null) => new View(context, error).Read;

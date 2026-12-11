@@ -55,9 +55,9 @@ export class Graph {
     if (this.document.data) {
       row.text = "";
       if (d.fields.includes("model")) row.model = "";
-      if (kind === "Inference") {
+      if (kind === "Intelligent Dispatch") {
         row.toolAssignmentIds = {};
-        row.routes = [{id:"response",label:"Response",to:null}];
+        row.routes = [];
       }
       if (["Construct Object", "Construct Array", "Convert", "Fallback", "Format text"].includes(kind)) {
         if (kind !== "Format text") row.responseSchema = kind === "Construct Object"
@@ -90,9 +90,9 @@ export const templates = {
   "Parallel questions": [["Parallel"],["Text input"],["Join"]],
   "Counter iteration": [["Set variable"],["Condition"]],
   "Human approval": [["Confirmation"]],
-  "Conversational agent": [["Agent"]],
-  "Single inference": [["Inference"]],
-  "Independent review": [["Inference"]],
+  "Conversational agent": [["Managed Agent"]],
+  "Single inference": [["Managed Inference"]],
+  "Independent review": [["Managed Inference"]],
 };
 
 export function fromTemplate(name, id, title, descriptors) {
@@ -137,12 +137,12 @@ export function fromTemplate(name, id, title, descriptors) {
     exit.value={kind:"reference",source:"vars.count"};repeat.outcome="repeat";repeat.value=structuredClone(exit.value);
     operational(condition);
   } else if(["Conversational agent","Single inference","Independent review"].includes(name)) {
-    const model=g.add(name==="Conversational agent" ? "Agent" : "Inference");
+    const model=g.add(name==="Conversational agent" ? "Managed Agent" : "Managed Inference");
     model.value=reference(entry);model.tools=[];
     if(name==="Conversational agent") {model.title="Assistant";model.history=true;}
     link(entry,model);link(model,exit);exit.value=reference(model);
     if(name==="Independent review") {
-      const review=g.add("Inference");review.tools=[];
+      const review=g.add("Managed Inference");review.tools=[];
       review.value={kind:"template",value:`Review this response: {{ports.${model.id}.${model.routes[0].id}}}`};
       link(model,review);link(review,exit);exit.value=reference(review);
     }

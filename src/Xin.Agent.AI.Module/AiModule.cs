@@ -61,7 +61,13 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
 
     public void RegisterActivities(IModule module)
     {
-        module.AddWorkflowActivity<AuthoredAgent>(new("Agent", ["text", "model", "tools", "memory", "schema"], ["done"], ["task"], ["result"]));
-        module.AddWorkflowActivity<AuthoredInference>(new("Inference", ["text", "model", "tools", "memory", "schema"], ["done"], ["prompt"], ["result"]));
+        module.AddWorkflowActivity<CustomInference>(new("Custom Inference", ["text", "model", "tools"], ["done"], ["context"], ["result"], InputSchema: ContextContract.Schema, OutputSchema: ContextResults.Schema));
+        module.AddWorkflowActivity<CustomAgent>(new("Custom Agent", ["text", "model", "tools"], ["done"], ["context"], ["result"], InputSchema: ContextContract.Schema, OutputSchema: ContextResults.Schema));
+        module.AddWorkflowActivity<CreateContext>(new("Create Context", ["text"], ["done"], ["text"], ["context"], InputSchema: System.Text.Json.JsonSerializer.SerializeToElement(new { type = "string" }), OutputSchema: ContextContract.Schema));
+        module.AddWorkflowActivity<AppendContext>(new("Append Context", ["text"], ["done"], ["context"], ["context"], InputSchema: AppendContext.InputSchema, OutputSchema: ContextContract.Schema));
+        module.AddWorkflowActivity<SelectContext>(new("Select Context", ["text"], ["done"], ["context"], ["context"], InputSchema: SelectContext.InputSchema, OutputSchema: ContextContract.Schema));
+        module.AddWorkflowActivity<ManagedInference>(new("Managed Inference", ["text", "model", "schema"], ["done"], ["prompt"], ["result"]));
+        module.AddWorkflowActivity<AuthoredAgent>(new("Managed Agent", ["text", "model", "tools", "memory", "schema"], ["done"], ["task"], ["result"]));
+        module.AddWorkflowActivity<IntelligentDispatch>(new("Intelligent Dispatch", ["text", "model", "tools"], ["done"], ["prompt"], ["result"]));
     }
 }

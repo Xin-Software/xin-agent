@@ -140,7 +140,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
     }
 
     private bool BackgroundBookmark(Run run, Bookmark bookmark) => bookmark.Name == "BackgroundActivity" &&
-        catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id + "__operation" == bookmark.ActivityId && row.CancellationSources is { Length: > 0 }) == true;
+        catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id + "__operation" == bookmark.ActivityId && (row.CancellationSources is { Length: > 0 } || row.IsCustomAi)) == true;
 
     private ResumeInput? ReceiptSource(Run run, Bookmark bookmark) => bookmark.Name == ReceiptWait.BookmarkName
         ? resumeInputs.Values.SingleOrDefault(source => catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id == bookmark.ActivityId && row.Kind == source.ActivityKind) == true)

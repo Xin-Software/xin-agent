@@ -118,7 +118,7 @@ public interface IToolOperations : IResourceUse
     string Workspace(string run);
     string SelectedWorkspace(string run, bool write);
     ExecutionPreviews Previews { get; }
-    void StageToolApproval(string run, string visit, string block, Resource tool, JsonElement arguments);
+    void StageToolApproval(string run, string visit, string block, Resource tool, JsonElement arguments, string? operationId = null);
     void ConsumeToolApproval(string run, string call, Resource tool, JsonElement arguments);
     string BeginLocalCall(string run, string? toolName = null);
     void LocalIntent(string run, string call);

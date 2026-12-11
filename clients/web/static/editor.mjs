@@ -402,7 +402,7 @@ export async function editor(root, base) {
     field(f, "Workflow ID", "", (v) => (name = v));
     field(f, "Title", "", (v) => (title = v));
     field(f, "Template", choice, v => { choice = v; }, {options:supported});
-    f.append(el("p", "Configure providers, models and assigned tools on each Agent or Inference activity."));
+    f.append(el("p", "Configure providers, models and assigned tools on each AI activity."));
     const notice = el("p");
     if (catalog.dataVersion === 2) {
       const file = el("input", null, {type:"file",accept:".json,application/json"});
@@ -916,7 +916,7 @@ export async function editor(root, base) {
         status,
       );
       const advanced = group(panel, "Inference settings");
-      if (catalog.assistantPreviews)
+      if (catalog.assistantPreviews && !["Custom Inference","Custom Agent"].includes(r.kind))
         field(advanced, "Show live response", r.streamResponse, v => set("streamResponse", v), { type: "checkbox" });
       const options = group(advanced, "Provider-specific options");
       const raw = el("textarea", null, {
@@ -956,12 +956,26 @@ export async function editor(root, base) {
           (v) => set("reasoningEffort", v),
           { list: ["low", "medium", "high", ...refs] },
         );
-      field(advanced, "Skills", r.skills || [], (v) => set("skills", v), {
+      if (!["Custom Inference","Custom Agent"].includes(r.kind)) field(advanced, "Skills", r.skills || [], (v) => set("skills", v), {
         options: catalog.resources
           .filter((k) => k.startsWith("skill/"))
           .map((k) => k.slice(6)),
         multiple: true,
       });
+    }
+    if (["Managed Inference","Managed Agent","Intelligent Dispatch"].includes(r.kind))
+      field(panel,"Instructions",r.instructions || "",v=>set("instructions",v),{type:"long",max:8192});
+    if (["Custom Inference","Custom Agent"].includes(r.kind)) {
+      const candidates=Object.entries(catalog.callables || {}).filter(([,c])=>c.inputSchema?.type==="context" && c.outcomes?.some(o=>o.schema?.type==="context"));
+      field(panel,"Context management workflow",r.contextWorkflow?.binding || "",binding=>{
+        if (!binding) delete r.contextWorkflow;
+        else r.contextWorkflow={binding,outcome:candidates.find(([key])=>key===binding)[1].outcomes.find(o=>o.schema?.type==="context").id};
+        changed();inspect();
+      },{options:[["Use supplied Context unchanged",""],...candidates.map(([key,c])=>[c.name+" · "+c.version.slice(0,8),key])]});
+      if (r.contextWorkflow) field(panel,"Context replacement outcome",r.contextWorkflow.outcome,outcome=>{
+        r.contextWorkflow={binding:r.contextWorkflow.binding,outcome};changed();
+      },{options:(catalog.callables[r.contextWorkflow.binding]?.outcomes || []).filter(o=>o.schema?.type==="context").map(o=>[o.label,o.id])});
+      panel.append(el("p","The selected workflow replaces Context before each model request. No implicit history, skills or summaries are added."));
     }
     if (fields.includes("memory"))
       field(
@@ -972,7 +986,7 @@ export async function editor(root, base) {
         { type: "checkbox" },
       );
     if (fields.includes("tools")) {
-      const callable = ["Call workflow", "Inference", "Loop"].includes(r.kind);
+      const callable = ["Call workflow", "Intelligent Dispatch", "Loop"].includes(r.kind);
       field(
         panel,
         "Tools and callable revisions",
@@ -1012,7 +1026,7 @@ export async function editor(root, base) {
         }
       }
     }
-    if (typed && (fields.includes("model") || r.kind === "Text input")) {
+    if (typed && (["Managed Inference","Managed Agent","Text input"].includes(r.kind))) {
       field(panel,"Structured response",!!r.responseSchema,on=>{
         if (on) r.responseSchema={type:"object",properties:{},required:[],additionalProperties:false};else delete r.responseSchema;
         changed();inspect();
@@ -1069,11 +1083,11 @@ export async function editor(root, base) {
         {options:[["Select a repeat outcome", ""],...(body?.outcomes || []).map(outcome=>[outcome.label,outcome.id])]});
       panel.append(el("p", "Elsa repeats the pinned body workflow. The repeat outcome supplies the next input. Other outcomes complete the Loop. Body variables and outputs are local to each iteration; carry state explicitly through the repeat value."));
     }
-    if (typed && r.kind === "Inference" && !r.toolAssignmentIds) panel.append(button("Project callable outcome ports",()=>{
+    if (typed && r.kind === "Intelligent Dispatch" && !r.toolAssignmentIds) panel.append(button("Project callable outcome ports",()=>{
       r.toolAssignmentIds=Object.fromEntries((r.tools || []).map(key=>[key,crypto.randomUUID()]));
       changed();inspect();
     }));
-    const projected = typed && (r.kind === "Race" || r.kind === "Inference" && r.toolAssignmentIds ||
+    const projected = typed && (r.kind === "Race" || r.kind === "Intelligent Dispatch" && r.toolAssignmentIds ||
       ["Call workflow", "Loop"].includes(r.kind) && catalog.callables?.[r.tools?.[0]]?.outcomes);
     if (projected) {
       const ports = el("div");panel.append(ports);
@@ -1248,7 +1262,7 @@ export async function editor(root, base) {
     (d.human
       ? "Human interaction"
       : d.fields.includes("model")
-        ? "Inference"
+        ? "Intelligent Dispatch"
         : d.configuration?.length
           ? "Module activities"
           : "Workflow");

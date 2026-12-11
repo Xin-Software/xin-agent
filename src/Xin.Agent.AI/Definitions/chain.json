@@ -55,17 +55,17 @@
       "outcome": "done",
       "value": {
         "kind": "reference",
-        "source": "ports.respond.response"
+        "source": "ports.respond.done"
       }
     },
     {
       "id": "draft",
       "title": "Draft",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "Response",
           "to": "respond"
         }
@@ -75,17 +75,16 @@
       "value": {
         "kind": "reference",
         "source": "ports.entry.done"
-      },
-      "toolAssignmentIds": {}
+      }
     },
     {
       "id": "respond",
       "title": "Respond",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "Response",
           "to": "ret"
         }
@@ -94,9 +93,8 @@
       "tools": [],
       "value": {
         "kind": "template",
-        "value": "Review: {{ports.draft.response}}"
-      },
-      "toolAssignmentIds": {}
+        "value": "Review: {{ports.draft.done}}"
+      }
     }
   ]
 }

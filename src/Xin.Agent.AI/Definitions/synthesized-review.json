@@ -79,11 +79,11 @@
     {
       "id": "draft",
       "title": "Draft",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "Response",
           "to": "join"
         }
@@ -93,17 +93,16 @@
       "value": {
         "kind": "reference",
         "source": "ports.entry.done"
-      },
-      "toolAssignmentIds": {}
+      }
     },
     {
       "id": "review",
       "title": "Review",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "Response",
           "to": "join"
         }
@@ -113,8 +112,7 @@
       "value": {
         "kind": "reference",
         "source": "ports.entry.done"
-      },
-      "toolAssignmentIds": {}
+      }
     },
     {
       "id": "join",
@@ -132,7 +130,7 @@
     {
       "id": "respond",
       "title": "Respond",
-      "kind": "Agent",
+      "kind": "Managed Agent",
       "text": "",
       "routes": [
         {
@@ -145,7 +143,7 @@
       "tools": [],
       "value": {
         "kind": "template",
-        "value": "Draft: {{ports.draft.response}}\nReview: {{ports.review.response}}\nSynthesize a final response."
+        "value": "Draft: {{ports.draft.done}}\nReview: {{ports.review.done}}\nSynthesize a final response."
       }
     }
   ]

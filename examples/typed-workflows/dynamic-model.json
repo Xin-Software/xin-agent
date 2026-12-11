@@ -19,11 +19,11 @@
     {
       "id": "classify",
       "title": "Classify",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
-          "id": "response",
+          "id": "done",
           "label": "done",
           "to": "branch"
         }
@@ -40,8 +40,7 @@
           "routine",
           "complex"
         ]
-      },
-      "toolAssignmentIds": {}
+      }
     },
     {
       "id": "branch",
@@ -67,7 +66,7 @@
       ],
       "value": {
         "kind": "reference",
-        "source": "ports.classify.response"
+        "source": "ports.classify.done"
       },
       "right": {
         "kind": "literal",
@@ -116,7 +115,7 @@
     {
       "id": "answer",
       "title": "Answer",
-      "kind": "Agent",
+      "kind": "Managed Agent",
       "text": "",
       "routes": [
         {
