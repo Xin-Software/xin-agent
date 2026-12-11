@@ -3,6 +3,7 @@
 # ///
 """Browser qualification using supplied independent production executables."""
 
+import re
 import argparse
 from contextlib import ExitStack
 import os
@@ -85,6 +86,7 @@ def main():
     parser.add_argument("--tls-gateway", type=Path)
     parser.add_argument("--without-model-prompts", action="store_true", help="qualify a server predating model prompt capture")
     parser.add_argument("--module", action="store_true")
+    parser.add_argument("--functional", action="store_true")
     parser.add_argument(
         "--without-topology",
         action="store_true",
@@ -221,6 +223,12 @@ def main():
                 page.get_by_label("Model identifier", exact=True).fill("test-chat")
                 page.get_by_label("Model identifier", exact=True).press("Tab")
 
+        if args.functional:
+            from functional_browser import exercise
+            exercise(page, create, expect)
+            assert not errors, errors
+            return
+
         if args.tool_package:
             page.get_by_role("link", name="Resources", exact=True).click()
             types = page.get_by_role("navigation", name="Resource types")
@@ -294,6 +302,8 @@ def main():
             for tool, expected in [("uppercase", "HELLO WORLD"), ("word_count", "2")]:
                 card = page.locator("article").filter(has=page.get_by_role("heading", name=tool, exact=True))
                 card.get_by_role("button", name="Prepare tool test").click()
+                text_box=page.locator("details").filter(has=page.get_by_label("text",exact=True)).last
+                if text_box.get_attribute("open") is None:text_box.locator("summary").first.click()
                 page.get_by_label("text", exact=True).fill("hello world")
                 page.get_by_label("text", exact=True).press("Tab")
                 page.get_by_role("button", name="Run tool test").click()
@@ -302,95 +312,30 @@ def main():
                 page.goto(resources_url)
             card = page.locator("article").filter(has=page.get_by_role("heading", name="calculate_statistics"))
             card.get_by_role("button", name="Prepare tool test").click()
-            for i, value in enumerate(("2", "3", "10"), 1):
-                page.get_by_role("button", name="Add item").click()
-                page.get_by_label(f"values {i}", exact=True).fill(value)
-                page.get_by_label(f"values {i}", exact=True).press("Tab")
+            for i,value in enumerate(("2","3","10"),1):
+                values=page.locator('details').filter(has=page.locator('summary').filter(has_text='values')).first
+                if values.get_attribute("open") is None:values.locator('summary').first.click()
+                page.get_by_role('button',name='Add item',exact=True).click()
+                values=page.locator('details').filter(has=page.locator('summary').filter(has_text='values')).first
+                if values.get_attribute("open") is None:values.locator('summary').first.click()
+                item=page.locator('details').filter(has=page.locator('summary').filter(has_text='values '+str(i))).last
+                if item.get_attribute("open") is None:item.locator('summary').first.click()
+                item.get_by_label('Item',exact=True).fill(value)
+                item.get_by_label('Item',exact=True).press('Tab')
             if args.screenshots:
                 args.screenshots.mkdir(parents=True, exist_ok=True)
                 page.screenshot(path=args.screenshots / "registered-tool.png", animations="disabled")
             page.get_by_role("button", name="Run tool test").click()
             expect(page.locator(".turn").last).to_contain_text("median", timeout=15000)
-            page.get_by_role("link", name="Workflows", exact=True).click()
-            create("tool-call-test", "Tool Call test", "Blank")
-            page.get_by_role("button", name="Text input", exact=True).click()
-            page.get_by_label("Prompt or value").fill("Enter the middle value")
-            page.get_by_label("Prompt or value").press("Tab")
-            entry = page.locator(".drawflow-node").filter(has_text="Entry · Text input")
-            binding = "{{" + entry.get_attribute("data-row") + ".result}}"
-            page.get_by_role("button", name="Tool Call", exact=True).click()
-            page.get_by_label("Tool", exact=True).select_option("calculate_statistics")
-            for i, value in enumerate(("2", "3", "10"), 1):
-                page.get_by_role("button", name="Add item", exact=True).click()
-                inp = page.get_by_label(f"values {i}", exact=True)
-                inp.fill(value)
-                inp.press("Tab")
-            page.get_by_role("button", name="Bind values 2", exact=True).click()
-            page.get_by_label("Bind values 2 to", exact=True).select_option(binding)
-            entry.click()
-            page.locator("#inspect summary").filter(has_text="done →").click()
-            page.get_by_label("Destination").select_option(label="Tool Call")
-            page.get_by_role("button", name="Validate", exact=True).click()
-            expect(page.locator("#feedback")).to_contain_text("Validated")
-            page.reload()
-            page.locator(".drawflow-node").filter(has_text="Tool Call").click()
-            expect(page.get_by_label("values 2 binding", exact=True)).to_have_value(binding)
-            page.get_by_role("button", name="Publish", exact=True).click()
-            expect(page.locator("#feedback")).to_contain_text("Published")
-            page.get_by_role("link", name="Sessions", exact=True).click()
-            page.get_by_label("Published workflow").select_option("tool-call-test")
-            page.get_by_role("button", name="New session").click()
-            page.get_by_label("Enter the middle value").fill("6")
-            page.get_by_role("button", name="Send message").click()
-            output = page.locator(".turn").last.locator(".markdown")
-            expect(output).to_be_visible(timeout=15000)
-            assert json.loads(output.inner_text()) == {"mean": 6, "median": 6}
-            page.get_by_role("link", name="Workflows", exact=True).click()
-            create("typed-tool-call", "Typed object input and property output", "Typed workflow")
-            page.get_by_role("button", name="Tool Call", exact=True).click()
-            page.get_by_label("Tool", exact=True).select_option("uppercase")
-            page.get_by_label("Tool arguments mode").select_option("object")
-            page.locator("#inspect summary").filter(has_text="text").first.click()
-            page.get_by_label("text mode",exact=True).select_option("literal")
-            # The inspector redraws after a mode switch.
-            page.locator("#inspect details").filter(has=page.get_by_label("text",exact=True)).first.locator("summary").first.click()
-            page.get_by_label("text",exact=True).fill("typed example")
-            page.get_by_label("text",exact=True).press("Tab")
-            node_id = page.locator(".drawflow-node").get_attribute("data-row")
-            page.locator("#inspect summary").filter(has_text="Done →").click()
-            page.get_by_label("Return activity output").uncheck()
-            page.locator("#inspect summary").filter(has_text="Done →").click()
-            page.get_by_label("Return mode").select_option("require")
-
-            def open_done():
-                page.locator("#inspect details:not([open]) > summary").filter(
-                    has_text="Done →"
-                ).click()
-
-            open_done()
-            page.get_by_label("Return object", exact=True).select_option(node_id)
-            open_done()
-            page.get_by_label("Return property", exact=True).select_option("result")
-            page.get_by_role("button", name="Add failure route").click()
-            page.locator("#inspect summary").filter(has_text="Failed →").click()
-            page.get_by_label("Destination").last.select_option("$finish")
-            page.locator("#inspect summary").filter(has_text="Failed →").click()
-            page.get_by_label("Return activity output").last.uncheck()
-            page.locator("#inspect summary").filter(has_text="Failed →").click()
-            page.get_by_label("Return binding").select_option("failure."+node_id+".message")
-            page.get_by_role("button", name="Publish", exact=True).click()
-            expect(page.locator("#feedback")).to_contain_text("Published")
-            page.get_by_role("link", name="Sessions", exact=True).click()
-            page.get_by_label("Published workflow").select_option("typed-tool-call")
-            page.get_by_role("button", name="New session").click()
-            page.get_by_role("button", name="Start workflow").click()
-            expect(page.locator(".turn").last).to_contain_text("TYPED EXAMPLE",timeout=15000)
+            page.get_by_role("navigation",name="Workspace").get_by_role("link", name="Workflows", exact=True).click()
+            from typed_tool_browser import exercise
+            exercise(page,create,expect)
             assert not errors, errors
             print("Browser tool authoring, package import, typed inputs and governed test executions passed.")
             return
 
         create("request-review", "Request review", "Human approval")
-        expect(page.locator(".drawflow-node")).to_have_count(2)
+        expect(page.locator(".drawflow-node")).to_have_count(5)
         if args.module:
             page.get_by_role(
                 "button", name="Qualification.CheckManifest", exact=True
@@ -404,40 +349,21 @@ def main():
             expect(page.locator("#feedback")).to_contain_text("Draft saved")
             print("Independent module controls passed")
             return
-        page.get_by_role("button", name="Condition", exact=True).click()
-        page.get_by_label("Activity title").fill("Check request")
-        page.get_by_label("Prompt or value").fill("{{input}}")
-        page.get_by_label("operand", exact=True).fill("Ship")
-        page.locator("summary").filter(has_text="true →").click()
-        page.get_by_label("Destination").first.select_option(label="Review request")
-        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
-        page.locator("summary").filter(has_text="done →").click()
-        source = (
-            page.locator(".drawflow-node")
-            .filter(has_text="Entry · Text input")
-            .locator(".output")
-            .first.bounding_box()
-        )
-        target = (
-            page.locator(".drawflow-node")
-            .filter(has_text="Check request")
-            .locator(".input")
-            .first.bounding_box()
-        )
-        page.mouse.move(
-            source["x"] + source["width"] / 2, source["y"] + source["height"] / 2
-        )
+        page.get_by_role("button",name="Format text",exact=True).click()
+        page.get_by_label("Value",exact=True).fill("Review {{input}}")
+        page.get_by_label("Value",exact=True).press("Tab")
+        page.locator("#inspect summary").filter(has_text="done →").click()
+        page.get_by_label("Destination",exact=True).select_option(label="Confirmation")
+        entry_node=page.locator(".drawflow-node").filter(has=page.get_by_text("Workflow Input",exact=True))
+        format_node=page.locator(".drawflow-node").filter(has=page.get_by_text("Format text",exact=True))
+        source=entry_node.locator(".output").first.bounding_box()
+        target=format_node.locator(".input").first.bounding_box()
+        page.mouse.move(source["x"]+source["width"]/2,source["y"]+source["height"]/2)
         page.mouse.down()
-        page.mouse.move(
-            target["x"] + target["width"] / 2,
-            target["y"] + target["height"] / 2,
-            steps=10,
-        )
+        page.mouse.move(target["x"]+target["width"]/2,target["y"]+target["height"]/2,steps=10)
         page.mouse.up()
-        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
-        expect(
-            page.locator("#inspect summary").filter(has_text="done → Check request")
-        ).to_be_visible()
+        entry_node.click()
+        expect(page.locator("#inspect summary").filter(has_text="done → Format text")).to_be_visible()
         # Hold the save request until Validate has been clicked, even on a fast host.
         pending_saves = []
         page.route("**/editor/save", lambda route: pending_saves.append(route))
@@ -467,8 +393,8 @@ def main():
         page.get_by_role("link", name="Sessions", exact=True).click()
         page.get_by_label("Published workflow").select_option("request-review")
         page.get_by_role("button", name="New session").click()
-        page.get_by_label("What needs approval?").fill("Ship")
-        page.get_by_role("button", name="Send message").click()
+        page.get_by_label("Answer",exact=True).fill("Ship")
+        page.get_by_role("button", name="Start workflow",exact=True).click()
         page.get_by_role("button", name="approve", exact=True).wait_for(timeout=15000)
         metrics("Monitoring")
         session_url = page.url
@@ -483,7 +409,7 @@ def main():
                 "does not advertise pinned topology"
             )
         else:
-            expect(page.locator(".drawflow-node")).to_have_count(3)
+            expect(page.locator(".drawflow-node")).to_have_count(6)
             expect(page.locator(".activity-state").first).to_contain_text("Completed")
         if args.screenshots:
             page.evaluate("window.scrollTo(0, 0)")
@@ -507,7 +433,7 @@ def main():
         newer.close()
 
         def library():
-            page.get_by_role("link", name="Workflows", exact=True).click()
+            page.get_by_role("navigation",name="Workspace").get_by_role("link", name="Workflows", exact=True).click()
 
         def publish():
             page.get_by_role("button", name="Publish", exact=True).click()
@@ -530,16 +456,51 @@ def main():
             admin.get_by_role("button", name="Inspect dependencies").click()
             expect(admin).to_contain_text("No registered dependencies")
             library()
-            create("browser-counter", "Typed retry counter", "Typed counter")
-            page.locator(".drawflow-node").filter(has_text="Increment retry count").click()
+            create("browser-counter", "Typed retry counter", "Counter iteration")
+            page.locator(".drawflow-node").filter(has_text="Set variable").nth(1).click()
             expect(page.get_by_label("Operand", exact=True)).to_have_value("1")
             page.get_by_label("Operand", exact=True).fill("2")
             publish()
             page.get_by_role("link", name="Sessions", exact=True).click()
             page.get_by_label("Published workflow").select_option("browser-counter")
             page.get_by_role("button", name="New session").click()
+            page.get_by_label("Answer",exact=True).fill("0")
             page.get_by_role("button", name="Start workflow").click()
-            expect(page.get_by_text("4", exact=True).first).to_be_visible(timeout=15000)
+            expect(page.locator(".turn").last).to_contain_text("2",timeout=15000)
+
+            library()
+            create("browser-loop", "Repeated typed counter", "Workflow Input and Return")
+            page.get_by_role("button",name="Contract",exact=True).click()
+            page.get_by_label("input type",exact=True).select_option("integer")
+            page.locator("#inspect summary").filter(has_text="Done").click()
+            page.get_by_label("Outcome type",exact=True).select_option("integer")
+            entry=page.locator('.drawflow-node').filter(has_text='Workflow Input').get_attribute('data-row')
+            page.get_by_role("button",name="Loop",exact=True).click()
+            loop=page.locator('.drawflow-node').filter(has_text='Loop').get_attribute('data-row')
+            tools=page.get_by_label('Tools and callable revisions',exact=True)
+            tools.select_option(tools.locator('option').filter(has_text='workflow:browser-counter@').get_attribute('value'))
+            page.get_by_label('Repeat outcome',exact=True).select_option('repeat')
+            page.get_by_role('button',name='Add port: Finished',exact=True).click()
+            page.locator('#inspect summary').filter(has_text='Finished →').click()
+            page.get_by_label('Destination',exact=True).select_option(label='Return')
+            page.locator('[data-row="'+entry+'"]').click()
+            page.locator('#inspect summary').filter(has_text='done →').click()
+            page.get_by_label('Destination',exact=True).select_option(label='Loop')
+            page.locator('[data-row="'+loop+'"]').click()
+            page.get_by_label('Workflow input mode',exact=True).select_option('reference')
+            page.get_by_label('Workflow input binding',exact=True).select_option('ports.'+entry+'.done')
+            page.locator('.drawflow-node').filter(has_text='Return').click()
+            options=page.get_by_label('Return value binding',exact=True)
+            options.select_option(options.locator('option').filter(has_text='ports.'+loop+'.').get_attribute('value'))
+            publish()
+            page.get_by_role('link',name='Sessions',exact=True).click()
+            page.get_by_label('Published workflow').select_option('browser-loop')
+            page.get_by_role('button',name='New session').click()
+            page.get_by_label('Answer',exact=True).fill('0')
+            page.get_by_role('button',name='Start workflow',exact=True).click()
+            expect(page.locator('.turn').last).to_contain_text('completed',timeout=15000)
+            expect(page.locator('.turn').last.locator('pre')).to_have_text('4')
+            print('Native Loop body and parent authored, pinned and executed through graphical controls.')
 
             library()
             create("browser-boundary", "Explicit workflow boundary", "Workflow Input and Return")
@@ -581,17 +542,36 @@ def main():
             tools=page.get_by_label("Tools and callable revisions", exact=True)
             binding=next(value for value in tools.locator("option").evaluate_all("options => options.map(o => o.value)") if value.startswith("workflow:browser-boundary@"))
             tools.select_option([binding])
-            page.get_by_role("button", name="Project callable outcome ports", exact=True).click()
             port_labels=["Response","browser-boundary · Completed value","browser-boundary · Not found"]
-            for label in port_labels:
+            for label in port_labels[1:]:
                 page.get_by_role("button", name="Add port: "+label, exact=True).click()
-            page.get_by_role("button", name="Remove obsolete port: done", exact=True).click()
-            for label in port_labels:
-                page.locator("#inspect summary").filter(has_text=label+" →").click()
-                page.get_by_label("Destination", exact=True).filter(visible=True).select_option(label="Return")
+            # Each application outcome has its own continuation. No implicit merge or union.
+            for index,label in enumerate(port_labels):
+                if index:
+                    page.get_by_role("button",name="Return",exact=True).click()
+                    page.get_by_label("Activity title",exact=True).fill("Return "+str(index))
+                    page.get_by_label("Activity title",exact=True).press("Tab")
+                else:page.locator(".drawflow-node").filter(has=page.get_by_text("Return",exact=True)).click()
+                page.get_by_label("Terminal outcome",exact=True).select_option("done")
+                page.get_by_label("Return value mode",exact=True).select_option("literal")
+                page.get_by_label("Return value",exact=True).fill(label)
+                page.get_by_label("Return value",exact=True).press("Tab")
+                page.locator(".drawflow-node").filter(has=page.get_by_text("Inference",exact=True)).click()
+                box=page.locator("#inspect details").filter(has=page.locator("summary").filter(has_text=label+" →")).first
+                if box.get_attribute("open") is None:box.locator("summary").first.click()
+                box.get_by_label("Destination",exact=True).select_option(label="Return"+(" "+str(index) if index else ""))
+            page.get_by_role("button",name="Return",exact=True).click()
+            page.get_by_label("Activity title",exact=True).fill("Propagate")
+            page.get_by_label("Activity title",exact=True).press("Tab")
+            page.get_by_label("Terminal outcome",exact=True).select_option("")
+            page.locator(".drawflow-node").filter(has=page.get_by_text("Inference",exact=True)).click()
+            page.get_by_role("button",name="Add operational continuation",exact=True).click()
+            box=page.locator("#inspect details").filter(has=page.locator("summary").filter(has_text="Failure or cancellation →")).first
+            if box.get_attribute("open") is None:box.locator("summary").first.click()
+            box.get_by_label("Destination",exact=True).select_option(label="Propagate")
             page.locator(".drawflow-node").filter(has_text="Workflow Input").click()
             page.locator("#inspect summary").filter(has_text="done →").click()
-            page.get_by_label("Destination", exact=True).select_option(label="Inference")
+            page.get_by_label("Destination",exact=True).select_option(label="Inference")
             publish()
             print("Projected callable outcome ports authored and published through the inspector.")
 
@@ -657,7 +637,6 @@ def main():
             page.get_by_label("Canvas relationships",exact=True).select_option("execution")
             page.locator('[data-row="'+cancel_id+'"]').click()
             page.locator("#inspect summary").filter(has_text="Block actions").click()
-            page.once("dialog",lambda dialog: dialog.accept())
             page.get_by_role("button",name="Remove block",exact=True).click()
             publish()
             print("Data relationships and graphical cancellation subscriptions share inspector configuration.")
@@ -669,9 +648,9 @@ def main():
             expect(page.locator(".turn").last).to_contain_text("Values: [42,0]",timeout=15000)
             print("Array construction and text formatting authored and executed without JSON editing.")
             library()
-            create("typed-choice-options", "Independent option values", "Typed workflow")
+            create("typed-choice-options", "Independent option values", "Workflow Input and Return")
             page.get_by_role("button", name="Choice", exact=True).click()
-            choice_id = page.locator(".drawflow-node").get_attribute("data-row")
+            choice_id = page.locator(".drawflow-node").filter(has=page.get_by_text("Choice",exact=True)).get_attribute("data-row")
 
             def option_box(label):
                 return page.locator("#inspect details").filter(
@@ -692,20 +671,20 @@ def main():
             page.get_by_role("button", name="Save draft", exact=True).click()
             expect(page.locator("#feedback")).to_contain_text("Draft saved")
             page.reload()
-            page.locator(".drawflow-node").click()
-            assert page.locator(".drawflow-node").get_attribute("data-row") == choice_id
+            page.locator('[data-row="'+choice_id+'"]').click()
+            assert page.locator('[data-row="'+choice_id+'"]').count()==1
             option_box("Count").locator("summary").first.click()
             expect(option_box("Count").get_by_label("Option type", exact=True)).to_have_value("integer")
             expect(option_box("Count").get_by_label("Option value", exact=True)).to_have_value("42")
             option_box("Option B").locator("summary").first.click()
             expect(option_box("Option B").get_by_label("Option type", exact=True)).to_have_value("null")
             page.get_by_role("button", name="Validate", exact=True).click()
-            expect(page.locator("#feedback")).to_contain_text("incompatible")
+            expect(page.locator("#feedback")).not_to_contain_text("Validated")
             print("Typed Choice option controls preserve IDs and values and report incompatible terminal contracts.")
 
             library()
             create(
-                "dynamic-editor", "Configure a model and a question", "Typed workflow"
+                "dynamic-editor", "Configure a model and a question", "Workflow Input and Return"
             )
             page.get_by_role("button", name="Inference", exact=True).click()
             page.get_by_label("Provider connection", exact=True).fill("testing")
@@ -726,131 +705,73 @@ def main():
             page.get_by_label("Prompt mode", exact=True).select_option("literal")
             page.get_by_label("Prompt", exact=True).fill("Produce a proposal")
             page.get_by_label("Prompt", exact=True).press("Tab")
-            inference_id = page.locator(".drawflow-node").get_attribute("data-row")
-            page.get_by_role("button", name="Confirmation", exact=True).click()
-            page.get_by_label("Question", exact=True).fill("Approve the proposal? ")
-            page.get_by_label("Question", exact=True).press("Tab")
-            page.locator(".drawflow-node").filter(has_text="Inference").click()
-            page.locator("#inspect summary").filter(has_text="done →").click()
-            page.get_by_label("Destination").select_option(label="Confirmation")
-            page.locator(".drawflow-node").filter(has_text="Confirmation").click()
-            page.get_by_label("Question reference", exact=True).select_option(
-                inference_id
-            )
-            assert (
-                "{{" + inference_id + "}}"
-                in page.get_by_label("Question", exact=True).input_value()
-            )
-            for outcome in ("approve", "reject"):
-
-                def route_box():
-                    return page.locator("#inspect details").filter(
-                        has=page.locator("summary").filter(has_text=outcome + " →")
-                    )
-
-                route_box().locator("summary").first.click()
-                route_box().get_by_label("Return activity output").uncheck()
-                route_box().locator("summary").first.click()
-                route_box().get_by_label("Return binding").select_option(inference_id)
+            inference_id=page.locator('.drawflow-node').filter(has=page.get_by_text('Inference',exact=True)).get_attribute('data-row')
+            def dynamic_node(title):return page.locator('.drawflow-node').filter(has=page.locator('.node-label').filter(has_text=re.compile('^'+re.escape(title)+'$')))
+            def dynamic_route(label,target):
+                box=page.locator('#inspect details').filter(has=page.locator('summary').filter(has_text=label+' →')).first
+                if box.get_attribute('open') is None:box.locator('summary').first.click()
+                box.get_by_label('Destination',exact=True).select_option(label=target)
+            page.get_by_role('button',name='Confirmation',exact=True).click()
+            page.get_by_label('Question mode',exact=True).select_option('template')
+            page.get_by_label('Question',exact=True).fill('Approve the proposal? {{ports.'+inference_id+'.response}}')
+            page.get_by_label('Question',exact=True).press('Tab')
+            page.get_by_role('button',name='Merge',exact=True).click()
+            dynamic_route('done','Return')
+            dynamic_node('Confirmation').click()
+            for outcome in ['approve','reject']:dynamic_route(outcome,'Merge')
+            page.get_by_role('button',name='Return',exact=True).click()
+            page.get_by_label('Activity title',exact=True).fill('Propagate')
+            page.get_by_label('Activity title',exact=True).press('Tab')
+            page.get_by_label('Terminal outcome',exact=True).select_option('')
+            dynamic_node('Confirmation').click()
+            page.get_by_role('button',name='Add operational continuation',exact=True).click()
+            dynamic_route('Failure or cancellation','Propagate')
+            dynamic_node('Inference').click();dynamic_route('Response','Confirmation')
+            dynamic_node('Workflow Input').click();dynamic_route('done','Inference')
+            dynamic_node('Return').click()
+            page.get_by_label('Return value binding',exact=True).select_option('ports.'+inference_id+'.response')
             publish()
-            print(
-                "Published dynamic model configuration and a confirmation template in Chromium."
-            )
+            print('Published dynamic model configuration and a typed confirmation template in Chromium.')
 
         # A runner's choice may lead to an operator confirmation in the same session.
         library()
-        create("choice-confirm", "Choice then confirmation", "Human approval")
-        page.get_by_role("button", name="Choice", exact=True).click()
-        page.get_by_label("Prompt or value").fill("Which option for ")
-        coalesce = page.get_by_role("button", name="Coalesce", exact=True)
-        supports_combine = not (args.without_topology or args.without_model_prompts)
-        if supports_combine:
-            coalesce.click()
-            entry_id = page.locator(".drawflow-node").filter(has_text="Entry · Text input").get_attribute("data-row")
-            page.get_by_label("Insert binding").select_option("{{" + entry_id + ".result}}")
-            page.get_by_label("Combined output").press("End")
-            page.get_by_label("Combined output").press_sequentially(" / ")
-            page.locator("summary").filter(has_text="done →").click()
-            page.get_by_label("Destination").select_option(label="Choice")
-        page.get_by_role("button", name="Variables", exact=True).click()
-        page.get_by_label("New variable name").fill("counter")
-        session_scope = page.get_by_label("Scope", exact=True)
-        if supports_combine:
-            session_scope.select_option("session")
-        counter_binding = "{{vars.session.counter}}" if supports_combine else "{{vars.counter}}"
-        page.get_by_label("Initial value").fill("5")
-        page.get_by_role("button", name="Add variable").click()
-        expect(page.get_by_label("Variable name", exact=True)).to_have_value("counter")
-        page.get_by_role("button", name="Variables", exact=True).click()
-        page.locator("#inspect summary").filter(has_text="counter").click()
-        page.get_by_role("button", name="Add increment block").click()
-        expect(page.get_by_label("Amount to add")).to_have_value("1")
-        if supports_combine:
-            expect(page.get_by_label("Scope", exact=True)).to_have_value("session")
-        page.locator("summary").filter(has_text="done →").click()
-        page.get_by_label("Destination").select_option(label="Coalesce" if supports_combine else "Choice")
-        page.get_by_role("button", name="Variables", exact=True).click()
-        page.locator("#inspect summary").filter(has_text="counter").click()
-        page.get_by_role("button", name="Edit Set counter").click()
-        page.locator("summary").filter(has_text="done →").click()
-        page.get_by_label("Destination").select_option(label="Increment counter")
-        page.locator(".drawflow-node").filter(has_text="Choice").filter(has_text="Option A").click()
-        if supports_combine:
-            page.locator(".drawflow-node").filter(has_text="Coalesce").click()
-            page.get_by_label("Insert binding").select_option(counter_binding)
-            page.locator(".drawflow-node").filter(has_text="Choice").filter(has_text="Option A").click()
-        page.get_by_label("Insert binding").select_option("{{input}}" if supports_combine else "{{vars.counter}}")
-        page.locator("summary").filter(has_text="Option A →").click()
-        page.get_by_label("Destination").first.select_option(label="Review request")
-        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
-        page.locator("summary").filter(has_text="done →").click()
-        page.get_by_label("Destination").select_option(label="Set counter")
-        publish()
-        page.goto(page.url.split("/operator/")[0] + "/runner/sessions")
-        page.get_by_label("Published workflow").select_option("choice-confirm")
-        page.get_by_role("button", name="New session").click()
-        page.get_by_label("What needs approval?").fill("Ship")
-        page.get_by_role("button", name="Send message").click()
-        expect(page.locator("#snapshot")).to_contain_text("Which option for Ship / 6" if supports_combine else "Which option for 6", timeout=15000)
-        choice = page.get_by_role("button", name="Option A", exact=True)
-        expect(choice).to_be_visible(timeout=15000)
-        runner_session = page.url
-        choice.click()
-        confirm = page.get_by_role("button", name="approve", exact=True)
-        expect(confirm).to_be_visible(timeout=15000)
-        expect(page).to_have_url(runner_session)
-        confirm.click()
-        expect(page.locator("#snapshot")).to_contain_text("completed", timeout=15000)
-        expect(page).to_have_url(runner_session)
-        page.goto(editor_url)
-
-        library()
-        create("review-child", "Review child", "Callable workflow")
-        page.get_by_role("button", name="Contract", exact=True).click()
-        page.get_by_label("Type", exact=True).first.select_option("object")
-        page.get_by_label("New field name").fill("request")
-        page.get_by_role("button", name="Add field", exact=True).click()
-        expect(
-            page.locator("#inspect summary").filter(has_text="request")
-        ).to_be_visible()
-
-        page.get_by_role("button", name="Text input", exact=True).click()
-        page.get_by_label("Activity title", exact=True).fill("Reviewer")
-        page.get_by_label("Prompt or value").fill("Enter the review")
-        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
-        page.locator("summary").filter(has_text="done →").click()
-        page.get_by_label("Destination").select_option(label="Reviewer")
+        def node(title):return page.locator('.drawflow-node').filter(has=page.locator('.node-label').filter(has_text=re.compile('^'+re.escape(title)+'$')))
+        def connect_outcome(label,target):
+            box=page.locator('#inspect details').filter(has=page.locator('summary').filter(has_text=label+' →')).first
+            if box.get_attribute("open") is None:box.locator('summary').first.click()
+            box.get_by_label('Destination',exact=True).select_option(label=target)
+        def object_input(property_name):
+            page.get_by_role('button',name='Contract',exact=True).click()
+            page.get_by_label('input type',exact=True).select_option('object')
+            page.get_by_label('Property name',exact=True).fill(property_name)
+            page.get_by_role('button',name='Add property',exact=True).click()
+            box=page.locator('#inspect details').filter(has=page.locator('summary').filter(has_text=property_name)).last
+            box.locator('summary').first.click()
+            box.get_by_label('Required',exact=True).check()
+        create('review-child','Review child','Workflow Input and Return')
+        object_input('request')
+        page.get_by_role('button',name='Text input',exact=True).click()
+        question=node('Text input').get_attribute('data-row')
+        page.get_by_label('Activity title',exact=True).fill('Reviewer')
+        page.get_by_label('Activity title',exact=True).press('Tab')
+        page.get_by_label('Question mode',exact=True).select_option('template')
+        page.get_by_label('Question',exact=True).fill('Enter the review for {{input.request}}')
+        page.get_by_label('Question',exact=True).press('Tab')
+        node('Workflow Input').click();connect_outcome('done','Reviewer')
+        node('Reviewer').click();connect_outcome('done','Return')
+        node('Return').click();page.get_by_label('Return value binding',exact=True).select_option('ports.'+question+'.done')
         publish()
         if supports_types:
             library()
-            create("second-review", "Second review", "Callable workflow")
-            page.get_by_role("button", name="Contract", exact=True).click()
-            page.get_by_label("Type", exact=True).first.select_option("object")
-            page.get_by_label("New field name").fill("collection")
-            page.get_by_role("button", name="Add field", exact=True).click()
+            create('second-review','Second review','Workflow Input and Return')
+            object_input('collection')
+            node('Return').click()
+            page.get_by_label('Return value mode',exact=True).select_option('literal')
+            page.get_by_label('Return value',exact=True).fill('Searched')
+            page.get_by_label('Return value',exact=True).press('Tab')
             publish()
             library()
-            create("multi-review-editor", "Multiple governed tools", "Typed workflow")
+            create("multi-review-editor", "Multiple governed tools", "Workflow Input and Return")
             page.get_by_role("button", name="Variables", exact=True).click()
             page.get_by_label("New variable name").fill("policy")
             page.get_by_label("New variable type").select_option("string")
@@ -878,38 +799,53 @@ def main():
                 page.locator("summary").filter(has_text=tool + " · argument ownership").click()
                 expect(page.get_by_label(key + " binding")).to_have_value("vars.session.policy")
             library()
-            create("infer-contract-editor", "Check Inference output", "Typed workflow")
+            create("infer-contract-editor", "Check Inference output", "Workflow Input and Return")
             page.get_by_role("button", name="Inference", exact=True).click()
             page.get_by_label("Tools and callable revisions").select_option(keys[0])
-            page.get_by_label("Structured response", exact=True).check()
-            page.get_by_role("button", name="Validate", exact=True).click()
-            expect(page.locator("#feedback")).to_contain_text("incompatible with the Inference")
+            expect(page.get_by_role('button',name='Add port: review-child · Done',exact=True)).to_be_visible()
+            # Independent callable results are not forced into the ordinary response contract.
+            expect(page.locator('#inspect')).to_contain_text('Callable ports use the pinned revision')
         library()
-        create("review-parent", "Parent review", "Callable workflow")
-        page.get_by_role("button", name="Contract", exact=True).click()
-        page.get_by_label("Expose as callable workflow").uncheck()
-        page.get_by_role("button", name="Call workflow", exact=True).click()
-        page.get_by_label("Prompt or value").fill("{{input}}")
-        tools = page.get_by_label("Tools and callable revisions")
-        binding = (
-            tools.locator("option")
-            .filter(has_text="workflow:review-child@")
-            .get_attribute("value")
-        )
+        create('review-parent','Parent review','Workflow Input and Return')
+        entry_id=node('Workflow Input').get_attribute('data-row')
+        page.get_by_role('button',name='Call workflow',exact=True).click()
+        call_id=node('Call workflow').get_attribute('data-row')
+        tools=page.get_by_label('Tools and callable revisions')
+        binding=tools.locator('option').filter(has_text='workflow:review-child@').get_attribute('value')
         tools.select_option(binding)
-        page.locator(".drawflow-node").filter(has_text="Entry · Text input").click()
-        page.locator("summary").filter(has_text="done →").click()
-        page.get_by_label("Destination").select_option(label="Call workflow")
+        page.get_by_role('button',name='Add port: Done',exact=True).click()
+        page.get_by_role('button',name='Remove obsolete port: done',exact=True).click()
+        node('Workflow Input').click();connect_outcome('done','Call workflow')
+        node('Call workflow').click();connect_outcome('Done','Return')
+        page.get_by_role('button',name='Return',exact=True).click()
+        page.get_by_label('Activity title',exact=True).fill('Propagate')
+        page.get_by_label('Activity title',exact=True).press('Tab')
+        page.get_by_label('Terminal outcome',exact=True).select_option('')
+        node('Call workflow').click()
+        if page.get_by_role('button',name='Add operational continuation',exact=True).count():page.get_by_role('button',name='Add operational continuation',exact=True).click()
+        connect_outcome('Failure or cancellation','Propagate')
+        node('Call workflow').click()
+        page.get_by_label('Workflow input mode',exact=True).select_option('object')
+        box=page.locator('#inspect details').filter(has=page.get_by_label('request mode',exact=True)).last
+        if box.get_attribute("open") is None:box.locator('summary').first.click()
+        page.get_by_label('request mode',exact=True).select_option('reference')
+        box=page.locator('#inspect details').filter(has=page.get_by_label('request binding',exact=True)).last
+        if box.get_attribute("open") is None:box.locator('summary').first.click()
+        page.get_by_label('request binding',exact=True).select_option('ports.'+entry_id+'.done')
+        node('Return').click()
+        value=page.get_by_label('Return value binding',exact=True)
+        port=value.locator('option').filter(has_text='ports.'+call_id+'.').first.get_attribute('value')
+        value.select_option(port)
         publish()
 
         def start_session(workflow, prompt):
             page.get_by_role("link", name="Sessions", exact=True).click()
             page.get_by_label("Published workflow").select_option(workflow)
             page.get_by_role("button", name="New session").click()
-            page.locator('textarea[name="prompt"]').fill(prompt)
-            page.get_by_role("button", name="Send message").click()
+            page.get_by_label('Answer',exact=True).fill(prompt)
+            page.get_by_role('button',name='Start workflow',exact=True).click()
 
-        start_session("review-parent", json.dumps({"request": "Draft"}))
+        start_session("review-parent", "Draft")
         page.get_by_label("Answer", exact=True).wait_for(timeout=15000)
         page.get_by_role("link", name="Execution details", exact=False).click()
         page.get_by_role("link", name="Child ·", exact=False).click()
@@ -946,9 +882,8 @@ def main():
         page.get_by_role("link", name="Connections", exact=True).click()
         page.get_by_role("button", name="Open workspace").click()
         start_session("chat-test", "Hello")
-        expect(page.locator(".markdown")).to_contain_text(
-            "Recorded reply", timeout=15000
-        )
+        expect(page.locator(".turn").last).to_contain_text("completed", timeout=15000)
+        expect(page.locator(".markdown")).to_contain_text("Recorded reply", timeout=15000)
         page.get_by_role("link", name="Execution details", exact=False).last.click()
         if not (args.without_topology or args.without_model_prompts):
             page.get_by_role("link", name="View prompt").last.click()

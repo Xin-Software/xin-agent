@@ -6,7 +6,7 @@ using Xin.Agent.Core;
 
 namespace Xin.Agent.Workflows;
 
-// Select Elsa's native strategy from the immutable published Xin contract.
+// All authored workflows use Elsa's native token scheduling.
 // This adapter does not schedule activities or track input readiness.
 public sealed class FlowchartExecution(Catalog catalog) : IActivityExecutionPipelineContributor
 {
@@ -20,7 +20,7 @@ public sealed class FlowchartExecution(Catalog catalog) : IActivityExecutionPipe
             var version = context.GetRequiredService<IBlockState>().BlockVersion(run);
             if (catalog.DesignFor(version) is { } graph)
                 context.WorkflowExecutionContext.Properties[Flowchart.ExecutionModePropertyKey] =
-                    graph.UsesExplicitScheduling ? FlowchartExecutionMode.TokenBased : FlowchartExecutionMode.CounterBased;
+                    FlowchartExecutionMode.TokenBased;
         }
         await next(context);
     });

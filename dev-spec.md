@@ -18,7 +18,7 @@ First iteration: demonstrate actual graph interchangeability, dynamic resource s
 
 ### Required for 0.1
 
-- C# / .NET 10, ASP.NET Core, embedded Elsa 3, SQLite, structured logging and OpenTelemetry. Optional registered modules for MAF, Microsoft.Extensions.AI and an OpenAI provider; fake provider for tests. Core must build and run without AI modules.
+- C# 15 / .NET 11, ASP.NET Core, embedded Elsa 3, SQLite, structured logging and OpenTelemetry. Optional registered modules for MAF, Microsoft.Extensions.AI and an OpenAI provider; fake provider for tests. Core must build and run without AI modules.
 - Multiple named resources, profiles, workflows and independently correlated runs in one host. No singleton agent configuration; default one active execution/inference slot, configurable bounded concurrency. Suspended workflows release active slots.
 - Typed, versioned resources and explicit dynamic discovery, filtering, selection, combination and transient configuration; resource access enforcement and protected credentials. Read-only skills by default, explicit administrative registration only in this release.
 - Declarative Elsa definitions and reusable subworkflows; version pinning and import/select without recompiling. Include deterministic, standard, routed, explicit loop, multi-inference, dynamic-resource and interactive delegation examples.

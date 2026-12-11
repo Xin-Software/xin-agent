@@ -319,6 +319,7 @@ export function dataEditor({
     after = false,
     any = false,
     allowAbsent = false,
+    recovery = false,
   ) {
     const type = primary(resolve(s));
     const modes = any
@@ -381,6 +382,7 @@ export function dataEditor({
       rpc(base, "bindings", {
         design: doc,
         activity: row.id,
+        recovery,
         schema: { type: "object" },
         after: !!after,
         ...(typeof after === "string" ? { outcome: after } : {}),
@@ -427,6 +429,7 @@ export function dataEditor({
           row,
           refresh,
           after,
+          false, false, recovery,
         );
     } else if (b.kind === "reference") {
       const control = field(
@@ -442,6 +445,7 @@ export function dataEditor({
       rpc(base, "bindings", {
         design: doc,
         activity: row.id,
+        recovery,
         schema: s,
         after: !!after,
         ...(typeof after === "string" ? { outcome: after } : {}),
@@ -472,7 +476,7 @@ export function dataEditor({
         const box = group(panel, "Input " + (index + 1));
         binding(box, "Item", resolve(s).items, item, value => {
           b.items[index] = value; save(b);
-        }, row, refresh, after, false, true);
+        }, row, refresh, after, false, true, recovery);
         box.append(button("Remove input", () => {
           b.items.splice(index, 1); save(b); refresh();
         }));
@@ -500,7 +504,7 @@ export function dataEditor({
         }
         binding(box, key, prop, b.properties?.[key], v => {
           b.properties = {...b.properties, [key]:v}; save(b);
-        }, row, refresh, after, false, !(resolve(s).required || []).includes(key));
+        }, row, refresh, after, false, !(resolve(s).required || []).includes(key), recovery);
       }
     } else if (b.kind === "convert") {
       const choices = [["Parse JSON text", "parse-json"]];
@@ -553,6 +557,7 @@ export function dataEditor({
         refresh,
         after,
         b.to === "json-text",
+        false, recovery,
       );
     } else if (b.kind === "template") {
       const input = field(
@@ -582,6 +587,7 @@ export function dataEditor({
       rpc(base, "bindings", {
         design: doc,
         activity: row.id,
+        recovery,
         schema: { type: "string" },
         after: !!after,
         ...(typeof after === "string" ? { outcome: after } : {}),

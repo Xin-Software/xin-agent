@@ -1,17 +1,41 @@
 {
   "id": "workspace-assistant",
-  "title": "Workspace assistant",
-  "start": "ask",
+  "title": "Workspace Assistant",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "workspace-assistant",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
   "rows": [
     {
-      "id": "ask",
-      "title": "Ask",
-      "kind": "Text input",
-      "text": "What would you like to change?",
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
+          "label": "done",
           "to": "work"
         }
       ]
@@ -20,12 +44,12 @@
       "id": "work",
       "title": "Work",
       "kind": "Agent",
-      "text": "{{input}}",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
-          "to": "$finish"
+          "label": "done",
+          "to": "ret"
         }
       ],
       "tools": [
@@ -44,7 +68,29 @@
       "skills": [
         "development"
       ],
-      "streamResponse": true
+      "streamResponse": true,
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.work.done"
+      }
     }
   ]
 }

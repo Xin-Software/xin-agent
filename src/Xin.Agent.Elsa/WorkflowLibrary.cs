@@ -51,6 +51,24 @@ public sealed class WorkflowLibrary(
     {
         using var scope = scopes.CreateScope();
         await AuthoringExtensions.LoadDescriptors(scope.ServiceProvider, catalog);
+        if (catalog.ShowExamples)
+            foreach (var (name, version) in catalog.Builtins)
+            {
+                var file = Path.Combine(AppContext.BaseDirectory, "Definitions", name + ".json");
+                var text = File.ReadAllText(file);
+                using var document = JsonDocument.Parse(text);
+                if (!document.RootElement.TryGetProperty("rows", out _)) throw new InvalidDataException("Built-in workflows require an editable typed definition.");
+                var design = document.RootElement.Deserialize<WorkflowDesign>(WorkflowDesign.Json)!.PinTypes(catalog);
+                var errors = design.Check(catalog);
+                if (design.Id != name || errors.Length > 0) throw new InvalidDataException($"Invalid built-in {name}: {string.Join("; ", errors)}");
+                var body = design.Native(catalog);
+                using var native = JsonDocument.Parse(body);
+                catalog.BuiltinDefinitions.Add(version, new(name, body, design, Contract(native.RootElement, version)));
+                if (store.RevisionBody(version) is { } previous && previous != body)
+                    throw new InvalidDataException($"Built-in revision {version} changed. Reset development state or restore its original definition.");
+                store.RecordDefinition(new(name, version, body, file), false);
+                await Import(body, version);
+            }
         Directory.CreateDirectory(location.Directory);
         Skills.CheckPath(location.Directory);
         catalog.LoadRevision = LoadRevision;
@@ -108,7 +126,7 @@ public sealed class WorkflowLibrary(
     {
         if (WorkflowDesign.ReadContract(definition) is not { } contract) return null;
         var id = Fields.Text(definition, "definitionId", 64)!;
-        var item = new CallableWorkflow(id, id, version, contract.Description, contract.Input, contract.Output, contract.Grants, contract.Outcomes);
+        var item = new CallableWorkflow(id, id, version, contract.Description, contract.Input, contract.Grants, contract.Outcomes);
         catalog.ValidateCallable(item);
         return item;
     }
@@ -147,11 +165,11 @@ public sealed class WorkflowLibrary(
         if (!WorkflowDesign.Identifier(id)) throw new InvalidDataException("Invalid workflow ID.");
         var root = def.GetProperty("root");
         if (root.GetProperty("type").GetString() != "Elsa.Flowchart")
-            return new(id!, body, null, catalog.UsesSessionModel(root), catalog.Legacy.ValidateLegacy(def), null);
+            throw new InvalidDataException("Only typed workflow definitions are supported. Recreate obsolete development definitions.");
         var graph = WorkflowDesign.Read(def, catalog);
         var errors = graph.Check(catalog);
         if (errors.Length > 0) throw new InvalidDataException(string.Join("\n", errors));
-        return new(id!, body, graph, false, null, Contract(def, version));
+        return new(id!, body, graph, Contract(def, version));
     }
 
     private async Task<Catalog.LoadedWorkflow> Prepare(string body, string version)
@@ -207,7 +225,7 @@ public sealed class WorkflowLibrary(
         try
         {
             var model = draft.Design.Deserialize<WorkflowDesign>(WorkflowDesign.Json);
-            return model != null && model.Check(catalog).Length == 0 && (Hash(model.Native(catalog)) == file.Version || Hash(model.Native(catalog, historicalLiteralTypes: true)) == file.Version);
+            return model != null && model.Check(catalog).Length == 0 && Hash(model.Native(catalog)) == file.Version;
         }
         catch (Exception e) when (DefinitionError(e)) { return false; }
     }
@@ -305,7 +323,7 @@ public sealed class WorkflowLibrary(
 
     private object? Projection(string? version) => catalog.DesignFor(version) is { } g ? g : null;
 
-    private async Task<RunSession> TestSession(WorkflowDesign model, string owner, string? modelProfile, string? workspace)
+    private async Task<RunSession> TestSession(WorkflowDesign model, string owner, string? workspace)
     {
         var body = model.Native(catalog);
         if (Encoding.UTF8.GetByteCount(body) > 32768) throw new ApiError(422, "definition_too_large");
@@ -313,7 +331,7 @@ public sealed class WorkflowLibrary(
         var prepared = await Prepare(body, version);
         store.RecordDefinition(new(model.Id, version, body, Path.Combine(location.Directory, model.Id + ".json")), false);
         Remember(version, prepared, imported: true);
-        return sessions.CreateSession(owner, model.Id, modelProfile, version, workspace);
+        return sessions.CreateSession(owner, model.Id, version, workspace);
     }
 
     public async Task<object> Manage(string action, JsonElement p, string owner)
@@ -324,7 +342,7 @@ public sealed class WorkflowLibrary(
             await Refresh();
             if (action is "bindings" or "contracts")
             {
-                Fields.Object(p, "design", "activity", "schema", "after", "outcome");
+                Fields.Object(p, "design", "activity", "schema", "after", "outcome", "recovery");
                 var graph = p.GetProperty("design").Deserialize<WorkflowDesign>(WorkflowDesign.Json);
                 if (graph?.Data == null || graph.Rows is not { Length: > 0 and <= 64 } || graph.Rows.Any(r => r == null || r.Routes == null) ||
                     graph.Rows.Select(r => r.Id).Distinct().Count() != graph.Rows.Length)
@@ -352,7 +370,10 @@ public sealed class WorkflowLibrary(
                             configuration = descriptor.Configuration,
                             failure = TypedWorkflow.Failure.Document,
                             inferenceSettings = selected.Kind is "Agent" or "Inference" ? TypedWorkflow.Settings.ToDictionary(k => k.Key, k => k.Value.Document) : null,
-                            outcomes = typedWorkflow.DeclaredOutcomes(selected).Select(o => o.Id).Append("failed").Distinct(),
+                            recoveryInput = selected.Kind is not ("Workflow Input" or "Return" or "Parallel" or "Join" or "Merge" or "Race" or "Loop" or "Cancel" or "Wait for settlement") && selected.Right == null
+                                ? typedWorkflow.Input(selected)?.Document : (JsonElement?)null,
+                            operationalContinuationRequired = selected.Kind != "Parallel" && typedWorkflow.DeclaredOutcomes(selected).Length > 1,
+                            outcomes = typedWorkflow.DeclaredOutcomes(selected).Select(o => o.Id).Append("operational").Distinct(),
                             declaredOutcomes = typedWorkflow.DeclaredOutcomes(selected)
                         };
                     }
@@ -366,6 +387,7 @@ public sealed class WorkflowLibrary(
                             foreach (var property in properties.EnumerateObject())
                                 if (source.Property(property.Name) is { } child) Add(name + "." + property.Name, child);
                     }
+                    if (p.TryGetProperty("recovery", out var recovery) && recovery.ValueKind == JsonValueKind.True) Add("error", TypedWorkflow.Failure);
                     var keys = graph.Rows.Select(r => r.Id).ToHashSet();
                     if (graph.Callable != null) Add("input", ValueSchema.Compile(JsonSerializer.SerializeToElement(graph.Callable.Input.Schema())));
                     HashSet<string> available = [];
@@ -406,8 +428,7 @@ public sealed class WorkflowLibrary(
                     tools = catalog.ActiveToolGrants.Where(t => catalog.TryCallable(t, out var target)
                         ? catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version
                         : catalog.Permits(owner, t.StartsWith("command:", StringComparison.Ordinal) ? "command/" + t[8..] : "tool/" + t)),
-                    callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Output, c.Outcomes, inputSchema = c.Input.Schema(), c.Grants }),
-                    callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output?.Schema()),
+                    callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Outcomes, inputSchema = c.Input.Schema(), c.Grants }),
                     resources = catalog.Discover(owner).Select(r => r.Type + "/" + r.Id),
                 };
             if (action == "tool-test-session")
@@ -418,15 +439,19 @@ public sealed class WorkflowLibrary(
                 var block = catalog.Activities.Values.SingleOrDefault(d => d.Configuration?.Any(f => f.ResourceType == "tool") == true)
                     ?? throw new ApiError(422, "tool_activity_unavailable");
                 var field = block.Configuration!.Single(f => f.ResourceType == "tool");
+                var contract = tool.Capabilities as ToolDescriptor ?? throw new ApiError(422, "tool_contract_unavailable");
                 var graph = new WorkflowDesign("tool-test", "Test " + tool.Id, "request",
                 [
-                    new("request", "Tool arguments", "Text input", "Tool arguments", [new("done", "Done", "invoke")]),
-                    new("invoke", tool.Id, block.Kind, "{{input}}", [new("Done", "Done", "$finish")],
-                        Configuration: new() { [field.Name] = JsonSerializer.SerializeToElement(key) })
-                ]);
+                    new("request", "Tool arguments", "Workflow Input", "", [new("done", "Done", "invoke")]),
+                    new("invoke", tool.Id, block.Kind, "", [new("Done", "Done", "ret")],
+                        Configuration: new() { [field.Name] = JsonSerializer.SerializeToElement(key) }, Value: new("reference", Source: "ports.request.done")),
+                    new("ret", "Return", "Return", "", [new("done", "Done", "$finish")],
+                        Value: new("reference", Source: "ports.invoke.Done"), Outcome: "done")
+                ], Callable: new("Test " + tool.Id, new("schema", Contract: contract.InputSchema), [],
+                    [new("done", "Done", contract.OutputSchema)]), Data: new(2, []), Scheduling: "explicit");
                 var issues = graph.Check(catalog);
                 if (issues.Length != 0) throw new ApiError(422, string.Join("\n", issues));
-                return await TestSession(graph, owner, null, Fields.Text(p, "workspaceId", 64));
+                return await TestSession(graph, owner, Fields.Text(p, "workspaceId", 64));
             }
             var id = Id(p);
             var active = catalog.Active.GetValueOrDefault(id);
@@ -436,26 +461,15 @@ public sealed class WorkflowLibrary(
                 p.TryGetProperty("published", out var pv) && pv.ValueKind == JsonValueKind.Null
                     ? null
                     : Fields.Text(p, "published", 100);
-            var legacyBody =
-                active != null && catalog.DesignFor(active) == null ? catalog.Revision(active)?.Body
-                : active == null && catalog.ShowExamples && catalog.Supports(id)
-                    ? File.ReadAllText(
-                        Path.Combine(AppContext.BaseDirectory, "Definitions", id + ".json")
-                    )
-                : null;
             if (action == "get")
                 return new
                 {
                     id,
                     published = active,
                     draft,
-                    design = Projection(active),
+                    design = Projection(active ?? (catalog.ShowExamples ? catalog.Builtins.GetValueOrDefault(id) : null)),
                     models = catalog.Models.Where(m => WorkflowDesign.ModelAllowed(m, id)).Select(m => m.Id).ToArray(),
                     history = store.HistoryVersions(id),
-                    legacyDefinition = legacyBody,
-                    conversion = legacyBody == null ? null : catalog.ConvertDefinition(id, legacyBody),
-                    legacy = active != null && catalog.DesignFor(active) == null
-                        || active == null && catalog.ShowExamples && catalog.Supports(id),
                 };
             if (action == "revision")
             {
@@ -472,7 +486,7 @@ public sealed class WorkflowLibrary(
             {
                 var data = p.GetProperty("design");
                 var previous = draft?.Design.Deserialize<WorkflowDesign>(WorkflowDesign.Json) ?? catalog.DesignFor(active);
-                if ((previous?.Data != null || previous?.LocalTypes != null || previous?.Callable?.Output?.Contract != null ||
+                if ((previous?.Data != null || previous?.LocalTypes != null ||
                     previous?.Callable?.Input?.Contract != null) && Fields.Number(p, "dataVersion", 0) != 2)
                     throw new ApiError(409, "typed_workflow_editor_required");
                 var graph =
@@ -517,7 +531,7 @@ public sealed class WorkflowLibrary(
                 var design =
                     draft?.Design
                     ?? JsonSerializer.SerializeToElement(
-                        Projection(active) ?? throw new ApiError(422, "legacy_read_only"),
+                        Projection(active) ?? throw new ApiError(422, "workflow_projection_unavailable"),
                         WorkflowDesign.Json
                     );
                 if (invalidIds.Contains(id) || diagnostics.ContainsKey(file.Path))
@@ -537,7 +551,7 @@ public sealed class WorkflowLibrary(
                 throw new ApiError(404, "unknown_action");
             if (errors.Length != 0)
                 throw new ApiError(422, string.Join("\n", errors));
-            if (action == "try") return await TestSession(model, owner, Fields.Text(p, "modelProfile", 64), Fields.Text(p, "workspaceId", 64));
+            if (action == "try") return await TestSession(model, owner, Fields.Text(p, "workspaceId", 64));
             var body = model.Native(catalog);
             if (Encoding.UTF8.GetByteCount(body) > 32768)
                 throw new ApiError(422, "definition_too_large");

@@ -323,7 +323,7 @@ func (a *app) action(w http.ResponseWriter, r *http.Request) {
 		if v("typedValue") != "" {
 			args["input"] = M{"value": json.RawMessage(v("typedValue"))}
 		} else if v("prompt") != "" {
-			args["input"] = M{"prompt": v("prompt")}
+			args["input"] = M{"value": v("prompt")}
 		}
 	case "cancel":
 		method = "run/cancel"

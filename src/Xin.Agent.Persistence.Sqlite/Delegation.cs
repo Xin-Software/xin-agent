@@ -114,6 +114,11 @@ public sealed partial class RunStore
         return 0;
     });
 
+    public bool HasDelegatedResult(string run)
+    {
+        lock (writer.Sync) return writer.Scalar("SELECT value FROM external WHERE run=$0", run) is string;
+    }
+
     public string DelegatedResult(string run)
     {
         lock (writer.Sync) return writer.Scalar("SELECT value FROM external WHERE run=$0", run) as string

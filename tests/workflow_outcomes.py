@@ -15,7 +15,7 @@ def literal(value):
 
 
 def child_graph():
-    return dict(id="outcome-child", title="Independent terminal outcomes", start="entry",scheduling="explicit",
+    graph = dict(id="outcome-child", title="Independent terminal outcomes", start="entry",scheduling="explicit",
         data=dict(version=2, variables=[]),
         callable=dict(description="Choose an independently typed outcome", input=dict(type="schema", contract={"type":"string"}),
             outcomes=[dict(id="accepted",label="Accepted",schema={"type":"object","properties":{"accepted":{"type":"boolean"}},"required":["accepted"],"additionalProperties":False}),
@@ -27,6 +27,10 @@ def child_graph():
                 for key,schema,value in [("accepted",{"type":"null"},None),("clarify",{"type":"null"},None),("absent",{"type":"null"},None),("rejected",{"type":"null"},None)]]),
             *[dict(id="return-"+key,title="Return "+key,kind="Return",text="",outcome=key,value=literal(value),routes=[route("done","Done","$finish")])
                 for key,value in [("accepted",{"accepted":True}),("clarify",'[1,2]'),("absent",None),("rejected",{"code":"declined","message":"Application rejected the proposal."})]]])
+
+    graph["rows"][1]["routes"].append(route("operational","Failure or cancellation","op-return"))
+    graph["rows"].append(dict(id="op-return",title="Propagate",kind="Return",text="",routes=[route("done","Done","$finish")]))
+    return graph
 
 
 def parent_graph(api, binding, kind):
@@ -46,6 +50,8 @@ def parent_graph(api, binding, kind):
         call["routes"].append(route(port["id"],port["label"],"ret-"+outcome))
         graph["rows"].append(dict(id="ret-"+outcome,title="Return "+outcome,kind="Return",text="",outcome=outcome,
             value=dict(kind="reference",source="ports.invoke."+port["id"]),routes=[route("done","Done","$finish")]))
+    call["routes"].append(route("operational","Failure or cancellation","op-return"))
+    graph["rows"].append(dict(id="op-return",title="Propagate",kind="Return",text="",routes=[route("done","Done","$finish")]))
     return graph
 
 
@@ -72,7 +78,7 @@ def exercise(state):
         call=direct["rows"][1]
         call.pop("responseSchema")
         call["inferenceSettings"]={"tools":literal([])}
-        direct["callable"]["outcomes"][-1]["schema"]={"type":"string"}
+        next(o for o in direct["callable"]["outcomes"] if o["id"]=="response")["schema"]={"type":"string"}
         publish(api,direct)
         direct_id=api("run/submit",workflow=direct["id"],input={"value":"start"},idempotencyKey="direct")["runId"]
         final=finish(api,direct_id)
@@ -90,10 +96,13 @@ def exercise(state):
         saved=api("workflow/manage/save",id=wrong_path["id"],revision=0,design=wrong_path)
         findings=api("workflow/manage/check",id=wrong_path["id"],revision=saved["revision"])["errors"]
         assert any("not available" in e for e in findings),findings
-        agent=dict(id="outcome-agent",title="Agent receives outcome",start="agent",data=dict(version=2,variables=[],result={"type":"string"}),
-            rows=[dict(id="agent",title="Agent",kind="Agent",text="",tools=[binding],value=literal("original operation"),routes=[route("done","Done","$finish")])])
+        agent=dict(id="outcome-agent",title="Agent receives outcome",start="entry",scheduling="explicit",data=dict(version=2,variables=[]),
+            callable=dict(description="Agent receives an application outcome",input=dict(type="schema",contract={"type":"null"}),outcomes=[dict(id="done",label="Done",schema={"type":"string"})],grants=[]),
+            rows=[row("entry","Workflow Input","",[route("done","Continue","agent")]),
+                dict(id="agent",title="Agent",kind="Agent",text="",tools=[binding],value=literal("original operation"),routes=[route("done","Done","ret")]),
+                dict(id="ret",title="Return",kind="Return",text="",outcome="done",value=dict(kind="reference",source="ports.agent.done"),routes=[route("done","Done","$finish")])])
         publish(api,agent)
-        rid=api("run/submit",workflow=agent["id"],idempotencyKey="agent-recovery")["runId"]
+        rid=api("run/submit",workflow=agent["id"],input={"value":None},idempotencyKey="agent-recovery")["runId"]
         question=waiting(api,rid)
         # A new child revision must not alter the admitted question, outcome or value.
         next(r for r in child["rows"] if r["id"]=="return-clarify")["value"]=literal("changed value")

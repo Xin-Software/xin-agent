@@ -1,0 +1,31 @@
+{
+  "environment": "Linux x64 .NET 11 Debug AI fixture host, fresh SQLite, 50ms readiness/polling, loopback WebSocket; no paired baseline",
+  "startupMs": [
+    937.2957700397819,
+    929.495659947861,
+    929.6760500292294
+  ],
+  "rssAtReadinessKiB": [
+    127712,
+    127780,
+    127784
+  ],
+  "validation": {
+    "samples": 30,
+    "medianMs": 1.597342488821596,
+    "minimumMs": 1.3806400238536298,
+    "maximumMs": 13.669575040694326
+  },
+  "bindingDiscovery": {
+    "samples": 30,
+    "medianMs": 1.921021001180634,
+    "minimumMs": 1.823425991460681,
+    "maximumMs": 3.047925012651831
+  },
+  "constructionWorkflowIncludingPolling": {
+    "samples": 10,
+    "medianMs": 111.20029800804332,
+    "minimumMs": 103.08127000462264,
+    "maximumMs": 158.1553050200455
+  }
+}

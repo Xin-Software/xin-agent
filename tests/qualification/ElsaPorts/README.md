@@ -2,13 +2,13 @@
 
 Isolated behavioural probes for the installed Elsa 3.11.0 packages. These fixtures investigate native semantics and intentionally include cases that Xin should reject during publication. They are separate from production execution code and are not wired into the release qualification suite.
 
-Run from the repository root with the .NET 10 SDK and Python 3.
+Run from the repository root with the .NET 11 SDK pinned by global.json and Python 3.
 
 ```sh
 python3 tests/qualification/ElsaPorts/run.py
 ```
 
-The runner builds the fixture, uses fresh temporary SQLite databases, and runs each mode in seven separate processes for each of two bookmark completion orders. It checks 40 scenarios per mode/order combination and retains observations.jsonl and the databases in the printed temporary directory. A nonzero exit indicates a build, execution or assertion failure.
+The runner builds the fixture, uses fresh temporary SQLite databases, and runs each mode in seven separate processes for each of two bookmark completion orders. It checks 41 scenarios per mode/order combination and retains observations.jsonl and the databases in the printed temporary directory. A nonzero exit indicates a build, execution or assertion failure.
 
 The native Event activities model durable waits. They do not exercise Xin human-interaction authority or UI. Host shutdown between steps is orderly. The fixture leaves Flowchart.UseTokenFlow at its package default of false and selects execution mode through DI options.
 
@@ -17,3 +17,5 @@ See [the investigation report](../../../docs/elsa-port-investigation.md) for obs
 The extended probes use native FlowFork and FlowDecision with Stream, Cascade, Merge, Converge and Race metadata. They include nested conditional parallelism, unrelated waits and fresh Flowchart bodies inside native For iterations. ScopeProbe exercises the actual Xin RunStore scope implementation separately from Elsa scheduling, including its current repeated-visit intersection limitation.
 
 The targeted cancellation scenario cancels one native context twice after restart and checks bookmark removal, unrelated/later work and the unchanged CLR token. PresenceProbe checks that native declaration alone cannot distinguish unassigned from explicitly null. These are bounded native API probes, not the proposed durable source/subscription implementation.
+
+The operational completion experiment publishes an internal Cancelled value, completes normally, waits at native strict Join and consumes the persisted value after restart. It verifies token completion and consumer bypass, not interruption of a running external operation.

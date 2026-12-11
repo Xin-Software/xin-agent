@@ -1,30 +1,132 @@
 {
-  "id": "xin-choice-v1",
-  "definitionId": "choice",
-  "name": "Wait for choice",
-  "version": 1,
-  "root": {
-    "type": "Elsa.Sequence",
-    "version": 1,
-    "id": "confirm-sequence",
-    "activities": [
-      {
-        "type": "Elsa.Event",
-        "version": 1,
-        "id": "choice",
-        "eventName": {
-          "typeName": "String",
-          "expression": {
-            "type": "Literal",
-            "value": "xin.choice"
-          }
-        }
-      },
-      {
-        "type": "Xin.Echo",
-        "version": 1,
-        "id": "confirm-result"
+  "id": "choice",
+  "title": "Choice",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Choice",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
       }
-    ]
-  }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Workflow Input",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "operation"
+        }
+      ]
+    },
+    {
+      "id": "operation",
+      "title": "Choice",
+      "kind": "Choice",
+      "text": "",
+      "routes": [
+        {
+          "id": "first",
+          "label": "First",
+          "to": "ret-first",
+          "output": {
+            "schema": {
+              "type": "string"
+            },
+            "value": "first"
+          }
+        },
+        {
+          "id": "second",
+          "label": "Second",
+          "to": "ret-second",
+          "output": {
+            "schema": {
+              "type": "string"
+            },
+            "value": "second"
+          }
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "op-return"
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    },
+    {
+      "id": "ret-first",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.first"
+      }
+    },
+    {
+      "id": "ret-second",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.second"
+      }
+    },
+    {
+      "id": "op-return",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ]
 }

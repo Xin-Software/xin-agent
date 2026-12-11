@@ -10,11 +10,11 @@ public sealed class InvocationTests : IDisposable
     private readonly CallableWorkflow target = new(
         "copy",
         "echo",
-        "xin-echo-v1",
+        "xin-echo-v2",
         "Copy a string",
-        new("string"),
-        new("string"),
-        ["tool/service_name", "workflow/copy"]
+        new("schema", Contract: System.Text.Json.JsonSerializer.SerializeToElement(new { type = "string" })),
+        ["tool/service_name", "workflow/copy"],
+        [new("done", "Done", System.Text.Json.JsonSerializer.SerializeToElement(new { type = "string" }))]
     );
     private readonly RunStore store;
     private readonly Run parent;
@@ -28,7 +28,7 @@ public sealed class InvocationTests : IDisposable
             new ExecutionLimits(Calls: 2),
             catalog: catalog
         );
-        store.Admit("owner", new("echo", "xin-echo-v1", "root", "root", null, "root"));
+        store.Admit("owner", new("echo", "xin-echo-v2", "root", "root", null, "root"));
         parent = store.Next()!.Value.Run;
     }
 
@@ -79,7 +79,7 @@ public sealed class InvocationTests : IDisposable
     [Fact]
     public void AdmissionIsAtomicIdempotentAndWaitsForTheExactBookmark()
     {
-        WorkflowCall[] batch = [new("a", target.Binding, "a"), new("b", target.Binding, "b")];
+        WorkflowCall[] batch = [new("a", target.Binding, "\"a\""), new("b", target.Binding, "\"b\"")];
         Assert.Throws<InvalidOperationException>(() =>
             store.BeginCalls(
                 parent.RunId,
@@ -99,7 +99,7 @@ public sealed class InvocationTests : IDisposable
                 parent.RunId,
                 "visit",
                 "bookmark",
-                [new("a", target.Binding, "different")]
+                [new("a", target.Binding, "\"different\"")]
             )
         );
         Assert.Throws<ApiError>(() => store.Children("other", parent.RunId));
@@ -119,9 +119,11 @@ public sealed class InvocationTests : IDisposable
         Assert.Throws<InvalidOperationException>(() =>
             store.DemandResource(first.RunId, "tool", "read_file")
         );
-        store.Observe(first, "completed", "one");
+        store.SetReply(first.RunId, "ret", "done");
+        store.Observe(first, "completed", "\"one\"");
         Assert.False(store.Ready(parent.RunId, "visit"));
-        store.Observe(second, "completed", "two");
+        store.SetReply(second.RunId, "ret", "done");
+        store.Observe(second, "completed", "\"two\"");
         Assert.True(store.Ready(parent.RunId, "visit"));
         Assert.Equal(2, store.Consume(parent.RunId, "visit").Count);
         Assert.Throws<InvalidOperationException>(() => store.Consume(parent.RunId, "visit"));
@@ -140,12 +142,13 @@ public sealed class InvocationTests : IDisposable
     public void ReturnSettlementDistinguishesTerminalChildrenFromUnresolvedEffects(string state, bool unsettled)
     {
         Assert.False(store.HasUnsettledChildren(parent.RunId));
-        store.BeginCalls(parent.RunId, "visit", "bookmark", [new("direct", target.Binding, "value")]);
+        store.BeginCalls(parent.RunId, "visit", "bookmark", [new("direct", target.Binding, "\"value\"")]);
         Assert.True(store.HasUnsettledChildren(parent.RunId));
         store.WaitQuestions(parent, ["visit"]);
         var child = store.Next()!.Value.Run;
         Assert.True(store.HasUnsettledChildren(parent.RunId));
-        store.Observe(child, state, state == "completed" ? "value" : null);
+        if (state == "completed") store.SetReply(child.RunId, "ret", "done");
+        store.Observe(child, state, state == "completed" ? "\"value\"" : null);
         Assert.Equal(unsettled, store.HasUnsettledChildren(parent.RunId));
         Assert.False(store.HasUnsettledChildren(child.RunId));
     }
@@ -160,7 +163,7 @@ public sealed class InvocationTests : IDisposable
                 current.RunId,
                 "visit",
                 "mark",
-                [new("direct", target.Binding, "input")]
+                [new("direct", target.Binding, "\"input\"")]
             );
             store.WaitQuestions(current, ["visit"]);
             current = store.Next()!.Value.Run;
@@ -170,7 +173,7 @@ public sealed class InvocationTests : IDisposable
                 current.RunId,
                 "visit",
                 "mark",
-                [new("direct", target.Binding, "input")]
+                [new("direct", target.Binding, "\"input\"")]
             )
         );
         Assert.Empty(store.Children("owner", current.RunId));
@@ -181,7 +184,7 @@ public sealed class InvocationTests : IDisposable
                 current.RunId,
                 "late",
                 "mark",
-                [new("direct", target.Binding, "input")]
+                [new("direct", target.Binding, "\"input\"")]
             )
         );
     }

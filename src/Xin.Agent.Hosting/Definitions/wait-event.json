@@ -1,30 +1,79 @@
 {
-  "id": "xin-wait-event-v1",
-  "definitionId": "wait-event",
-  "name": "Wait for wait-event",
-  "version": 1,
-  "root": {
-    "type": "Elsa.Sequence",
-    "version": 1,
-    "id": "confirm-sequence",
-    "activities": [
-      {
-        "type": "Elsa.Event",
-        "version": 1,
-        "id": "wait-event",
-        "eventName": {
-          "typeName": "String",
-          "expression": {
-            "type": "Literal",
-            "value": "xin.wait-event"
-          }
-        }
-      },
-      {
-        "type": "Xin.Echo",
-        "version": 1,
-        "id": "confirm-result"
+  "id": "wait-event",
+  "title": "wait-event",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "wait-event",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "null"
       }
-    ]
-  }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Workflow Input",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "operation"
+        }
+      ]
+    },
+    {
+      "id": "operation",
+      "title": "Wait for event",
+      "kind": "Wait for event",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "value": {
+        "kind": "literal",
+        "value": null
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.done"
+      }
+    }
+  ]
 }

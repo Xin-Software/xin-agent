@@ -10,7 +10,7 @@ public sealed record WorkflowVariable(string Name, string Scope, JsonElement Sch
     internal string Key => (Scope == "session" ? "vars.session." : "vars.") + Name;
 }
 
-public sealed record WorkflowData(int Version, WorkflowVariable[] Variables, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement Result = default)
+public sealed record WorkflowData(int Version, WorkflowVariable[] Variables)
 {
     internal WorkflowData Pin(IReadOnlyDictionary<string, JsonElement> definitions)
     {
@@ -25,7 +25,7 @@ public sealed record WorkflowData(int Version, WorkflowVariable[] Variables, [pr
             if (v.InitialValue.ValueKind != JsonValueKind.Undefined) schema.Validate(v.InitialValue, v.Key);
             return v with { Schema = schema.Document };
         }).ToArray();
-        return this with { Variables = variables, Result = Result.ValueKind == JsonValueKind.Undefined ? default : ValueSchema.Compile(Result, definitions).Document };
+        return this with { Variables = variables };
     }
 }
 
@@ -118,19 +118,57 @@ public sealed record ValueBinding(string Kind,
 
     private static ValueSchema PrimitiveInput(string type) => ValueSchema.Compile(Schema(type));
 
-    internal JsonElement Resolve(Func<string, JsonElement> reference) => Kind switch
+    internal JsonElement Resolve(Func<string, JsonElement> reference) =>
+        ResolveOperational(key => new Successful<JsonElement>(reference(key))) switch
+        {
+            Successful<JsonElement> success => success.Value,
+            _ => throw new InvalidOperationException("A successful-only adapter received an operational case.")
+        };
+
+    internal OperationalValue<JsonElement> ResolveOperational(Func<string, OperationalValue<JsonElement>> reference)
     {
-        "has" or "require" or "coalesce" or "safe" or "optional" => ReadProperty(reference),
-        "literal" => Value,
-        "reference" => reference(Source!),
-        "array" => JsonSerializer.SerializeToElement(Items!.Select(item => item.Resolve(reference)).Where(value => value.ValueKind != JsonValueKind.Undefined).ToArray()),
-        "object" => JsonSerializer.SerializeToElement(Properties!.Select(p => (p.Key, Value: p.Value.Resolve(reference))).Where(p => p.Value.ValueKind != JsonValueKind.Undefined).ToDictionary(p => p.Key, p => p.Value)),
-        "template" => RenderTemplate(reference),
-        "convert" when To == "json-text" => JsonSerializer.SerializeToElement(From!.Resolve(reference).GetRawText()),
-        "convert" when To == "parse-json" => ParseText(From!.Resolve(reference)),
-        "convert" => ConvertNumber(From!.Resolve(reference)),
-        _ => throw new InvalidDataException("Unsupported binding.")
-    };
+        OperationalValue<JsonElement> Success(JsonElement value) => new Successful<JsonElement>(value);
+        OperationalValue<JsonElement> Combine(IEnumerable<KeyValuePair<string, OperationalValue<JsonElement>>> inputs,
+            Func<IReadOnlyDictionary<string, JsonElement>, JsonElement> construct)
+        {
+            // Undefined successful values represent explicit optional omission within a binding.
+            var resolved = FunctionalInputs.Resolve(inputs.Select(p => new OperationalInput(p.Key, false,
+                p.Value is Successful<JsonElement> success && success.Value.ValueKind == JsonValueKind.Undefined ? (OperationalValue<JsonElement>?)null : p.Value)));
+            return FunctionalBinding.Map<IReadOnlyDictionary<string, JsonElement>, JsonElement>(resolved.Value, values => Success(construct(values)));
+        }
+        switch (Kind)
+        {
+            case "literal": return Success(Value);
+            case "reference": return reference(Source!);
+            case "object":
+                return Combine(Properties!.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p =>
+                    new KeyValuePair<string, OperationalValue<JsonElement>>(p.Key, p.Value.ResolveOperational(reference))),
+                    values => JsonSerializer.SerializeToElement(values));
+            case "array":
+                return Combine(Items!.Select((item, index) => new KeyValuePair<string, OperationalValue<JsonElement>>(
+                    index.ToString("D3", System.Globalization.CultureInfo.InvariantCulture), item.ResolveOperational(reference))),
+                    values => JsonSerializer.SerializeToElement(values.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Value).ToArray()));
+            case "template":
+                return Combine(Sources().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(key =>
+                    new KeyValuePair<string, OperationalValue<JsonElement>>(key, reference(key))), values => RenderTemplate(key => values[key]));
+            case "convert":
+                return FunctionalBinding.Map<JsonElement, JsonElement>(From!.ResolveOperational(reference), value => Success(To switch
+                {
+                    "json-text" => JsonSerializer.SerializeToElement(value.GetRawText()),
+                    "parse-json" => ParseText(value),
+                    _ => ConvertNumber(value)
+                }));
+            case "has" or "require" or "coalesce" or "safe" or "optional":
+                return FunctionalBinding.Map<JsonElement, JsonElement>(reference(Source!), parent =>
+                {
+                    if (Kind == "coalesce" && !(parent.ValueKind == JsonValueKind.Object &&
+                        parent.TryGetProperty(Property!, out var field) && field.ValueKind != JsonValueKind.Null))
+                        return Fallback!.ResolveOperational(reference);
+                    return Success(ReadProperty(_ => parent));
+                });
+            default: throw new InvalidDataException("Unsupported binding.");
+        }
+    }
 
     private JsonElement ReadProperty(Func<string, JsonElement> reference)
     {
@@ -248,7 +286,7 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         // Resolve only effective assignments; persist this result once per activity occurrence.
         var trusted = (row.Tools ?? []).Where(key => row.ArgumentsFor(key) is { Count: > 0 }).ToDictionary(key => key,
             key => row.ArgumentsFor(key)!.ToDictionary(p => p.Key, p => new ValueBinding("literal", Resolve(p.Value, values))));
-        return row with { BoundArguments = null, ToolArguments = trusted.Count == 0 ? null : trusted };
+        return row with { ToolArguments = trusted.Count == 0 ? null : trusted };
     }
 
     private static ValueSchema Range(string type, int minimum, int maximum) =>
@@ -275,31 +313,34 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
     internal static string PortKey(WorkflowRow row, string outcome) => $"ports.{row.Id}.{outcome}";
 
     internal bool ProjectsCallableOutcomes(WorkflowRow row) =>
-        row.Kind == "Inference" && row.ToolAssignmentIds != null ||
+        row.Kind == "Inference" ||
         row.Kind is "Call workflow" or "Loop" && row.Tools is [var key] && catalog.TryCallable(key, out var target) && target.Outcomes != null;
 
     internal bool IndependentOutputs(WorkflowRow row) => row.Kind is "Choice" or "Race" || ProjectsCallableOutcomes(row);
 
+    internal bool OperationalReturn(WorkflowRow row) => row.Kind == "Return" && graph.Callable?.Outcomes != null && row.Outcome == null;
+
     internal WorkflowOutcome[] DeclaredOutcomes(WorkflowRow row)
     {
+        if (OperationalReturn(row)) return [];
         if (row.Kind == "Race") { CheckRaceDependencies(row, []); return RaceInputs(row).Select(p => new WorkflowOutcome(WorkflowOutcome.PortId(row.Id, p.Row.Id), p.Row.Title, Output(p.Row, p.Route.Id).Document)).ToArray(); }
         if (row.Kind is "Call workflow" or "Loop" && row.Tools is [var key] && catalog.TryCallable(key, out var target) && target.Outcomes != null)
             return target.Outcomes.Where(o => row.Kind != "Loop" || o.Id != row.RepeatOutcome).Select(o => o with { Id = WorkflowOutcome.PortId(row.Id, o.Id) }).ToArray();
-        if (row.Kind == "Inference" && row.ToolAssignmentIds != null)
+        if (row.Kind == "Inference")
         {
             var outcomes = new List<WorkflowOutcome> { new("response", "Response", Response(row).Document) };
             foreach (var binding in row.Tools ?? [])
             {
                 if (!catalog.TryCallable(binding, out var callable)) continue;
-                if (!row.ToolAssignmentIds.TryGetValue(binding, out var assignment) || !WorkflowDesign.Identifier(assignment))
+                if (row.ToolAssignmentIds?.GetValueOrDefault(binding) is not { } assignment || !WorkflowDesign.Identifier(assignment))
                     throw new InvalidDataException("Assign a stable ID to each configured callable.");
-                var terminal = callable.Outcomes ?? [new WorkflowOutcome("done", "Done", JsonSerializer.SerializeToElement(callable.Output!.Schema()))];
+                var terminal = callable.Outcomes ?? throw new InvalidDataException("Declare callable terminal outcomes.");
                 outcomes.AddRange(terminal.Select(o => new WorkflowOutcome(WorkflowOutcome.PortId(assignment, o.Id), callable.Name + " · " + o.Label, o.Schema)));
             }
             if (outcomes.Select(o => o.Id).Distinct().Count() != outcomes.Count) throw new InvalidDataException("Duplicate callable output port.");
             return outcomes.ToArray();
         }
-        return row.Routes.Where(r => r.Id != "failed").Select(r => new WorkflowOutcome(r.Id, r.Label, Output(row, r.Id).Document)).ToArray();
+        return row.Routes.Where(r => r.Id is not ("failed" or "operational")).Select(r => new WorkflowOutcome(r.Id, r.Label, Output(row, r.Id).Document)).ToArray();
     }
 
     private void CheckRaceDependencies(WorkflowRow row, HashSet<string> path)
@@ -333,10 +374,9 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         return bits[3] < 0 ? -units : units;
     }
 
-    internal ValueSchema ReturnContract(WorkflowRow row) => graph.Callable?.Outcomes is { } outcomes
-        ? ValueSchema.Compile(outcomes.SingleOrDefault(o => o.Id == row.Outcome)?.Schema ?? throw new InvalidDataException("Select a declared terminal outcome for Return."))
-        : row.Outcome is null or "done" ? ValueSchema.Compile(graph.Callable?.Output?.Contract ?? graph.Data!.Result)
-        : throw new InvalidDataException("Unknown terminal outcome.");
+    internal ValueSchema ReturnContract(WorkflowRow row) => ValueSchema.Compile(
+        graph.Callable?.Outcomes?.SingleOrDefault(o => o.Id == row.Outcome)?.Schema
+        ?? throw new InvalidDataException("Select a declared terminal outcome for Return."));
 
     internal ValueSchema Output(WorkflowRow row, string outcome)
     {
@@ -372,13 +412,11 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
     {
         if (row.Kind == "Race" || ProjectsCallableOutcomes(row)) throw new InvalidDataException("Select a callable outcome port, not the whole activity.");
         if (catalog.SelectedTool(row) is { } tool) return ValueSchema.Compile(tool.OutputSchema);
-        if (row.Kind is "Call workflow" or "Loop" && row.Tools is [var key] && catalog.TryCallable(key, out var target))
-            return ValueSchema.Compile(JsonSerializer.SerializeToElement(target.Output!.Schema()));
         if (catalog.Activities.GetValueOrDefault(row.Kind)?.OutputSchema is { } result) return ValueSchema.Compile(result);
         return row.Kind switch
         {
             "Workflow Input" => ValueSchema.Compile(graph.Callable?.Input.Contract ?? throw new InvalidDataException("Declare the workflow input contract.")),
-            "Return" => ReturnContract(row),
+            "Return" => OperationalReturn(row) ? Primitive("null") : ReturnContract(row),
             "Set variable" => ValueSchema.Compile(Variable(row).Schema),
             "Condition" or "Confirmation" => Primitive("boolean"),
             "Parallel" or "Merge" or "Join" or "Cancel" or "Wait for settlement" => Primitive("null"),
@@ -395,6 +433,7 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
     private (string Key, ValueSchema Schema, string[] Path) Source(string source)
     {
         var parts = source.Split('.');
+        if (source == "error" || source.StartsWith("error.", StringComparison.Ordinal)) return ("error", Failure, parts[1..]);
         if (parts[0] == "ports")
         {
             if (parts.Length < 3) throw new InvalidDataException("Select an activity and output port.");
@@ -428,19 +467,26 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
     internal JsonElement Resolve(ValueBinding binding, Dictionary<string, string> values) => binding.Resolve(source =>
     {
         var (key, schema, path) = Source(source);
-        var storageKey = key;
-        if (!values.ContainsKey("$native") && !values.ContainsKey(key) && key.StartsWith("ports.", StringComparison.Ordinal))
-        {
-            var parts = key.Split('.');
-            var owner = graph.Rows.Single(r => r.Id == parts[1]);
-            // Port addresses are views of the one authoritative value, not copied state.
-            storageKey = parts[2] == "failed" ? "failure." + owner.Id : owner.Id;
-        }
-        if (!values.TryGetValue(storageKey, out var serialized)) throw new InvalidDataException($"Uninitialised {key}.");
+        if (!values.TryGetValue(key, out var serialized)) throw new InvalidDataException($"Uninitialised {key}.");
         var value = JsonSerializer.Deserialize<JsonElement>(serialized);
         schema.Validate(value, key);
         foreach (var part in path) value = value.GetProperty(part);
         return value;
+    });
+
+    internal OperationalValue<JsonElement> ResolveOperational(ValueBinding binding,
+        IReadOnlyDictionary<string, OperationalValue<JsonElement>> values,
+        Action<string, OperationalValue<JsonElement>>? observe = null) => binding.ResolveOperational(source =>
+    {
+        var (key, schema, path) = Source(source);
+        if (!values.TryGetValue(key, out var value)) throw new InvalidDataException($"Uninitialised {key}.");
+        if (value is OperationalFailure or OperationalCancelled) observe?.Invoke(source, value);
+        return FunctionalBinding.Map<JsonElement, JsonElement>(value, success =>
+        {
+            schema.Validate(success, key);
+            foreach (var part in path) success = success.GetProperty(part);
+            return new Successful<JsonElement>(success);
+        });
     });
 
     internal void Check(WorkflowRow row, HashSet<string> available)
@@ -448,9 +494,22 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         ValueSchema Binding(string key)
         {
             var (id, schema, path) = Source(key);
-            if (id != "input" && !available.Contains(id)) throw new InvalidDataException($"{key} is not available on every incoming route.");
+            if (id != "input" && !available.Contains(id) && !(available.Contains("$operational") && row.RecoveryInput == null)) throw new InvalidDataException($"{key} is not available on every incoming route.");
             foreach (var part in path) schema = schema.Property(part) ?? throw new InvalidDataException($"Property {key} is missing or optional.");
             return schema;
+        }
+        if (OperationalReturn(row) && (!available.Contains("$operational") || row.Value != null))
+            throw new InvalidDataException("Return without an application outcome requires a guaranteed operational continuation and no value binding.");
+        if (graph.UsesExplicitScheduling && row.Routes.Any(r => r.Id == "failed"))
+            throw new InvalidDataException("Use an operational continuation and explicit recovery input instead of historical failed routes.");
+        if (graph.UsesExplicitScheduling && row.Kind != "Parallel" &&
+            DeclaredOutcomes(row).Length > 1 && !row.Routes.Any(r => r.Id == "operational"))
+            throw new InvalidDataException("Connect an explicit operational continuation for failure and cancellation; application outcomes are mutually exclusive.");
+        if (row.RecoveryInput != null)
+        {
+            if (row.Kind is "Workflow Input" or "Return" or "Parallel" or "Join" or "Merge" or "Race" or "Loop" or "Cancel" or "Wait for settlement" || row.Right != null)
+                throw new InvalidDataException("Recovery input requires an ordinary single-input operation.");
+            row.RecoveryInput.Check(Input(row) ?? Primitive("string"), key => key == "error" || key.StartsWith("error.", StringComparison.Ordinal) ? SourceSchema(key) : Binding(key), row.Id + ".recoveryInput");
         }
         foreach (var key in row.Tools ?? [])
             if (row.ToolRevisions?.GetValueOrDefault(key) != catalog.ToolRevision(key)) throw new InvalidDataException("Tool revision changed.");
@@ -462,11 +521,9 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         if (row.ToolAssignmentIds != null && (row.Kind != "Inference" || row.ToolAssignmentIds.Values.Distinct().Count() != row.ToolAssignmentIds.Count ||
             row.ToolAssignmentIds.Any(p => !(row.Tools ?? []).Contains(p.Key) || !WorkflowDesign.Identifier(p.Value) || !catalog.TryCallable(p.Key, out _))))
             throw new InvalidDataException("Callable assignment IDs must uniquely identify configured workflows.");
-        if (graph.Callable?.Outcomes == null && graph.Data!.Result.ValueKind == JsonValueKind.Undefined)
-            throw new InvalidDataException("Declare the workflow result contract.");
         foreach (var route in row.Routes)
         {
-            if (row.Kind == "Choice" && route.Id != "failed")
+            if (row.Kind == "Choice" && route.Id is not ("failed" or "operational"))
             {
                 var port = route.Output ?? throw new InvalidDataException("Declare a type and literal value for each Choice option.");
                 Output(row, route.Id).Validate(port.Value, row.Id + "." + route.Id);
@@ -475,8 +532,6 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         }
         if (new[] { row.Provider, row.Model, row.ReasoningEffort }.Any(s => s != null && WorkflowDesign.Binding.IsMatch(s)))
             throw new InvalidDataException("Use an inferenceSettings binding for a dynamic provider, model or reasoning effort.");
-        if (row.BoundArguments != null && (row.Tools is not [_] || row.ToolArguments != null))
-            throw new InvalidDataException("Legacy boundArguments requires one tool. Use toolArguments for per-tool bindings.");
         if (row.ToolArguments != null && row.ToolArguments.Any(pair => pair.Value == null || !(row.Tools ?? []).Contains(pair.Key)))
             throw new InvalidDataException("Bound arguments must identify a configured tool revision.");
         foreach (var tool in row.Tools ?? [])
@@ -484,8 +539,6 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
             catalog.TryCallable(tool, out var callable);
             if (row.Kind == "Inference" && callable?.Outcomes != null && row.ToolAssignmentIds == null)
                 throw new InvalidDataException("Assign callable outcome ports for this Inference activity.");
-            if (row.Kind == "Inference" && row.ToolAssignmentIds == null && callable != null && !ValueSchema.Compile(JsonSerializer.SerializeToElement(callable.Output!.Schema())).AssignableTo(output!))
-                throw new InvalidDataException($"Callable {callable.Name} output is incompatible with the Inference response contract.");
             if (row.ArgumentsFor(tool) is not { } bound) continue;
             if (row.Kind is not ("Agent" or "Inference") || callable == null || !callable.Input.ObjectParameters())
                 throw new InvalidDataException("Workflow-bound arguments require a callable object contract.");
@@ -529,7 +582,7 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         if (WorkflowDesign.Human(row.Kind) && row.Value != null && row.Text != "")
             throw new InvalidDataException("Choose one prompt source.");
         if (row.ResponseSchema != null && row.Kind is not ("Agent" or "Inference" or "Text input" or "Construct Object" or "Construct Array" or "Convert" or "Fallback") || row.Schema != null ||
-            row.Text.Length > 0 && !WorkflowDesign.Human(row.Kind) || row.Operand != null || row.Routes.Any(r => r.Value != null && !(r.Value == "" && r.To == "$finish" && graph.Rows.Any(n => n.Kind == "Parallel"))))
+            row.Text.Length > 0 && !WorkflowDesign.Human(row.Kind) || row.Operand != null)
             throw new InvalidDataException("Choose typed inputs and routes for this workflow.");
         if (row.Kind is "Construct Object" or "Construct Array" or "Convert" or "Fallback" or "Format text")
         {
@@ -561,21 +614,13 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
             else if (input != null) (row.Value ?? throw new InvalidDataException("Missing activity input.")).Check(input, Binding, "input");
             else if (row.Value != null) throw new InvalidDataException("Unexpected activity input.");
         }
-        var before = available;
-        foreach (var route in row.Routes)
-        {
-            available = OnOutcome(row, route.Id, before);
-            if (route.To != "$finish") { if (route.Return != null) throw new InvalidDataException("Unexpected return binding."); continue; }
-            if (route.Value == "" && route.Return == null) continue;
-            var result = row.Kind == "Return" ? ReturnContract(row) : ValueSchema.Compile(graph.Data!.Result);
-            if (route.Return != null) route.Return.Check(result, Binding, "return");
-            else if (!Output(row, route.Id).AssignableTo(result)) throw new InvalidDataException("Terminal output is incompatible with the workflow result.");
-        }
     }
 
     internal static HashSet<string> OnOutcome(WorkflowRow row, string outcome, HashSet<string> before)
     {
         var next = before.ToHashSet();
+        if (outcome == "operational") { next.Add("$operational"); return next; }
+        if (row.RecoveryInput != null) next.Remove("$operational");
         foreach (var route in row.Routes) next.Remove(PortKey(row, route.Id));
         next.Add(PortKey(row, outcome));
         var failure = "failure." + row.Id;
@@ -583,7 +628,7 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         else
         {
             next.Remove(failure);
-            if (row.Kind is not ("Choice" or "Race") && !(row.Kind == "Inference" && row.ToolAssignmentIds != null)) next.Add(row.Id);
+            if (row.Kind is not ("Choice" or "Race") && !(row.Kind == "Inference")) next.Add(row.Id);
             else next.Remove(row.Id);
             if (row.Kind == "Set variable") next.Add(row.VariableKey());
         }
@@ -592,6 +637,7 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
 
     internal ValueSchema? Input(WorkflowRow row)
     {
+        if (OperationalReturn(row)) return null;
         if (catalog.SelectedTool(row) is { } tool) return ValueSchema.Compile(tool.InputSchema);
         if (row.Kind is "Call workflow" or "Loop" && row.Tools is [var key] && catalog.TryCallable(key, out var target))
             return ValueSchema.Compile(JsonSerializer.SerializeToElement(target.Input.Schema()));

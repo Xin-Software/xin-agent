@@ -25,7 +25,6 @@ public static class WorkflowActivities
         module.AddWorkflowActivity<FormatTextBlock>(new("Format text", [], ["done"], ["values"], ["result"]));
         module.AddWorkflowActivity<ConvertValueBlock>(new("Convert", [], ["done"], ["value"], ["result"]));
         module.AddWorkflowActivity<FallbackBlock>(new("Fallback", [], ["done"], ["value"], ["result"]));
-        module.AddWorkflowActivity<CoalesceBlock>(new("Coalesce", ["text"], ["done"], ["values"], ["result"]));
         module.AddWorkflowActivity<LoopBlock>(new("Loop", ["tools"], [], ["initial state"], ["result"], DynamicExits: true));
         module.AddActivity<LoopIterationBlock>();
         module.AddActivity<Elsa.Workflows.Activities.While>();
@@ -49,61 +48,14 @@ public sealed class ChoiceInput : WorkflowBlock;
 public sealed class ConfirmationInput : WorkflowBlock;
 
 [Activity("Xin")]
-public sealed class ConditionBlock : WorkflowBlock
-{
-    protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
-        Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(Compare(row, expand));
-
-    internal static (string, string[]) Compare(WorkflowRow row, Func<string, string> expand)
-    {
-        var left = expand(row.Text);
-        var right = expand(row.Operand ?? "");
-        var matches = row.Op switch
-        {
-            "equals" => left == right,
-            "greater" => Number(left) > Number(right),
-            _ => Number(left) >= Number(right)
-        };
-        var outcome = matches ? "true" : "false";
-        return (outcome, [outcome]);
-    }
-}
+public sealed class ConditionBlock : WorkflowBlock;
 
 [Activity("Xin")]
-public sealed class SetVariableBlock : WorkflowBlock
-{
-    protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
-        Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(Assign(context, row, values, expand));
+public sealed class SetVariableBlock : WorkflowBlock;
 
-    internal static (string, string[]) Assign(ActivityExecutionContext context, WorkflowRow row,
-        Dictionary<string, string> values, Func<string, string> expand)
-    {
-        var key = "vars." + row.Variable;
-        var output = expand(row.Text);
-        if (row.VariableScope == "session")
-        {
-            var staged = context.GetRequiredService<IBlockState>().AssignSessionVariable(context.ExecutionRunId(), context.Id, row.Variable!, output, row.Op == "add");
-            return (staged, ["done"]);
-        }
-        if (row.Op == "add") output = (Number(values.GetValueOrDefault(key, "0")) + Number(output)).ToString(CultureInfo.InvariantCulture);
-        context.GetRequiredService<IBlockState>().PutBlockValue(context.ExecutionRunId(), key, output);
-        return (output, ["done"]);
-    }
-}
 
 [Activity("Xin")]
-public sealed class CoalesceBlock : ModuleActivity
-{
-    public override ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input) =>
-        ValueTask.FromResult((input, "done"));
-}
-
-[Activity("Xin")]
-public sealed class ParallelBlock : WorkflowBlock
-{
-    protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
-        Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(("", WorkflowDesign.Ports(row)));
-}
+public sealed class ParallelBlock : WorkflowBlock;
 
 [Activity("Xin")]
 public sealed class WorkflowInputBlock : WorkflowBlock;
@@ -114,20 +66,11 @@ public sealed class ReturnBlock : WorkflowBlock;
 
 // Scheduling is performed by Elsa's pinned merge metadata before these activities execute.
 [Activity("Xin")]
-public sealed class MergeBlock : WorkflowBlock
-{
-    protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
-        Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(("null", new[] { "done" }));
-}
+public sealed class MergeBlock : WorkflowBlock;
 
 [Activity("Xin")]
-public sealed class JoinBlock : WorkflowBlock
-{
-    protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
-        Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(("null", new[] { "done" }));
-}
+public sealed class JoinBlock : WorkflowBlock;
 
-// These activities consume already-available data; only Elsa execution connections activate them.
 [Activity("Xin")]
 public sealed class ConstructObjectBlock : WorkflowBlock;
 [Activity("Xin")]

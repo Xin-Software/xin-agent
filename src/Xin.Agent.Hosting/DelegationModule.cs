@@ -28,9 +28,9 @@ public sealed class DelegationModule : IXinModule, IConfigurableModule, IHttpMod
         {
             endpoint = new Delegation(path, catalog.Secrets, config);
             catalog.AddResource(new("endpoint", "delegation", 1, endpoint.Revision, "Configured task service"));
-            catalog.Register("delegate", "xin-delegate-v1");
+            catalog.Register("delegate", "xin-delegate-v2");
             services.AddSingleton(_ => endpoint);
-            services.AddSingleton(sp => new ResumeInput("delegate", sp.GetRequiredService<RunStore>().DelegatedResult));
+            services.AddSingleton(sp => new ResumeInput("delegate", sp.GetRequiredService<RunStore>().DelegatedResult, "Wait for delegation", sp.GetRequiredService<RunStore>().HasDelegatedResult));
         }
         services.AddSingleton<IExecutionMaintenance>(sp => new ExternalPolling(sp.GetRequiredService<RunStore>(),
             endpoint, sp.GetRequiredService<ILogger<DelegationModule>>()));
@@ -38,7 +38,13 @@ public sealed class DelegationModule : IXinModule, IConfigurableModule, IHttpMod
 
     public void RegisterActivities(IModule elsa)
     {
-        if (elsa.Services.Any(s => s.ServiceType == typeof(Delegation))) elsa.AddActivity<StartDelegation>();
+        if (elsa.Services.Any(s => s.ServiceType == typeof(Delegation)))
+        {
+            elsa.AddAuthorableActivity<StartDelegation>();
+            elsa.AddWorkflowActivity<WaitForDelegation>(new("Wait for delegation", [], ["done"], [], ["result"],
+                InputSchema: System.Text.Json.JsonSerializer.SerializeToElement(new { type = "null" }),
+                OutputSchema: System.Text.Json.JsonSerializer.SerializeToElement(new { type = "string" })));
+        }
     }
 
     public void MapEndpoints(WebApplication app)

@@ -20,6 +20,40 @@ public sealed class StoreTests : IDisposable
     private Run Admit(string key = "test") => store.Admit("owner", new Submission("echo", "xin-echo-v1", "hello", key, null, key));
 
     [Fact]
+    public void SuspendedWorkRequiresAnOperationCapabilityAndStillEnforcesBudget()
+    {
+        var run = Admit();
+        run = store.Next()!.Value.Run;
+        store.Observe(run, "suspended");
+        Assert.Throws<InvalidOperationException>(() => store.Reserve(run.RunId, 2, 2));
+        Assert.Throws<InvalidOperationException>(() => store.BeginLocalCall(run.RunId));
+        using (new OperationScope(run.RunId, "visit", CancellationToken.None))
+        {
+            var attempt = store.Reserve(run.RunId, 2, 2);
+            Assert.Throws<InvalidOperationException>(() => store.Reserve(run.RunId, 2, 2));
+            Assert.True(store.Accounting.Settle(run.RunId, attempt, 1, 1));
+            var call = store.BeginLocalCall(run.RunId);
+            store.EndLocalCall(run.RunId, call, true);
+        }
+        Assert.Throws<InvalidOperationException>(() => store.BeginLocalCall(run.RunId));
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        using (new OperationScope(run.RunId, "visit", cancelled.Token))
+            Assert.Throws<InvalidOperationException>(() => store.BeginLocalCall(run.RunId));
+    }
+
+    [Fact]
+    public void CancellationSignalsOperationsButDoesNotInterruptCancellationReconciliation()
+    {
+        var registry = new ActiveRunRegistry();
+        using var reconciliation = registry.Register("run", CancellationToken.None, null, interruptible: false);
+        using var operation = registry.RegisterOperation("run", "operation", CancellationToken.None);
+        registry.Signal("run");
+        Assert.True(operation.Token.IsCancellationRequested);
+        Assert.False(reconciliation.Token.IsCancellationRequested);
+    }
+
+    [Fact]
     public void ModelPromptsPreserveTextAndEnforceRunOwnership()
     {
         var run = Admit().RunId;
@@ -144,7 +178,8 @@ public sealed class StoreTests : IDisposable
     {
         var id = Admit().RunId;
         var run = store.Next()!.Value.Run;
-        store.Observe(run, "suspended");
+        store.StageQuestion(id, "question", "confirm", "Confirmation", "Confirm", "Approve?", ["approve", "reject"]);
+        store.WaitQuestions(run, ["question"]);
         var i = store.Interactions("owner").Single();
         store.Cancel("owner", id);
         Assert.Throws<ApiError>(() => store.Respond("owner", "owner", i.InteractionId, "approve", 1, "decision"));
@@ -207,7 +242,7 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
-    public void VersionOneRunSurvivesMigrationAndSingleWriterRecovery()
+    public void ObsoleteDevelopmentDatabaseRequiresExplicitReset()
     {
         var path = Path.Combine(dir.FullName, "old.db");
         using (var old = new SqliteConnection("Data Source=" + path))
@@ -224,10 +259,8 @@ public sealed class StoreTests : IDisposable
                 """;
             command.ExecuteNonQuery();
         }
-        using var migrated = new RunStore(path);
-        Assert.Equal("hello", migrated.Get("runner", "prior").Result);
-        Assert.Single(migrated.Events("runner", "prior", 0));
-        Assert.Null(migrated.Get("runner", "prior").SessionId);
+        var error = Assert.Throws<InvalidDataException>(() => new RunStore(path));
+        Assert.Contains("Reset Xin state", error.Message);
     }
 
     [Fact]
@@ -246,11 +279,12 @@ public sealed class StoreTests : IDisposable
     public void DecisionExpiryIsCheckedBeforeTheWorkerSweep()
     {
         var id = Admit().RunId;
-        store.Observe(store.Next()!.Value.Run, "suspended");
+        store.StageQuestion(id, "question", "confirm", "Confirmation", "Confirm", "Approve?", ["approve", "reject"]);
+        store.WaitQuestions(store.Next()!.Value.Run, ["question"]);
         using var connection = new SqliteConnection("Data Source=" + Path.Combine(dir.FullName, "store.db"));
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE interactions SET expires='2000-01-01T00:00:00.0000000+00:00'";
+        command.CommandText = "UPDATE block_questions SET expires='2000-01-01T00:00:00.0000000+00:00'";
         command.ExecuteNonQuery();
         var i = store.Interactions("owner").Single();
         Assert.Throws<ApiError>(() => store.Respond("owner", "owner", i.InteractionId, "approve", 1, "late"));
@@ -277,7 +311,7 @@ public sealed class StoreTests : IDisposable
         var session = store.CreateSession("owner", "echo");
         var admitted = store.Admit("owner", new("echo", session.WorkflowVersion!, "hello", "key", session.SessionId, "fp"));
         var run = store.Next()!.Value.Run;
-        store.StageCheckpoint(run.RunId, "binding", "saved");
+        store.StageCheckpoint(run.RunId, "agent", "binding", "saved");
         using var connection = new SqliteConnection("Data Source=" + Path.Combine(dir.FullName, "store.db"));
         connection.Open();
         using var command = connection.CreateCommand();
@@ -285,13 +319,48 @@ public sealed class StoreTests : IDisposable
         command.ExecuteNonQuery();
         Assert.Throws<SqliteException>(() => store.Observe(run, "completed", "hello"));
         Assert.Equal(0, store.Session("owner", session.SessionId).Revision);
-        Assert.Null(store.Checkpoint(admitted.RunId, "binding"));
+        Assert.Equal("saved", store.Checkpoint(admitted.RunId, "agent", "binding")); // Still staged, not committed.
+        command.CommandText = "SELECT checkpoint FROM sessions WHERE id='" + session.SessionId + "'";
+        Assert.Equal(DBNull.Value, command.ExecuteScalar());
         command.CommandText = "DROP TRIGGER terminal_fault";
         command.ExecuteNonQuery();
         store.Observe(run, "completed", "hello");
         store.Observe(run, "completed", "hello");
         Assert.Equal(1, store.Session("owner", session.SessionId).Revision);
-        Assert.Equal("saved", store.Checkpoint(run.RunId, "binding"));
+        Assert.Equal("saved", store.Checkpoint(run.RunId, "agent", "binding"));
+    }
+
+    [Fact]
+    public void NativeCompletionWakeupSurvivesAnOlderDispatcherSuspension()
+    {
+        Admit();
+        var run = store.Next()!.Value.Run;
+        store.ResumeOperation(run.RunId);
+        store.WaitQuestions(run, []);
+        Assert.Equal("resuming", store.Get("owner", run.RunId).State);
+        store.Release(run.RunId);
+        var resumed = store.Next()!.Value.Run;
+        store.Observe(resumed, "completed", "done");
+        store.ResumeOperation(run.RunId);
+        Assert.Equal("completed", store.Get("owner", run.RunId).State);
+    }
+
+    [Fact]
+    public void AgentCheckpointsAreIndependentAndCommitTogether()
+    {
+        var session = store.CreateSession("owner", "echo");
+        store.Admit("owner", new("echo", session.WorkflowVersion!, "hello", "first", session.SessionId, "fp"));
+        var run = store.Next()!.Value.Run;
+        Parallel.Invoke(() => store.StageCheckpoint(run.RunId, "agent-a", "provider-a", "first"),
+            () => store.StageCheckpoint(run.RunId, "agent-b", "provider-b", "second"));
+        Assert.Equal("first", store.Checkpoint(run.RunId, "agent-a", "provider-a"));
+        Assert.Equal("second", store.Checkpoint(run.RunId, "agent-b", "provider-b"));
+        Assert.Throws<InvalidDataException>(() => store.Checkpoint(run.RunId, "agent-a", "changed"));
+        store.Observe(run, "completed", "hello");
+        var next = store.Admit("owner", new("echo", session.WorkflowVersion!, "again", "second", session.SessionId, "fp"));
+        Assert.Equal("first", store.Checkpoint(next.RunId, "agent-a", "provider-a"));
+        Assert.Equal("second", store.Checkpoint(next.RunId, "agent-b", "provider-b"));
+        Assert.Null(store.Checkpoint(next.RunId, "another-agent", "provider-a"));
     }
 
     [Fact]

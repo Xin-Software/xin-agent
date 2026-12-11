@@ -5,29 +5,18 @@ namespace Xin.Agent.Core;
 
 public sealed class Catalog
 {
-    internal sealed record LoadedWorkflow(string Id, string Body, WorkflowDesign? Design, bool UsesSessionModel, (string Activity, string Kind)? Gate, CallableWorkflow? Contract);
+    internal sealed record LoadedWorkflow(string Id, string Body, WorkflowDesign? Design, CallableWorkflow? Contract);
     internal Func<string, LoadedWorkflow?> LoadRevision { get; set; } = _ => null;
     internal Func<List<string>> CallableRevisions { get; set; } = () => [];
     internal Func<string, CallableWorkflow?> ReadContract { get; set; } = _ => null;
     internal Func<string, string, bool> IsPublished { get; set; } = (_, _) => false;
-    internal LoadedWorkflow? Revision(string? version) =>
-        version?.StartsWith("local-", StringComparison.Ordinal) == true ? LoadRevision(version) : null;
+    internal Dictionary<string, LoadedWorkflow> BuiltinDefinitions { get; } = new(StringComparer.Ordinal);
+    internal LoadedWorkflow? Revision(string? version) => version == null ? null :
+        BuiltinDefinitions.GetValueOrDefault(version) ?? (version.StartsWith("local-", StringComparison.Ordinal) ? LoadRevision(version) : null);
     internal bool Known(string version) => Revision(version) != null;
     internal WorkflowDesign? DesignFor(string? version) => Revision(version)?.Design;
 
     public bool UsesTypedData(string version) => DesignFor(version)?.Data != null;
-
-    private readonly Dictionary<string, Func<JsonElement, bool>> sessionModelRules = new();
-    private readonly Dictionary<string, Func<string, JsonElement, WorkflowDesign>> conversions = new();
-    internal bool UsesSessionModel(JsonElement root) =>
-        sessionModelRules.TryGetValue(root.GetProperty("type").GetString()!, out var rule) && rule(root);
-
-    internal WorkflowDesign? ConvertDefinition(string id, string body)
-    {
-        using var document = JsonDocument.Parse(body);
-        var type = document.RootElement.GetProperty("root").GetProperty("type").GetString()!;
-        return conversions.TryGetValue(type, out var convert) ? convert(id, document.RootElement) : null;
-    }
 
     internal object? Entry(string? version) =>
         DesignFor(version) is { } graph
@@ -38,7 +27,7 @@ public sealed class Catalog
                 graph.Entry.Text,
                 inputSchema = graph.Data == null ? null : graph.Callable?.Input.Contract ?? (graph.Entry.Kind == "Text input" ? graph.Entry.ResponseSchema : null),
                 options = graph
-                    .Entry.Routes.Where(r => r.Id != "failed")
+                    .Entry.Routes.Where(r => r.Id is not ("failed" or "operational"))
                     .Select(r => new { r.Id, r.Label, value = graph.Data != null && graph.Entry.Kind == "Choice" ? r.Id : r.Label }),
             }
             : null;
@@ -67,20 +56,8 @@ public sealed class Catalog
     public IReadOnlyList<TypeRevision> Types { get; internal set; } = [];
     public ProtectedValues Secrets { get; } = new();
     public ExecutionPreviews Previews { get; }
-    internal Dictionary<string, Action<JsonElement>> LegacyValidators { get; } = new(StringComparer.Ordinal);
-    public void RegisterLegacyActivity(string type, Action<JsonElement> validate,
-        Func<JsonElement, bool>? usesSessionModel = null, Func<string, JsonElement, WorkflowDesign>? convert = null)
-    {
-        EnsureConfigurable();
-        LegacyValidators.Add(type, validate);
-        if (usesSessionModel != null) sessionModelRules.Add(type, usesSessionModel);
-        if (convert != null) conversions.Add(type, convert);
-    }
-
-    internal LocalDefinitions Legacy { get; }
     public Catalog()
     {
-        Legacy = new(this);
         Previews = new(Secrets);
     }
 
@@ -92,20 +69,11 @@ public sealed class Catalog
         if (models.Any(m => m.Id == choice.Id)) throw new InvalidDataException($"Duplicate model {choice.Id}");
         models.Add(choice);
     }
-    public void EnableSessionModel(string workflow)
-    {
-        EnsureConfigurable();
-        selectableModelWorkflows.Add(workflow);
-    }
     private void EnsureConfigurable()
     {
         if (sealedPolicy) throw new InvalidOperationException("Host capabilities already sealed");
     }
 
-    private HashSet<string> selectableModelWorkflows { get; } = [];
-    public IEnumerable<ModelChoice> Choices(string workflow, string? version = null) => DesignFor(version ?? Active.GetValueOrDefault(workflow)) is { } graph
-        ? Models.Where(m => graph.Rows.Any(r => Activities.GetValueOrDefault(r.Kind)?.Fields.Contains("model") == true && r.Model == "session.model") && WorkflowDesign.ModelAllowed(m, workflow)) : selectableModelWorkflows.Contains(workflow) || Revision(version ?? Active.GetValueOrDefault(workflow))?.UsesSessionModel == true
-        ? Models.Where(p => p.Workflows.Contains(workflow)) : [];
     private readonly HashSet<string> toolGrants = new(StringComparer.Ordinal);
     public IEnumerable<string> ToolGrants => toolGrants.Concat(HistoricalContracts().Select(c => c.Binding)).Order(StringComparer.Ordinal);
     internal IEnumerable<string> ActiveToolGrants => toolGrants.Concat(ActiveContracts().Select(c => c.Binding)).Order(StringComparer.Ordinal);
@@ -127,7 +95,7 @@ public sealed class Catalog
     // A directory refresh can validate mutually referencing files before either is published.
     internal volatile IReadOnlyDictionary<string, CallableWorkflow> PendingContracts = new Dictionary<string, CallableWorkflow>();
     internal CallableWorkflow? ContractForVersion(string version) =>
-        PendingContracts.GetValueOrDefault(version) ?? (version.StartsWith("local-", StringComparison.Ordinal) ? ReadContract(version) : null);
+        PendingContracts.GetValueOrDefault(version) ?? BuiltinDefinitions.GetValueOrDefault(version)?.Contract ?? (version.StartsWith("local-", StringComparison.Ordinal) ? ReadContract(version) : null);
     public bool TryCallable(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out CallableWorkflow? target)
     {
         if (callables.TryGetValue(key, out target)) return true;
@@ -146,28 +114,18 @@ public sealed class Catalog
     private IEnumerable<CallableWorkflow> HistoricalContracts() =>
         CallableRevisions().Select(ContractForVersion).OfType<CallableWorkflow>();
     private IEnumerable<CallableWorkflow> ActiveContracts() =>
-        Active.Values.Select(ContractForVersion).OfType<CallableWorkflow>();
+        Active.Values.Select(ContractForVersion).OfType<CallableWorkflow>()
+            .Concat(ShowExamples ? BuiltinDefinitions.Values.Select(v => v.Contract).OfType<CallableWorkflow>() : []).DistinctBy(c => c.Binding);
     private readonly ConcurrentDictionary<string, CallableWorkflow> callables = new(StringComparer.Ordinal);
-    public IReadOnlyDictionary<string, CallableWorkflow> LegacyCalls => legacyCalls;
-    private readonly Dictionary<string, CallableWorkflow> legacyCalls = new();
-    public void RegisterLegacyCall(string workflow, string version, string[] grants)
-    {
-        EnsureConfigurable();
-        var target = new CallableWorkflow(workflow, workflow, version, "Legacy pinned workflow", new("string"), new("string"), grants) { CompatibilityOnly = true };
-        legacyCalls.Add(version, target);
-        callables.TryAdd(target.Binding, target);
-    }
-
     public void RegisterCallable(CallableWorkflow item)
     {
         EnsureConfigurable();
-        if (item.Input?.Contract != null || item.Output?.Contract != null || item.Outcomes != null)
+        if (item.Input?.Contract != null || item.Outcomes != null)
         {
             var definitions = NamedTypes.Definitions(Types);
             item = item with
             {
                 Input = item.Input?.Pin(definitions) ?? throw new InvalidDataException("Missing input contract."),
-                Output = item.Output?.Pin(definitions),
                 Outcomes = item.Outcomes == null ? null : WorkflowOutcome.Pin(item.Outcomes, definitions)
             };
         }
@@ -181,12 +139,10 @@ public sealed class Catalog
     {
         if (!WorkflowDesign.Identifier(item.Name) || !WorkflowDesign.Identifier(item.Workflow) ||
             string.IsNullOrEmpty(item.Version) || item.Version.Length > 128 || !item.Version.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
-            string.IsNullOrWhiteSpace(item.Description) || item.Description.Length > 512 || item.Input == null || (item.Output == null) == (item.Outcomes == null) ||
+            string.IsNullOrWhiteSpace(item.Description) || item.Description.Length > 512 || item.Input == null || item.Outcomes == null ||
             item.Grants == null || item.Grants.Length > 128 || item.Grants.Any(g => string.IsNullOrEmpty(g) || !g.Contains('/') || g.Length > 192))
             throw new InvalidDataException("invalid_callable");
         item.Input.CheckSchema();
-        if (item.Outcomes == null) item.Output!.CheckSchema();
-        else
         {
             if (item.Input.Type != "schema") throw new InvalidDataException("Named outcomes require a schema-based input contract.");
             _ = WorkflowOutcome.Pin(item.Outcomes, new Dictionary<string, JsonElement>());
@@ -217,8 +173,7 @@ public sealed class Catalog
         if (field == null || row.Configuration?.GetValueOrDefault(field.Name) is not { ValueKind: JsonValueKind.String } value)
             return null;
         var key = value.GetString()!;
-        return TryCallable(key, out var target) && !target.CompatibilityOnly ? target.Outcomes == null ? CallableTool(target) : null :
-            resources.GetValueOrDefault(key.StartsWith("command:", StringComparison.Ordinal) ? ("command", key[8..]) : ("tool", key))?.Capabilities as ToolDescriptor;
+        return resources.GetValueOrDefault(key.StartsWith("command:", StringComparison.Ordinal) ? ("command", key[8..]) : ("tool", key))?.Capabilities as ToolDescriptor;
     }
 
     internal string? ToolRevision(string key) => TryCallable(key, out var callable) ? callable.Revision :
@@ -233,16 +188,12 @@ public sealed class Catalog
         return new(key, revision, descriptor.InputSchema, descriptor.OutputSchema);
     }
 
-    private static ToolDescriptor CallableTool(CallableWorkflow target) => new(target.Name, target.Version, "workflows", "callable-workflow",
-        target.Input.ToolParameters(), JsonSerializer.SerializeToElement(target.Output!.Schema()), "workflow", "delegated", "delegated", 0);
-
     public IEnumerable<Resource> DiscoverTools(string owner)
     {
         foreach (var resource in Discover(owner))
         {
             if (resource.Capabilities is ToolDescriptor) yield return resource.Type == "command" ? resource with { Id = "command:" + resource.Id } : resource;
-            else if (resource.Capabilities is CallableWorkflow target && !target.CompatibilityOnly && target.Outcomes == null)
-                yield return new Resource("workflow", target.Binding, 1, target.Revision, target.Description) { Capabilities = CallableTool(target) };
+
         }
     }
 
@@ -255,7 +206,7 @@ public sealed class Catalog
     }
 
     public IEnumerable<Resource> Discover(string owner) => Resources.Where(r => r.Capabilities is not CallableWorkflow callable || Available(callable)).Concat(ActiveContracts()
-        .Where(c => Active.GetValueOrDefault(c.Workflow) == c.Version && Available(c))
+        .Where(c => (Active.GetValueOrDefault(c.Workflow) ?? (ShowExamples ? Builtins.GetValueOrDefault(c.Workflow) : null)) == c.Version && Available(c))
         .Select(c => new Resource("workflow", c.Name, 1, c.Revision, c.Description) { Capabilities = c })).Where(r => Permits(owner, r.Type + "/" + r.Id))
         .OrderByDescending(r => r.Type == "skill");
 
@@ -264,8 +215,7 @@ public sealed class Catalog
     internal bool ShowExamples { get; set; } = true;
     public bool Supports(string name) => definitions.ContainsKey(name);
     public IReadOnlyCollection<string> Names => Active.Keys.Concat(ShowExamples ? definitions.Keys : []).Distinct().Order().ToArray();
-    private readonly Dictionary<string, string> definitions = new() { ["echo"] = "xin-echo-v1", ["confirm"] = "xin-confirm-v1" };
-    public string? Gate(string workflow) => workflow switch { "confirm" => "confirmation", "choice" or "text" or "structured" or "wait-event" or "delegate" => workflow, _ => null };
+    private readonly Dictionary<string, string> definitions = new() { ["echo"] = "xin-echo-v2", ["confirm"] = "xin-confirm-v2" };
     public void Register(string name, string version)
     {
         EnsureConfigurable();

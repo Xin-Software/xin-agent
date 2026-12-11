@@ -49,8 +49,7 @@
         {
           "id": "done",
           "label": "Continue",
-          "to": "fork",
-          "value": null
+          "to": "fork"
         }
       ]
     },
@@ -63,14 +62,12 @@
         {
           "id": "left",
           "label": "Left",
-          "to": "left",
-          "value": null
+          "to": "left"
         },
         {
           "id": "right",
           "label": "Right",
-          "to": "right",
-          "value": null
+          "to": "right"
         }
       ]
     },
@@ -83,8 +80,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "join",
-          "value": null
+          "to": "join"
         }
       ]
     },
@@ -97,8 +93,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "join",
-          "value": null
+          "to": "join"
         }
       ]
     },
@@ -111,8 +106,7 @@
         {
           "id": "done",
           "label": "Continue",
-          "to": "ret",
-          "value": null
+          "to": "ret"
         }
       ]
     },
@@ -139,8 +133,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ]
     }

@@ -1,14 +1,120 @@
 {
-  "id": "xin-confirm-v1",
-  "definitionId": "confirm",
-  "name": "Confirm before returning input",
-  "version": 1,
-  "root": {
-    "type": "Elsa.Sequence", "version": 1, "id": "confirm-sequence",
-    "activities": [
-      { "type": "Elsa.Event", "version": 1, "id": "confirmation",
-        "eventName": { "typeName": "String", "expression": { "type": "Literal", "value": "xin.confirm" } } },
-      { "type": "Xin.Echo", "version": 1, "id": "confirm-result" }
-    ]
-  }
+  "id": "confirm",
+  "title": "Confirm",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Confirm",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Workflow Input",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "operation"
+        }
+      ]
+    },
+    {
+      "id": "operation",
+      "title": "Confirmation",
+      "kind": "Confirmation",
+      "text": "",
+      "routes": [
+        {
+          "id": "approve",
+          "label": "Approve",
+          "to": "ret-approve"
+        },
+        {
+          "id": "reject",
+          "label": "Reject",
+          "to": "ret-reject"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "op-return"
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    },
+    {
+      "id": "ret-approve",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.approve"
+      }
+    },
+    {
+      "id": "ret-reject",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.reject"
+      }
+    },
+    {
+      "id": "op-return",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ]
 }

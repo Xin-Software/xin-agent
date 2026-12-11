@@ -22,16 +22,6 @@ public sealed partial class RunStore : IWorkflowInvocations
             """
         );
 
-    public bool HistoricalChild(string parent, string visit)
-    {
-        lock (writer.Sync)
-            return writer.Scalar(
-                    "SELECT 1 FROM children WHERE run=$0 AND occurrence=$1",
-                    parent,
-                    visit
-                ) != null;
-    }
-
     public InvocationOrigin TraceParent(string run)
     {
         lock (writer.Sync)
@@ -93,8 +83,9 @@ public sealed partial class RunStore : IWorkflowInvocations
                 || calls.Select(c => c.Key).Distinct().Count() != calls.Count
             )
                 throw new InvalidDataException("invalid_call_batch");
+            if (!OperationAdmitted(parent)) throw new InvalidOperationException("caller_unavailable");
             var owner =
-                writer.Scalar("SELECT owner FROM runs WHERE id=$0 AND state='running'", parent)
+                writer.Scalar("SELECT owner FROM runs WHERE id=$0", parent)
                     as string
                 ?? throw new InvalidOperationException("caller_unavailable");
             var root =
@@ -239,7 +230,8 @@ public sealed partial class RunStore : IWorkflowInvocations
     private const string InvocationQuery = """
         SELECT parent,root,child,visit,call_key,binding,state,result,
             EXISTS(SELECT 1 FROM reasons WHERE run=child AND reason='call_output_invalid'),
-            (SELECT value FROM block_values WHERE run=child AND name='reply.outcome') FROM invocations JOIN runs ON id=child
+            (SELECT value FROM block_values WHERE run=child AND name='reply.outcome'),
+            (SELECT value FROM block_values WHERE run=child AND name='reply.operation') FROM invocations JOIN runs ON id=child
         """;
 
     private List<Invocation> ReadInvocations(string where, params object?[] args)
@@ -257,7 +249,7 @@ public sealed partial class RunStore : IWorkflowInvocations
                     r.GetString(6),
                     r.IsDBNull(7) ? null : r.GetString(7)
                 )
-                { InvalidOutput = r.GetBoolean(8), Outcome = r.IsDBNull(9) ? null : r.GetString(9) },
+                { InvalidOutput = r.GetBoolean(8), Outcome = r.IsDBNull(9) ? null : r.GetString(9), Operational = r.IsDBNull(10) ? (OperationalValue<JsonElement>?)null : JsonSerializer.Deserialize<OperationalValue<JsonElement>>(r.GetString(10), WorkflowDesign.Json) },
                 args
             );
     }
@@ -345,6 +337,12 @@ public sealed partial class RunStore : IWorkflowInvocations
     {
         lock (writer.Sync)
             return writer.Scalar($"SELECT 1 FROM run_tree JOIN runs ON id=child WHERE ancestor=$0 AND child!=$0 AND (state NOT IN ({Terminal}) OR state IN ('uncertain','interrupted'))", parent) != null;
+    }
+
+    public bool HasUnsettledChildren(string parent, string visit)
+    {
+        lock (writer.Sync)
+            return writer.Scalar($"SELECT 1 FROM invocations origin JOIN run_tree tree ON tree.ancestor=origin.child JOIN runs ON runs.id=tree.child WHERE origin.parent=$0 AND origin.visit=$1 AND (runs.state NOT IN ({Terminal}) OR runs.state IN ('uncertain','interrupted'))", parent, visit) != null;
     }
 
     private bool ValidOutput(string run, string? result)

@@ -7,6 +7,9 @@ namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {
+    private bool OperationAdmitted(string run) => InvocationPolicyCurrent(run) &&
+        OperationScope.CanAdmit(run, writer.Scalar("SELECT state FROM runs WHERE id=$0", run) as string);
+
     public ExecutionPreviews Previews => Catalog.Previews;
 
     public string Workspace(string run)
@@ -31,18 +34,19 @@ public sealed partial class RunStore
 
     public string BeginLocalCall(string run, string? toolName = null) => writer.Write(() =>
     {
-        if ((string?)writer.Scalar("SELECT state FROM runs WHERE id=$0", run) != "running" ||
+        if (!OperationAdmitted(run) ||
             TreeEvents(run, "tool.started") >= Limits.Tools)
             throw new InvalidOperationException("tool_limit");
         var call = Guid.NewGuid().ToString("N");
-        writer.Exec("INSERT INTO local_calls VALUES($0,$1,0,0)", call, run);
+        var occurrence = Catalog.CurrentBlock.Value;
+        writer.Exec("INSERT INTO local_calls(id,run,intent,done,visit) VALUES($0,$1,0,0,$2)", call, run, occurrence?.Run == run ? occurrence?.Visit : null);
         journal.Append(run, "tool.started", new { tool = toolName });
         return call;
     });
 
     public void LocalIntent(string run, string call) => writer.Write(() =>
     {
-        if (writer.Exec("UPDATE local_calls SET intent=1 WHERE run=$0 AND id=$1 AND done=0 AND intent=0 AND (SELECT state FROM runs WHERE id=$0)='running'", run, call) != 1)
+        if (!OperationAdmitted(run) || writer.Exec("UPDATE local_calls SET intent=1 WHERE run=$0 AND id=$1 AND done=0 AND intent=0", run, call) != 1)
             throw new InvalidOperationException("local_operation_uncertain");
         journal.Append(run, "tool.intent");
         return 0;
@@ -62,7 +66,7 @@ public sealed partial class RunStore
         writer.Exec("INSERT OR IGNORE INTO workspace_usage VALUES($0,0,0)", workspace);
         if (writer.Exec("UPDATE workspace_usage SET files=files+1,bytes=bytes+$1 WHERE workspace=$0 AND files<4096 AND bytes+$1<=16777216", workspace, bytes) != 1)
             throw new InvalidOperationException("workspace_write_quota");
-        if (writer.Exec("UPDATE local_calls SET intent=1 WHERE run=$0 AND id=$1 AND done=0 AND intent=0 AND (SELECT state FROM runs WHERE id=$0)='running'", run, call) != 1)
+        if (!OperationAdmitted(run) || writer.Exec("UPDATE local_calls SET intent=1 WHERE run=$0 AND id=$1 AND done=0 AND intent=0", run, call) != 1)
             throw new InvalidOperationException("local_operation_uncertain");
         journal.Append(run, "tool.intent");
         return 0;

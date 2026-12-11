@@ -377,16 +377,15 @@ export async function editor(root, base) {
     record = await rpc(base, "get", { id });
     revision = record.draft?.revision ?? 0;
     const design = record.draft?.design ?? record.design;
-    if (!design) {
-      feedback("Native workflow · No editable projection is available.");
-      panel.append(el("pre", record.legacyDefinition));
+    if (!design || design.data?.version !== 2 || design.scheduling !== "explicit" || !design.callable?.outcomes) {
+      feedback("This definition is not a supported typed workflow. Recreate the development workflow.");
       return false;
     }
     graph = new Graph(design, descriptors);
     return true;
   };
   const supported = Object.keys(templates).filter((k) =>
-    (!k.startsWith("Typed ") || catalog.dataVersion === 2) && templates[k].every(([kind]) => descriptors.some((d) => d.kind === kind)),
+    templates[k].every(([kind]) => descriptors.some((d) => d.kind === kind)),
   );
   if (!id) {
     feedback(
@@ -646,53 +645,9 @@ export async function editor(root, base) {
       button("History", history),
     );
   }
-  const scopeOptions = [["Run", "run"], ["Session", "session"]];
-  const variableBinding = (row) => "{{vars." + (row.variableScope === "session" ? "session." : "") + row.variable + "}}";
   function variables() {
     panel.replaceChildren(el("h2", "Workflow variables"));
-    if (graph.document.data) return typedEditor().variables(panel,variables);
-    const assignments = graph.document.rows.filter((row) => row.kind === "Set variable");
-    const scoped = graph.descriptors.get("Set variable").fields.includes("variableScope");
-    const bindings = new Map(assignments.filter(row => row.variable).map(row => [variableBinding(row), row]));
-    for (const [binding, assignment] of bindings) {
-      const key = assignment.variable;
-      const section = group(panel, scoped ? key + (assignment.variableScope === "session" ? " · Session" : " · Run") : key);
-      section.append(button("Add increment block", () => {
-        const row = graph.add("Set variable");
-        if (assignment.variableScope === "session") row.variableScope = "session";
-        Object.assign(row, { title: "Increment " + key, variable: key, op: "add", text: "1" });
-        changed();
-        paint();
-        select(row.id);
-        feedback("Connect this block where " + key + " should increase.");
-      }));
-      for (const row of assignments.filter((row) => variableBinding(row) === binding))
-        section.append(button("Edit " + row.title, () => select(row.id)));
-    }
-    for (const row of assignments.filter((row) => !row.variable))
-      panel.append(button(row.title, () => select(row.id)));
-    panel.append(el("p", "Select a variable above to edit an assignment or add an increment. Connect each block where its change should take effect."));
-    const name = field(panel, "New variable name", "", () => {});
-    name.maxLength = 64;
-    let scope = "run";
-    if (scoped) field(panel, "Scope", scope, v => { scope = v; }, { options: scopeOptions });
-    const value = field(panel, "Initial value", "", () => {}, { type: "long" });
-    panel.append(button("Add variable", () => {
-      const key = name.value.trim();
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(key))
-        throw Error("Use 1–64 letters, digits, underscores or hyphens for the variable name.");
-      if (assignments.some((row) => row.variable === key && (row.variableScope || "run") === scope))
-        throw Error("This variable already exists. Select its assignment above to edit it.");
-      const row = graph.add("Set variable");
-      if (scope === "session") row.variableScope = "session";
-      Object.assign(row, { title: "Set " + key, variable: key, text: value.value });
-      changed();
-      paint();
-      select(row.id);
-      feedback(graph.document.start === row.id
-        ? "Variable added as the entry block. Choose its next destination."
-        : "Variable block added. Connect an upstream outcome to it and choose its next destination.");
-    }));
+    typedEditor().variables(panel,variables);
   }
   function history() {
     panel.replaceChildren(el("h2", "Revision history"));
@@ -740,43 +695,12 @@ export async function editor(root, base) {
   function contract() {
     panel.replaceChildren(el("h2", "Callable contract"));
     const doc = graph.document;
-    const explicitBoundary = doc.rows.some(r => r.kind === "Workflow Input");
-    if (explicitBoundary) {
-      if (doc.scheduling === "explicit") panel.append(el("p", "Use Parallel to start branches, Join to wait for them, and Merge to converge alternatives. Use Loop with a pinned callable body for repetition."));
-      else panel.append(button("Use explicit scheduling",()=>{doc.scheduling="explicit";changed();contract();}));
-    }
-    if (doc.data && !explicitBoundary) typedEditor().schema(panel,"Workflow result type",doc.data.result,v=>{doc.data.result=v;changed();},contract);
-    if (!doc.rows.some(r => r.kind === "Workflow Input")) field(
-      panel,
-      "Expose as callable workflow",
-      !!doc.callable,
-      (v) => {
-        if (v)
-          doc.callable = {
-            description: "",
-            input: doc.data ? {type:"schema",contract:{type:"string"}} : {type:"string"},
-            output: doc.data ? {type:"schema",contract:structuredClone(doc.data.result)} : {type:"string"},
-            grants: [],
-          };
-        else delete doc.callable;
-        changed();
-        contract();
-      },
-      { type: "checkbox" },
-    );
+    panel.append(el("p", "Every workflow has a typed input and declared terminal outcomes. Use Join to synchronise parallel branches before Return."));
     const c = doc.callable;
-    if (!c) return;
     field(panel, "Description", c.description, (v) => {
       c.description = v;
       changed();
     });
-    if (explicitBoundary && !c.outcomes) panel.append(button("Use named terminal outcomes", () => {
-      c.outcomes = [{id:"done",label:"Done",schema:structuredClone(c.output.contract)}];
-      delete c.output;
-      delete doc.data.result;
-      for (const row of doc.rows.filter(r => r.kind === "Return")) row.outcome = "done";
-      changed();contract();
-    }));
     if (c.outcomes) {
       panel.append(el("h3", "Terminal outcomes"), el("p", "Each Return selects a declared outcome. Labels may change without changing connected ports."));
       for (const outcome of c.outcomes) {
@@ -790,13 +714,8 @@ export async function editor(root, base) {
         changed();contract();
       }));
     }
-    for (const k of c.outcomes ? ["input"] : ["input", "output"]) {
-      panel.append(
-        el("h3", k === "input" ? "Input parameters" : "Output fields"),
-      );
-      if (c[k].type === "schema") typedEditor().schema(panel,k+" type",c[k].contract,v=>{c[k].contract=v;if(explicitBoundary && k === "output") doc.data.result=structuredClone(v);changed();},contract);
-      else schemaFields(panel, c[k], () => { changed(); contract(); });
-    }
+    panel.append(el("h3", "Input parameters"));
+    typedEditor().schema(panel,"input type",c.input.contract,v=>{c.input.contract=v;changed();},contract);
     field(
       panel,
       "Child resources",
@@ -840,7 +759,7 @@ export async function editor(root, base) {
       ...graph.document.rows.flatMap((x) => [
         "{{" + x.id + ".result}}",
         ...Object.keys(selectedTool(x)?.capabilities?.outputSchema?.properties || x.schema || {}).map((k) => "{{" + x.id + "." + k + "}}"),
-        ...(x.variable ? [variableBinding(x)] : []),
+
       ]),
     ];
     const fields = d?.fields || [];
@@ -867,36 +786,11 @@ export async function editor(root, base) {
       field(panel,"Operation",r.op,v=>{set("op",v);inspect();},{options:["integer","number"].includes(typedEditor().resolve(schema).type)?["set","add"]:["set"]});
       if (schema) typedEditor().binding(panel,"Operand",schema,r.value,v=>set("value",v),r,inspect);
     }
-    if (!typed && fields.includes("variable")) {
-      if (fields.includes("variableScope")) {
-        field(panel, "Scope", r.variableScope || "run", v => {
-          set("variableScope", v === "session" ? v : "");
-          inspect();
-        }, { options: scopeOptions });
-        if (r.variableScope === "session")
-          panel.append(el("p", "A successful turn saves this value for the next turn in this session. Set value replaces it each time the block runs."));
-      }
-      field(panel, "Variable name", r.variable, (v) => set("variable", v), {
-        list: [...new Set(graph.document.rows.map((row) => row.variable).filter(Boolean))],
-      });
-      field(panel, "Operation", r.op, (v) => {
-        set("op", v);
-        inspect();
-      }, { options: [["Set value", "set"], ["Add to current value", "add"]] });
-      if (r.op === "add")
-        panel.append(el("p", "Enter 1 to increment by one each time this block runs. An unset variable starts at zero."));
-    }
+
     const toolField = d?.configuration?.find(f => f.resourceType === "tool");
     if (toolField) {
       const selector = field(panel, "Tool", r.configuration?.[toolField.name], v => {
-        const previous = r.configuration?.[toolField.name];
-        const hasFields = !typed && r.text?.trimStart().startsWith("{") && !r.text.trimStart().startsWith("{{") && r.text.trim() !== "{}";
-        if (previous && hasFields && !confirm("Changing tools clears the current input fields. Continue?")) {
-          selector.value = previous;
-          return;
-        }
-        if (!typed && (!r.text || (previous && hasFields))) r.text = "{}";
-        if (typed) delete r.toolContract;
+        delete r.toolContract;
         r.configuration = { ...r.configuration, [toolField.name]: v };
         changed();
         paint();
@@ -905,13 +799,7 @@ export async function editor(root, base) {
       const tool = selectedTool(r);
       if (tool) {
         panel.append(el("p", tool.description), el("h3", "Tool inputs"));
-        const available = [...new Set(refs)].filter(ref => !ref.startsWith("{{" + r.id + "."));
-        if (typed) typedEditor().binding(panel,"Tool arguments",tool.capabilities.inputSchema,r.value,v=>set("value",v),r,inspect);
-        else toolInputs(panel, tool.capabilities.inputSchema, r, available, changed, inspect, true, ref => {
-          if (ref === "{{input}}") return "Incoming value";
-          const source = graph.row(ref.slice(2).split(".")[0]);
-          return source ? source.title + " · " + ref : ref;
-        });
+        typedEditor().binding(panel,"Tool arguments",tool.capabilities.inputSchema,r.value,v=>set("value",v),r,inspect);
       } else if (!toolResources.length) {
         panel.append(el("p", "No tools are available to this connection. Check tool registration and grants in Resources."));
       }
@@ -944,9 +832,9 @@ export async function editor(root, base) {
     if (typed && r.kind === "Return") {
       panel.append(el("p", "Completes the selected terminal outcome. Return does not wait for or cancel other work."));
       const outcomes = graph.document.callable?.outcomes;
-      if (outcomes) field(panel,"Terminal outcome",r.outcome || "",value=>{set("outcome",value);inspect();},
-        {options:[["Select an outcome",""],...outcomes.map(o=>[o.label,o.id])]});
-      const schema = outcomes ? outcomes.find(o=>o.id===r.outcome)?.schema : graph.document.callable?.output?.contract || graph.document.data.result;
+      if (outcomes) field(panel,"Terminal outcome",r.outcome || "",value=>{set("outcome",value);if(!value) delete r.value;inspect();},
+        {options:[["Propagate failure or cancellation only",""],...outcomes.map(o=>[o.label,o.id])]});
+      const schema = outcomes?.find(o=>o.id===r.outcome)?.schema;
       if (schema) typedEditor().binding(panel,"Return value",schema,r.value,v=>set("value",v),r,inspect);
     }
     if (typed && d.human)
@@ -985,43 +873,6 @@ export async function editor(root, base) {
       const input=catalog.callables[r.tools[0]]?.input;
       if (input) typedEditor().binding(panel,"Workflow input",input.contract || input,r.value,v=>set("value",v),r,inspect);
     }
-    if (!typed && fields.includes("text") && !toolField) {
-      const combine = r.kind === "Coalesce";
-      if (combine)
-        panel.append(el("p", "Insert named outputs or variables in the order you want them to appear. Include any labels and spacing in the combined text."));
-      const t = field(
-        panel,
-        fields.includes("variable") ? (r.op === "add" ? "Amount to add" : "New value") : combine ? "Combined output" : "Prompt or value",
-        r.text,
-        (v) => {
-          r.text = v;
-          changed();
-        },
-        { type: "long" },
-      );
-      field(
-        panel,
-        "Insert binding",
-        "",
-        (v) => {
-          if (v) {
-            r.text = t.value + v;
-            t.value = r.text;
-            changed();
-          }
-        },
-        { options: [["Choose a binding", ""], ...(combine
-          ? [...new Set(refs)].filter(ref => ref !== "{{input}}" && !ref.startsWith("{{" + r.id + ".")).map(ref => {
-              const source = graph.row(ref.slice(2).split(".")[0]);
-              return source ? [source.title + " · " + ref, ref] : ref;
-            })
-          : refs)] },
-      );
-    }
-    if (!typed && fields.includes("op") && !fields.includes("variable"))
-      field(panel,"Operation",r.op,v=>set("op",v),{options:["equals","greater","atLeast"]});
-    if (!typed && fields.includes("operand"))
-      field(panel, "operand", r.operand, (v) => set("operand", v), { list: refs });
     if (fields.includes("model")) {
       field(
         panel,
@@ -1129,10 +980,6 @@ export async function editor(root, base) {
         (v) => {
           if (typed) {
             delete r.toolRevisions;
-            if (r.boundArguments && r.tools?.length === 1) {
-              r.toolArguments = { [r.tools[0]]: r.boundArguments };
-              delete r.boundArguments;
-            }
             for (const key of Object.keys(r.toolArguments || {}))
               if (!v.includes(key)) delete r.toolArguments[key];
             if (r.toolAssignmentIds) {
@@ -1172,33 +1019,7 @@ export async function editor(root, base) {
       },{type:"checkbox"});
       if (r.responseSchema) typedEditor().schema(panel,"Response type",r.responseSchema,v=>set("responseSchema",v),inspect);
     }
-    if (!typed && fields.includes("schema")) {
-      const s = group(panel, "Structured output");
-      for (const [k, v] of Object.entries(r.schema || {})) {
-        s.append(
-          el("p", k + " · " + v),
-          button("Remove " + k, () => {
-            delete r.schema[k];
-            changed();
-            inspect();
-          }),
-        );
-      }
-      let k = "",
-        type = "string";
-      field(s, "Field name", "", (v) => (k = v));
-      field(s, "Field type", type, (v) => (type = v), {
-        options: ["string", "number", "boolean"],
-      });
-      s.append(
-        button("Add result field", () => {
-          if (!k || k === "__proto__") return;
-          r.schema = { ...r.schema, [k]: type };
-          changed();
-          inspect();
-        }),
-      );
-    }
+
     for (const f of d?.configuration || []) {
       if (f === toolField) continue;
       field(
@@ -1225,14 +1046,13 @@ export async function editor(root, base) {
         const input = callable?.inputSchema || callable?.input?.contract || callable?.input;
         if (input?.type !== "object" || !input.properties || input.enum) continue;
         const box = group(panel, callable.name + " · argument ownership");
-        const bound = r.boundArguments || r.toolArguments?.[tool] || {};
+        const bound = r.toolArguments?.[tool] || {};
         for (const [key, property] of Object.entries(input.properties)) {
           const schema = typeof property === "string" ? {type: property} : property;
           field(box, "Workflow supplies " + key, Object.hasOwn(bound, key), use => {
             if (use) bound[key] = {kind: "reference", source: ""};
             else delete bound[key];
             (r.toolArguments ||= {})[tool] = bound;
-            delete r.boundArguments;
             changed();
             inspect();
           }, {type: "checkbox"});
@@ -1267,15 +1087,27 @@ export async function editor(root, base) {
             r.routes.push({id:outcome.id,label:outcome.label,to:null});changed();paint();inspect();
           }));
         }
-        for (const route of r.routes.filter(route=>route.id!=="failed" && !declared.some(o=>o.id===route.id))) {
+        for (const route of r.routes.filter(route=>!["failed","operational"].includes(route.id) && !declared.some(o=>o.id===route.id))) {
           ports.append(el("p","Obsolete port: "+route.label+". Reconnect its consumers before removing it."),
             button("Remove obsolete port: "+route.label,()=>{r.routes=r.routes.filter(x=>x!==route);changed();paint();inspect();}));
         }
       }).catch(error=>ports.append(el("p",error.message)));
     }
     panel.append(el("h3", "Outcome routes"));
-    if (typed && r.kind !== "Return" && !r.routes.some(x=>x.id==="failed"))
-      panel.append(button("Add failure route",()=>{r.routes.push({id:"failed",label:"Failed",to:null});changed();paint();inspect();}));
+    if (typed && r.kind !== "Return" && !r.routes.some(x=>x.id==="operational"))
+      panel.append(button("Add operational continuation",()=>{r.routes.push({id:"operational",label:"Failure or cancellation",to:null});changed();paint();inspect();}));
+    if (typed) {
+      const recoveryBox = el("div");panel.append(recoveryBox);
+      rpc(base,"contracts",{design:graph.document,activity:r.id}).then(contract=>{
+        if (!recoveryBox.isConnected || !contract.recoveryInput) return;
+        field(recoveryBox,"Recover from upstream failure",!!r.recoveryInput,on=>{
+          if(on) r.recoveryInput={kind:"reference",source:""};else delete r.recoveryInput;
+          changed();inspect();
+        },{type:"checkbox"});
+        if(r.recoveryInput) typedEditor().binding(recoveryBox,"Recovery input",contract.recoveryInput,r.recoveryInput,value=>set("recoveryInput",value),r,inspect,false,false,false,true);
+        recoveryBox.append(el("p","Recovery supplies the normal operation with a replacement input. Error references expose the original safe failure. Cancellation always propagates."));
+      }).catch(error=>recoveryBox.append(el("p",error.message)));
+    }
     for (const [i, x] of (r.kind === "Return" ? [] : r.routes).entries()) {
       const box = group(
         panel,
@@ -1309,7 +1141,7 @@ export async function editor(root, base) {
           ],
         },
       );
-      if (typed && r.kind === "Choice" && x.id !== "failed") {
+      if (typed && r.kind === "Choice" && !["failed","operational"].includes(x.id)) {
         const controls = typedEditor();
         if (!x.output) {
           box.append(button("Declare option value", () => {
@@ -1330,23 +1162,6 @@ export async function editor(root, base) {
           }, inspect);
         }
       }
-      if (typed && x.to==="$finish") {
-        field(box,"Return activity output",!x.return,use=>{
-          if (use) delete x.return; else x.return={kind:"reference",source:`ports.${r.id}.${x.id}`};
-          changed();inspect();
-        },{type:"checkbox"});
-        if (x.return) typedEditor().binding(box,"Return",graph.document.data.result,x.return,v=>{x.return=v;changed();},r,inspect,x.id);
-      }
-      if (!typed) field(
-        box,
-        "Route value",
-        x.value,
-        (v) => {
-          x.value = v;
-          changed();
-        },
-        { list: refs },
-      );
       field(
         box,
         "Inherit resources",
@@ -1370,7 +1185,7 @@ export async function editor(root, base) {
           },
           { multiple: true, options: catalog.resources },
         );
-      if (d?.dynamicExits || x.id==="failed")
+      if (d?.dynamicExits || ["failed","operational"].includes(x.id))
         box.append(
           button("Remove outcome", () => {
             r.routes.splice(i, 1);

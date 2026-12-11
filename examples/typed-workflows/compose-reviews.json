@@ -6,7 +6,7 @@
     {
       "id": "request",
       "title": "Request",
-      "kind": "Text input",
+      "kind": "Workflow Input",
       "text": "",
       "routes": [
         {
@@ -36,7 +36,7 @@
         "properties": {
           "description": {
             "kind": "reference",
-            "source": "request"
+            "source": "ports.request.done"
           }
         }
       }
@@ -50,7 +50,7 @@
         {
           "id": "Done",
           "label": "Done",
-          "to": "$finish"
+          "to": "return-summary-Done"
         }
       ],
       "configuration": {
@@ -58,15 +58,50 @@
       },
       "value": {
         "kind": "reference",
-        "source": "review"
+        "source": "ports.review.Done"
+      }
+    },
+    {
+      "id": "return-summary-Done",
+      "title": "Return Summary Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.summary.Done"
       }
     }
   ],
   "data": {
     "version": 2,
-    "variables": [],
-    "result": {
-      "type": "string"
-    }
-  }
+    "variables": []
+  },
+  "callable": {
+    "description": "Review to summary",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ]
+  },
+  "scheduling": "explicit"
 }

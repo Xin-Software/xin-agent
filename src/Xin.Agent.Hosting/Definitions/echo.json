@@ -1,11 +1,79 @@
 {
-  "id": "xin-echo-v1",
-  "definitionId": "echo",
-  "name": "Echo input",
-  "version": 1,
-  "root": {
-    "type": "Xin.Echo",
-    "version": 1,
-    "id": "echo-result"
-  }
+  "id": "echo",
+  "title": "Echo",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Echo",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Workflow Input",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "operation"
+        }
+      ]
+    },
+    {
+      "id": "operation",
+      "title": "Format text",
+      "kind": "Format text",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "value": {
+        "kind": "template",
+        "value": "{{ports.entry.done}}"
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.done"
+      }
+    }
+  ]
 }

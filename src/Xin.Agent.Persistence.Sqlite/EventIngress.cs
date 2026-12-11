@@ -30,7 +30,7 @@ public sealed partial class RunStore
             if (digest != previous) throw new ApiError(409, "event_conflict");
             return 0;
         }
-        var state = writer.Scalar("SELECT state FROM runs WHERE id=$0 AND version='xin-wait-event-v1'", run) as string;
+        var state = writer.Scalar("SELECT state FROM runs WHERE id=$0 AND version='xin-wait-event-v2'", run) as string;
         if (state == null) throw new ApiError(404, "unknown_event_target");
         if (state is not ("queued" or "running" or "suspended") || writer.Scalar("SELECT event FROM inbox WHERE run=$0", run) != null)
             throw new ApiError(409, "event_target_closed");
@@ -39,6 +39,11 @@ public sealed partial class RunStore
         if (state == "suspended") Change(run, "resuming");
         return 0;
     });
+
+    public bool HasEventReceipt(string run)
+    {
+        lock (writer.Sync) return writer.Scalar("SELECT event FROM inbox WHERE run=$0", run) != null;
+    }
 
     public string EventValue(string run)
     {

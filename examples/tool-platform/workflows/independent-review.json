@@ -1,55 +1,130 @@
 {
   "id": "independent-review",
-  "title": "Independent review",
-  "start": "ask",
+  "title": "Independent Review",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "independent-review",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "accepted": {
+              "type": "boolean"
+            },
+            "findings": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "accepted",
+            "findings"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "grants": [
+      "provider/local"
+    ]
+  },
   "rows": [
     {
-      "id": "ask",
-      "title": "Evidence",
-      "kind": "Text input",
-      "text": "Request and verification evidence",
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
+          "label": "done",
           "to": "review"
         }
       ]
     },
     {
       "id": "review",
-      "title": "Evaluate changes",
+      "title": "Review",
       "kind": "Inference",
-      "text": "Independently evaluate the request, implementation report and verification observations below. Accept only when verification passed and the requested change is supported by the evidence. Return verdict and findings.\n{{input}}",
+      "text": "",
       "routes": [
         {
-          "id": "done",
-          "label": "Done",
-          "to": "$finish"
+          "id": "response",
+          "label": "response",
+          "to": "ret"
+        },
+        {
+          "id": "operational",
+          "label": "operational",
+          "to": "op"
         }
       ],
       "provider": "local",
       "model": "qwen3.5:4b",
-      "schema": {
-        "accepted": "boolean",
-        "findings": "string"
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "findings": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accepted",
+          "findings"
+        ],
+        "additionalProperties": false
+      },
+      "value": {
+        "kind": "template",
+        "value": "Independently evaluate the request, implementation report and verification observations below. Accept only when verification passed and the change is supported by evidence.\n{{input}}"
       }
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.review.response"
+      }
+    },
+    {
+      "id": "op",
+      "title": "Op",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ]
     }
-  ],
-  "callable": {
-    "description": "Review implementation and verification evidence in an isolated execution.",
-    "input": {
-      "type": "string"
-    },
-    "output": {
-      "type": "object",
-      "properties": {
-        "accepted": "boolean",
-        "findings": "string"
-      }
-    },
-    "grants": [
-      "provider/local"
-    ]
-  }
+  ]
 }

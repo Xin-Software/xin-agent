@@ -1,0 +1,154 @@
+{
+  "id": "retry-count-iteration",
+  "title": "One input attempt",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Parse one input attempt",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "null"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Parsed",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "id": "repeat",
+        "label": "Try again",
+        "schema": {
+          "type": "null"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "question"
+        }
+      ]
+    },
+    {
+      "id": "question",
+      "title": "Question",
+      "kind": "Text input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "parse"
+        }
+      ],
+      "value": {
+        "kind": "literal",
+        "value": "Enter a whole number."
+      }
+    },
+    {
+      "id": "parse",
+      "title": "Parse",
+      "kind": "Convert",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "recover"
+        }
+      ],
+      "responseSchema": {
+        "type": "integer"
+      },
+      "value": {
+        "kind": "convert",
+        "to": "integer",
+        "from": {
+          "kind": "reference",
+          "source": "ports.question.done"
+        }
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.parse.done"
+      }
+    },
+    {
+      "id": "recover",
+      "title": "Recover",
+      "kind": "Format text",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "repeat"
+        }
+      ],
+      "value": {
+        "kind": "template",
+        "value": "Unused successful input"
+      },
+      "recoveryInput": {
+        "kind": "template",
+        "value": "Try again: {{error.message}}"
+      }
+    },
+    {
+      "id": "repeat",
+      "title": "Repeat",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "repeat",
+      "value": {
+        "kind": "literal",
+        "value": null
+      }
+    }
+  ]
+}

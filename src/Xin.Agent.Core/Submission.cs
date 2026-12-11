@@ -56,7 +56,7 @@ public sealed record Submission(string Workflow, string Version, string Prompt, 
             {
                 if (string.IsNullOrWhiteSpace(supplied)) throw new ApiError(422, "entry_answer_required");
                 if (entry.Kind == "Confirmation" && !operatorEntry) throw new ApiError(403, "operator_required");
-                if (entry.Kind != "Text input" && !entry.Routes.Any(r => r.Label == prompt && r.Id != "failed")) throw new ApiError(422, "invalid_choice");
+                if (entry.Kind != "Text input" && !entry.Routes.Any(r => r.Label == prompt && r.Id is not ("failed" or "operational"))) throw new ApiError(422, "invalid_choice");
             }
             else if (supplied != null) throw new ApiError(422, "entry_requires_start");
         }

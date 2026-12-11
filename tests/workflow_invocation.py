@@ -19,13 +19,13 @@ from workflow_authoring import ROOT, request, route, row
 
 
 @contextmanager
-def host(state, ai, *, binary=None, args=(), crashed=False):
+def host(state, ai, *, binary=None, args=(), crashed=False, configuration=None):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     token = secrets.token_hex(32)
     app = "Xin.Agent.AI" if ai else "Xin.Agent.Service"
-    binary = binary or ROOT / f"src/{app}/bin/Debug/net10.0/{app}"
+    binary = binary or ROOT / f"src/{app}/bin/Debug/net11.0/{app}"
     env = {
         key: os.environ[key]
         for key in ("PATH", "HOME", "DOTNET_ROOT")
@@ -40,6 +40,7 @@ def host(state, ai, *, binary=None, args=(), crashed=False):
         XIN_EXECUTION_SLOTS="1",
         XIN_WORKFLOW_CACHE_ENTRIES="1",
     )
+    env.update(configuration or {})
     with (state / "service.log").open("a") as log:
         proc = subprocess.Popen([binary, *args], env=env, cwd=state, stdout=log, stderr=log)
     try:
@@ -59,7 +60,10 @@ def host(state, ai, *, binary=None, args=(), crashed=False):
             raise TimeoutError("startup")
         try:
             request(ws, "initialize", {})
-            yield lambda method, **params: request(ws, method, params)
+            api = lambda method, **params: request(ws, method, params)
+            api.base = f"http://127.0.0.1:{port}"
+            api.runner_token = env["XIN_RUNNER_TOKEN"]
+            yield api
         finally:
             ws.close()
     finally:
@@ -144,43 +148,56 @@ def finish(api, rid, state="completed"):
     raise AssertionError(("timeout", current))
 
 
+def ref(source):
+    return dict(kind="reference",source=source)
+
+
+def ret(key, source=None, outcome="done"):
+    return dict(row(key,"Return","",[route("done","Done","$finish")]),
+        **({"outcome":outcome,"value":ref(source)} if source else {}))
+
+
+def typed_graph(key, rows, schema=None, grants=None):
+    return dict(id=key,title=key,start="entry",scheduling="explicit",data=dict(version=2,variables=[]),
+        callable=dict(description=key,input=dict(type="schema",contract={"type":"string"}),
+            outcomes=[dict(id="done",label="Done",schema=schema or {"type":"string"})],grants=grants or []),
+        rows=[row("entry","Workflow Input","",[route("done","Continue",rows[0]["id"])])]+rows)
+
+
 def text(key, target):
-    return row(key, "Text input", "Enter text", [route("done", "Done", target)])
+    return dict(row(key,"Text input","",[route("done","Done",target)]),value=ref("ports.entry.done"))
+
+
+def caller(api,key,kind,binding,destination=None):
+    call=dict(row(key,kind,"",[]),tools=[binding],value=ref("ports.entry.done"),model="default")
+    if kind=="Inference":call["toolAssignmentIds"]={binding:key+"-assignment"}
+    probe=typed_graph("projection",[call])
+    ports=[dict(id="done",label="Done")] if kind=="Agent" else api("workflow/manage/contracts",design=probe,activity=key)["declaredOutcomes"]
+    returns=[]
+    for port in ports:
+        target=destination or "ret-"+port["id"][:16]
+        call["routes"].append(route(port["id"],port["label"],target))
+        if not destination:returns.append(ret(target,"ports."+key+"."+port["id"]))
+    if kind in ("Call workflow","Inference"):
+        call["routes"].append(route("operational","Propagate",destination or key+"-operational"))
+        if not destination:returns.append(ret(key+"-operational"))
+    return call,returns
 
 
 def exercise(directory, kind, *, crash=False, typed=False):
     ai = kind != "Call workflow"
-    with host(directory, ai, binary=os.getenv("XIN_UPGRADE_FROM_BINARY" if ai else "XIN_UPGRADE_FROM_CORE_BINARY")) as api:
-        graph = dict(
-            id="review",
-            title="Review",
-            start="message",
-            rows=[text("message", "reviewer"), text("reviewer", "$finish")],
-            callable=dict(
-                description="Ask a reviewer",
-                input=dict(type="string"),
-                output=dict(type="string"),
-                grants=[],
-            ),
-        )
-        saved = publish(api, graph)
-        binding = "workflow:review@" + saved["basis"]
+    with host(directory, ai) as api:
+        graph=typed_graph("review",[text("reviewer","ret"),ret("ret","ports.reviewer.done")])
+        saved=publish(api,graph)
+        binding="workflow:review@"+saved["basis"]
         assert binding in api("workflow/manage/list")["tools"]
-        call = row(
-            "invoke", kind, "{{message.answer}}", [route("done", "Done", "$finish")]
-        )
-        call["tools"] = [binding]
-        parent = dict(id="parent", title="Parent", start="message", rows=[text("message", "invoke"), call])
-        if typed:
-            parent["data"] = dict(version=2, variables=[], result={"type":"string"})
-            call.update(text="", value={"kind":"reference", "source":"message"})
-            call["routes"].append(dict(id="failed", label="Failed", to="$finish",
-                **{"return": {"kind":"reference", "source":"failure.invoke.code"}}))
-        publish(api, parent)
+        call,returns=caller(api,"invoke",kind,binding)
+        parent=typed_graph("parent",[call,*returns])
+        publish(api,parent)
         rid = api(
             "run/submit",
             workflow="parent",
-            input={"prompt": "Question"},
+            input={"value": "Question"},
             idempotencyKey="first",
         )["runId"]
         prompt = waiting(api, rid)
@@ -202,7 +219,7 @@ def exercise(directory, kind, *, crash=False, typed=False):
             assert historical["design"]["title"] != graph["title"]
 
         if typed:
-            interrupted = api("run/submit", workflow="parent", input={"prompt":"Interrupted"},
+            interrupted = api("run/submit", workflow="parent", input={"value":"Interrupted"},
                               idempotencyKey="interrupted-child")["runId"]
             interrupted_child = waiting(api, interrupted)["runId"]
 
@@ -213,7 +230,7 @@ def exercise(directory, kind, *, crash=False, typed=False):
             db.execute("UPDATE block_questions SET state='invalidated' WHERE run=?", (interrupted_child,))
             db.execute("UPDATE runs SET state='resuming' WHERE id=?", (interrupted,))
     if crash:
-        probe = ROOT / "tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring"
+        probe = ROOT / "tests/qualification/ModuleAuthoring/bin/Debug/net11.0/ModuleAuthoring"
         with host(directory, False, binary=probe, args=["--crash-delivery"], crashed=True) as api:
             api("interaction/respond", interactionId=prompt["interactionId"], expectedRevision=1,
                 response="Approved", idempotencyKey="answer")
@@ -225,9 +242,9 @@ def exercise(directory, kind, *, crash=False, typed=False):
         with host(directory, False) as api:
             recovered = finish(api, rid, "uncertain")
             assert recovered.get("result") is None
-            assert api("run/submit", workflow="parent", input={"prompt": "Question"}, idempotencyKey="first")["runId"] == rid
+            assert api("run/submit", workflow="parent", input={"value": "Question"}, idempotencyKey="first")["runId"] == rid
             (receipt,) = api("execution/children", runId=rid)
-            assert receipt["state"] == "completed" and receipt["output"] == "Approved"
+            assert receipt["state"] == "completed" and json.loads(receipt["output"]) == "Approved"
             with sqlite3.connect(directory / "xin.db") as db:
                 assert db.execute("SELECT count(*) FROM journal WHERE run=? AND type='invocation.delivered'", (rid,)).fetchone() == (1,)
                 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -246,7 +263,7 @@ def exercise(directory, kind, *, crash=False, typed=False):
             idempotencyKey="answer",
         )
         completed = finish(api, rid)
-        assert completed["result"] == "Approved", completed
+        assert (json.loads(completed["result"])["value"] if kind=="Agent" else completed["result"]) == "Approved", completed
         assert (
             api("usage/get", runId=rid)["calls"]
             == {"Call workflow": 0, "Inference": 1, "Agent": 2}[kind]
@@ -255,13 +272,13 @@ def exercise(directory, kind, *, crash=False, typed=False):
         assert all(
             e["traceId"] == rid for e in api("execution/trace", runId=child["child"])
         )
-        assert child["output"] == "Approved" and child["state"] == "completed"
+        assert json.loads(child["output"]) == "Approved" and child["state"] == "completed"
         with sqlite3.connect(directory / "elsa.db") as db:
             assert db.execute("SELECT Id FROM WorkflowInstances WHERE ParentWorkflowInstanceId=?", (rid,)).fetchall() == [(child["child"],)]
         other = api(
             "run/submit",
             workflow="parent",
-            input={"prompt": "Question"},
+            input={"value": "Question"},
             idempotencyKey="cancel",
         )["runId"]
         waiting(api, other)
@@ -273,15 +290,12 @@ def exercise(directory, kind, *, crash=False, typed=False):
             revoked = api(
                 "run/submit",
                 workflow="parent",
-                input={"prompt": "Question"},
+                input={"value": "Question"},
                 idempotencyKey="revoked",
             )["runId"]
             request = waiting(api, revoked)
-            del graph["callable"]
-            publish(api, graph, updated["revision"])
-            assert not any(
-                resource["type"] == "workflow" for resource in api("resource/list")
-            )
+            api("workflow/manage/unpublish",id=graph["id"],revision=updated["revision"],published=updated["basis"])
+            assert not any(resource["type"]=="workflow" and resource["id"]=="review" for resource in api("resource/list"))
             api(
                 "interaction/respond",
                 interactionId=request["interactionId"],
@@ -295,103 +309,55 @@ def exercise(directory, kind, *, crash=False, typed=False):
 
 def agent_failures(directory):
     with host(directory, True) as api:
-        for invalid_output in (False, True):
-            child_id = "bad-output" if invalid_output else "failed-child"
-            calculation = dict(row("calculate", "Set variable", "oops", [route("done", "Done", "$finish")]),
-                               variable="count", op="add")
-            child = dict(id=child_id, title=child_id, start="message",
-                         rows=[text("message", "$finish")] if invalid_output else [text("message", "calculate"), calculation],
-                         callable=dict(description="Process input", input=dict(type="string"),
-                                       output=dict(type="number" if invalid_output else "string"), grants=[]))
-            version = publish(api, child)["basis"]
-            agent = dict(row("agent", "Agent", "{{message.answer}}", [route("done", "Done", "$finish")]),
-                         tools=[f"workflow:{child_id}@{version}"])
-            parent_id = "parent-" + child_id
-            publish(api, dict(id=parent_id, title=parent_id, start="message", rows=[text("message", "agent"), agent]))
-            rid = api("run/submit", workflow=parent_id, input={"prompt":"question"}, idempotencyKey=parent_id)["runId"]
-            result = finish(api, rid, "failed" if invalid_output else "completed")
-            (receipt,) = api("execution/children", runId=rid)
-            assert receipt["state"] == "failed"
-            assert api("usage/get", runId=rid)["calls"] == (1 if invalid_output else 2)
-            if not invalid_output:
-                assert "child_failed" in result["result"]
-            # A single-turn typed Inference can recover either child failure through an ordinary edge.
-            infer = dict(id="infer", title="Infer", kind="Inference", text="", tools=agent["tools"],
-                         value=dict(kind="literal", value="question"), routes=[
-                             dict(id="done", label="Done", to="$finish", **{"return":dict(kind="literal", value="unexpected")}),
-                             dict(id="failed", label="Failed", to="$finish", **{"return":dict(kind="reference", source="failure.infer.code")})])
-            if invalid_output:
-                infer["responseSchema"] = {"type": "number"}
-            parent_id = "infer-" + child_id
-            publish(api, dict(id=parent_id, title=parent_id, start="infer", rows=[infer],
-                              data=dict(version=2, variables=[], result={"type":"string"})))
-            rid = api("run/submit", workflow=parent_id, idempotencyKey=parent_id)["runId"]
-            assert finish(api, rid)["result"] == "child_failed"
-            assert api("usage/get", runId=rid)["calls"] == 1
-
+        conversion=dict(row("calculate","Convert","",[route("done","Done","ret")]),
+            responseSchema={"type":"integer"},value={"kind":"convert","to":"integer","from":ref("ports.entry.done")})
+        child=typed_graph("failed-child",[conversion,ret("ret","ports.calculate.done")],{"type":"integer"})
+        version=publish(api,child)["basis"]
+        binding="workflow:failed-child@"+version
+        invalid=dict(child,id="bad-output",callable=dict(child["callable"],outcomes=[dict(id="done",label="Done",schema={"type":"boolean"})]))
+        saved=api("workflow/manage/save",id=invalid["id"],revision=0,design=invalid,dataVersion=2)
+        errors=api("workflow/manage/check",id=invalid["id"],revision=saved["revision"])["errors"]
+        assert any("incompatible" in error for error in errors),errors
+        for kind in ("Agent","Inference"):
+            call,returns=caller(api,"invoke",kind,binding)
+            graph=typed_graph("failure-"+kind.lower(),[call,*returns])
+            if kind=="Inference":
+                # Direct response and child result have independent application contracts.
+                graph["callable"]["outcomes"].append(dict(id="number",label="Number",schema={"type":"integer"}))
+                for item in returns:
+                    if item.get("value") and not item["value"]["source"].endswith(".response"):item["outcome"]="number"
+            publish(api,graph)
+            run=api("run/submit",workflow=graph["id"],input={"value":"invalid"},idempotencyKey=kind)["runId"]
+            result=finish(api,run,"completed" if kind=="Agent" else "failed")
+            receipt,=api("execution/children",runId=run)
+            assert receipt["state"]=="failed",receipt
+            assert api("usage/get",runId=run)["calls"]==(2 if kind=="Agent" else 1)
+            if kind=="Agent":assert "conversion_invalid" in result["result"],result
 
 
 def parallel_and_faults(directory):
     with host(directory, False) as api:
-        child = dict(
-            id="reader",
-            title="Reader",
-            start="message",
-            rows=[text("message", "input2"), text("input2", "$finish")],
-            callable=dict(
-                description="Ask for input",
-                input=dict(type="string"),
-                output=dict(type="string"),
-                grants=[],
-            ),
-        )
-        version = publish(api, child)["basis"]
-        binding = "workflow:reader@" + version
-
-        def leg(name, destination):
-            block = row(
-                name,
-                "Call workflow",
-                "{{message.answer}}",
-                [route("done", "Done", destination)],
-            )
-            block["tools"] = [binding]
-            return block
-
-        graph = dict(
-            id="pair",
-            title="Pair",
-            start="message",
-            rows=[
-                text("message", "fork"),
-                row(
-                    "fork",
-                    "Parallel",
-                    "",
-                    [route("one", "One", "left"), route("two", "Two", "right")],
-                ),
-                leg("left", "join"),
-                leg("right", "join"),
-                dict(
-                    row(
-                        "join",
-                        "Set variable",
-                        "{{left.result}} / {{right.result}}",
-                        [route("done", "Done", "$finish")],
-                    ),
-                    op="set",
-                    variable="combined",
-                ),
-            ],
-        )
-        graph["callable"] = dict(child["callable"], grants=["workflow/reader"])
-        pair_version = publish(api, graph)["basis"]
-        invoke_pair = dict(leg("pair", "$finish"), tools=["workflow:pair@" + pair_version])
-        publish(api, dict(id="nested", title="Nested", start="message", rows=[text("message", "pair"), invoke_pair]))
+        child=typed_graph("reader",[text("question","ret"),ret("ret","ports.question.done")])
+        version=publish(api,child)["basis"]
+        binding="workflow:reader@"+version
+        left,_=caller(api,"left","Call workflow",binding,"merge-left")
+        right,_=caller(api,"right","Call workflow",binding,"merge-right")
+        lp=next(r["id"] for r in left["routes"] if r["id"]!="operational")
+        rp=next(r["id"] for r in right["routes"] if r["id"]!="operational")
+        graph=typed_graph("pair",[
+            row("fork","Parallel","",[route("one","One","left"),route("two","Two","right")]),left,right,
+            row("merge-left","Merge","",[route("done","Done","join")]),
+            row("merge-right","Merge","",[route("done","Done","join")]),
+            row("join","Join","",[route("done","Done","format")]),
+            dict(row("format","Format text","",[route("done","Done","ret")]),value=dict(kind="template",value="{{ports.left."+lp+"}} / {{ports.right."+rp+"}}")),
+            ret("ret","ports.format.done")],grants=["workflow/reader"])
+        pair_version=publish(api,graph)["basis"]
+        call,returns=caller(api,"pair","Call workflow","workflow:pair@"+pair_version)
+        publish(api,typed_graph("nested",[call,*returns]))
         rid = api(
             "run/submit",
             workflow="nested",
-            input={"prompt": "input"},
+            input={"value": "input"},
             idempotencyKey="parallel",
         )["runId"]
         for _ in range(200):
@@ -417,61 +383,25 @@ def parallel_and_faults(directory):
             )
         result = finish(api, rid)["result"]
         assert set(result.split(" / ")) == {"first", "second"}
-        # The native adapter can bind the same published revision. After the child finishes,
-        # the sequence reaches an independent human gate in the parent.
-        native = json.loads(
-            (ROOT / "src/Xin.Agent.Hosting/Definitions/text.json").read_text()
-        )
-        native.update(id="native-parent", definitionId="native-parent")
-        native["root"]["activities"].insert(
-            0,
-            dict(
-                type="Xin.InvokePinned",
-                version=1,
-                id="call",
-                definitionVersion=dict(
-                    typeName="String", expression=dict(type="Literal", value=version)
-                ),
-            ),
-        )
-        (directory / "workflows" / "native-parent.json").write_text(json.dumps(native))
-        for _ in range(60):
-            if any(w["name"] == "native-parent" for w in api("workflow/list")):
-                break
-            time.sleep(0.05)
-        native_run = api(
-            "run/submit",
-            workflow="native-parent",
-            input={"prompt": "first"},
-            idempotencyKey="native",
-        )["runId"]
-        for is_parent in [False, True]:
-            question = waiting(api, native_run)
-            assert (question["runId"] == native_run) == is_parent
-            api(
-                "interaction/respond",
-                interactionId=question["interactionId"],
-                expectedRevision=1,
-                response="answer",
-                idempotencyKey=question["interactionId"],
-            )
-        finish(api, native_run)
+        # Ordinary Call Workflow can be followed by an independent parent interaction.
+        call,returns=caller(api,"invoke","Call workflow",binding,"question")
+        native=typed_graph("native-parent",[call,text("question","ret"),ret("ret","ports.question.done")])
+        publish(api,native)
+        native_run=api("run/submit",workflow="native-parent",input={"value":"first"},idempotencyKey="native")["runId"]
+        for is_parent in [False,True]:
+            question=waiting(api,native_run)
+            assert (question["runId"]==native_run)==is_parent
+            api("interaction/respond",interactionId=question["interactionId"],expectedRevision=1,response="answer",idempotencyKey=question["interactionId"])
+        finish(api,native_run)
         # A denied branch cannot borrow invoke authority from a sibling.
-        denied_entry = text("message", "left")
-        denied_entry["routes"][0]["grants"] = []
-        publish(
-            api,
-            dict(
-                id="denied",
-                title="Denied",
-                start="message",
-                rows=[denied_entry, leg("left", "$finish")],
-            ),
-        )
+        call,returns=caller(api,"left","Call workflow",binding)
+        denied_graph=typed_graph("denied",[call,*returns])
+        denied_graph["rows"][0]["routes"][0]["grants"]=[]
+        publish(api,denied_graph)
         denied = api(
             "run/submit",
             workflow="denied",
-            input={"prompt": "input"},
+            input={"value": "input"},
             idempotencyKey="denied",
         )["runId"]
         finish(api, denied, "failed")
@@ -484,7 +414,7 @@ def parallel_and_faults(directory):
         lost = api(
             "run/submit",
             workflow="pair",
-            input={"prompt": "input"},
+            input={"value": "input"},
             idempotencyKey="rollback",
         )["runId"]
         finish(api, lost, "uncertain")
@@ -497,7 +427,7 @@ def parallel_and_faults(directory):
             api(
                 "run/submit",
                 workflow="pair",
-                input={"prompt": "input"},
+                input={"value": "input"},
                 idempotencyKey="rollback",
             )["runId"]
             == lost

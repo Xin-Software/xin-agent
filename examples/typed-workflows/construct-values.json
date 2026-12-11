@@ -72,8 +72,7 @@
         {
           "id": "done",
           "label": "Continue",
-          "to": "increment",
-          "value": null
+          "to": "increment"
         }
       ]
     },
@@ -92,8 +91,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "convert",
-          "value": null
+          "to": "convert"
         }
       ]
     },
@@ -117,8 +115,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "array",
-          "value": null
+          "to": "array"
         }
       ]
     },
@@ -154,8 +151,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "question",
-          "value": null
+          "to": "question"
         }
       ]
     },
@@ -168,8 +164,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "format",
-          "value": null
+          "to": "format"
         }
       ]
     },
@@ -186,8 +181,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "object",
-          "value": null
+          "to": "object"
         }
       ]
     },
@@ -251,8 +245,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "ret",
-          "value": null
+          "to": "ret"
         }
       ]
     },
@@ -270,8 +263,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ]
     }

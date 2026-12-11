@@ -11,7 +11,7 @@ namespace Xin.Agent.AI;
 
 // Agent Framework owns model turns and invocable local tools. Workflow functions are external
 // declarations. A serialized agent session and an Elsa bookmark bridge the durable tool wait.
-public abstract class CallableModelActivity : ModuleActivity
+public abstract class CallableModelActivity : DynamicModuleActivity
 {
     protected override async ValueTask<bool> Defer(
         ActivityExecutionContext context,
@@ -32,14 +32,13 @@ public abstract class CallableModelActivity : ModuleActivity
     ) =>
         (
             await context.GetRequiredService<IWorkflowModel>().Invoke(Row(context), input, context),
-            Row(context).Kind == "Inference" && Row(context).ToolAssignmentIds != null ? "response" : "done"
+            Row(context).Kind == "Inference" ? "response" : "done"
         );
 
-    private async ValueTask Turn(
+    private async ValueTask<ModelTurn> RequestTurn(
         ActivityExecutionContext c,
         WorkflowRow row,
-        List<ChatMessage> messages,
-        int round
+        List<ChatMessage> messages
     )
     {
         var run = c.ExecutionRunId();
@@ -60,7 +59,7 @@ public abstract class CallableModelActivity : ModuleActivity
                         target.Name,
                         target.Description,
                         ModelParameters(target.Input, row.ArgumentsFor(grant)),
-                        target.Outcomes == null ? JsonSerializer.SerializeToElement(target.Output!.Schema()) : null
+                        null
                     )
                 );
             }
@@ -76,7 +75,7 @@ public abstract class CallableModelActivity : ModuleActivity
                 await client.GetResponseAsync(
                     messages,
                     new ChatOptions { Tools = tools },
-                    c.CancellationToken
+                    OperationTokens.Token(c)
                 )
             ).Messages.ToArray();
         else
@@ -91,32 +90,71 @@ public abstract class CallableModelActivity : ModuleActivity
                 }
             );
 #pragma warning restore MAAI001
-            var prior = c.GetProperty<string>("agentSession");
+            var prior = c.GetProperty<string>("agentSession") ?? model.PriorAgentSession(row, c);
             using var doc = prior == null ? null : JsonDocument.Parse(prior);
             var session =
                 doc == null
-                    ? await agent.CreateSessionAsync(c.CancellationToken)
+                    ? await agent.CreateSessionAsync(OperationTokens.Token(c))
                     : await agent.DeserializeSessionAsync(
                         doc.RootElement,
-                        cancellationToken: c.CancellationToken
+                        cancellationToken: OperationTokens.Token(c)
                     );
             var turn = await agent.RunAsync(
                 messages,
                 session,
-                cancellationToken: c.CancellationToken
+                cancellationToken: OperationTokens.Token(c)
             );
             response = turn.Messages.ToArray();
             checkpoint = (
-                await agent.SerializeSessionAsync(session, cancellationToken: c.CancellationToken)
+                await agent.SerializeSessionAsync(session, cancellationToken: OperationTokens.Token(c))
             ).GetRawText();
         }
+        return new(response.ToArray(), checkpoint);
+    }
+
+    private sealed record ModelTurn(ChatMessage[] Messages, string? Checkpoint);
+
+    private async ValueTask Turn(ActivityExecutionContext c, WorkflowRow row, List<ChatMessage> messages, int round)
+    {
+        c.SetProperty("operationRound", round);
+        if (Operation != null)
+        {
+            c.SetProperty("modelOperation", true);
+            await StartOperation(c, row, JsonSerializer.Serialize(messages, WorkflowDesign.Json));
+            return;
+        }
+        await CompleteTurn(c, row, await RequestTurn(c, row, messages), round);
+    }
+
+    internal override async ValueTask<OperationOutput> ExecuteOperation(ActivityExecutionContext c, string input)
+    {
+        if (!c.GetProperty<bool>("modelOperation")) return await base.ExecuteOperation(c, input);
+        var messages = JsonSerializer.Deserialize<List<ChatMessage>>(input, WorkflowDesign.Json)!;
+        return new(JsonSerializer.Serialize(await RequestTurn(c, Row(c), messages), WorkflowDesign.Json), "$model");
+    }
+
+    internal override ValueTask CompleteOperation(ActivityExecutionContext c, OperationOutput output) =>
+        output.Outcome == "$model"
+            ? CompleteTurn(c, Row(c), JsonSerializer.Deserialize<ModelTurn>(output.Value, WorkflowDesign.Json)!, c.GetProperty<int>("operationRound"))
+            : base.CompleteOperation(c, output);
+
+    private async ValueTask CompleteTurn(ActivityExecutionContext c, WorkflowRow row, ModelTurn turn, int round)
+    {
+        var run = c.ExecutionRunId();
+        var catalog = c.GetRequiredService<Catalog>();
+        var model = c.GetRequiredService<WorkflowModel>();
+        var targets = (row.Tools ?? []).Where(t => catalog.TryCallable(t, out _))
+            .Select(t => { catalog.TryCallable(t, out var target); return target!; }).ToDictionary(t => t.Name);
+        var response = turn.Messages;
+        var checkpoint = turn.Checkpoint;
         var pending =
             response.LastOrDefault()?.Contents.OfType<FunctionCallContent>().ToArray() ?? [];
         if (pending.Length == 0)
         {
             var text = response.LastOrDefault()?.Text ?? "";
             model.ValidateResult(row, text);
-            await Follow(c, row, text, [row.Kind == "Inference" && row.ToolAssignmentIds != null ? "response" : "done"]);
+            if (checkpoint != null) model.SaveAgentSession(row, c, checkpoint);
+            await Follow(c, row, text, [row.Kind == "Inference" ? "response" : "done"]);
             return;
         }
         if (row.Kind == "Inference" && pending.Length > 1 && catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(run)))
@@ -178,52 +216,28 @@ public abstract class CallableModelActivity : ModuleActivity
         var row = Row(c);
         var calls = c.GetRequiredService<IWorkflowInvocations>();
         var receipts = calls.Consume(c.ExecutionRunId(), c.Id);
-        if (row.Routes.Any(r => r.Id == "failed") && receipts.Any(r => r.InvalidOutput || r.State == "failed") &&
-            receipts.All(r => r.State is "completed" or "failed") && c.GetRequiredService<Catalog>().UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
+        if (row.Kind == "Inference" && receipts is [var operationalReceipt] && operationalReceipt.Operational is { } operation)
         {
-            await Fail(c, row, "child_failed", "child_failed");
+            if (operationalReceipt.State is not ("failed" or "cancelled") || operationalReceipt.InvalidOutput)
+                throw new InvalidDataException("Invalid operational receipt.");
+            await Propagate(c, row, operation);
             return;
         }
         if (receipts.Count == 0 || receipts.Any(r => r.InvalidOutput || r.State is "uncertain" or "interrupted"))
             throw new InvalidDataException("workflow_tool_integrity_failure");
         try
         {
-            if (receipts.Any(r => r.State == "cancelled")) { await Fail(c, row, "child_cancelled"); return; }
-            if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Agent" && r.State == "failed")))
+            if (receipts.Any(r => r.State == "cancelled" && r.Operational == null)) { await Fail(c, row, "child_cancelled"); return; }
+            if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Agent" && (r.State == "failed" || r.State == "cancelled" && r.Operational != null))))
                 throw new InvalidDataException("workflow_tool_failed");
             if (row.Kind == "Inference")
             {
                 var catalog = c.GetRequiredService<Catalog>();
-                if (catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(c.ExecutionRunId())))
-                {
-                    if (receipts is not [var receipt] || !catalog.TryCallable(receipt.Binding, out var target))
-                        throw new InvalidDataException("invalid_inference_receipt");
-                    var value = JsonSerializer.SerializeToElement(target.DecodeResult(receipt.Outcome, receipt.Output!));
-                    if (row.ToolAssignmentIds != null)
-                    {
-                        var assignment = row.ToolAssignmentIds.GetValueOrDefault(receipt.Binding) ?? throw new InvalidDataException("unknown_callable_assignment");
-                        await Follow(c, row, value.GetRawText(), [WorkflowOutcome.PortId(assignment, receipt.Outcome ?? "done")]);
-                        return;
-                    }
-                    var response = row.ResponseSchema == null
-                        ? value.ValueKind == JsonValueKind.String ? value.GetString()! : throw new InvalidDataException("expected_string_response")
-                        : value.GetRawText();
-                    c.GetRequiredService<WorkflowModel>().ValidateResult(row, response);
-                    await Follow(c, row, response, ["done"]);
-                    return;
-                }
-                var output =
-                    receipts.Count == 1
-                        ? receipts[0].Output!
-                        : JsonSerializer.Serialize(
-                            receipts.Select(r => new
-                            {
-                                callId = ProviderCallId(r),
-                                result = r.Output,
-                            })
-                        );
-                c.GetRequiredService<WorkflowModel>().ValidateResult(row, output);
-                await Follow(c, row, output, ["done"]);
+                if (receipts is not [var receipt] || !catalog.TryCallable(receipt.Binding, out var target))
+                    throw new InvalidDataException("invalid_inference_receipt");
+                var value = JsonSerializer.SerializeToElement(target.DecodeResult(receipt.Outcome, receipt.Output!));
+                var assignment = row.ToolAssignmentIds?.GetValueOrDefault(receipt.Binding) ?? throw new InvalidDataException("unknown_callable_assignment");
+                await Follow(c, row, value.GetRawText(), [WorkflowOutcome.PortId(assignment, receipt.Outcome ?? throw new InvalidDataException("missing_callable_outcome"))]);
                 return;
             }
             var content = receipts
@@ -231,7 +245,7 @@ public abstract class CallableModelActivity : ModuleActivity
                     (AIContent)
                         new FunctionResultContent(
                             ProviderCallId(r),
-                            r.State == "failed" ? new { error = "child_failed" } : c.GetRequiredService<Catalog>().TryCallable(r.Binding, out var target)
+                            r.Operational is { } operationResult ? ModelOperation(operationResult) : r.State == "failed" ? new { status = "fault", error = "child_failed" } : c.GetRequiredService<Catalog>().TryCallable(r.Binding, out var target)
                                 ? target.ModelResult(r.Outcome, r.Output!) : throw new InvalidDataException("callable_unavailable")
                         )
                 )
@@ -239,13 +253,20 @@ public abstract class CallableModelActivity : ModuleActivity
             await Turn(c, row, [new(ChatRole.Tool, content)], c.GetProperty<int>("callRound") + 1);
         }
         catch (Exception e)
-            when (e is not OperationCanceledException
-                && !c.CancellationToken.IsCancellationRequested
+            when (KnownOperational(e)
+                && !OperationTokens.Token(c).IsCancellationRequested
             )
         {
             await Fail(c, row, e.GetType().Name, e.Data.Contains("xin.value") ? "contract_invalid" : "activity_failed", e.Data["xin.diagnostic"] as string);
         }
     }
+
+    private static JsonElement ModelOperation(OperationalValue<JsonElement> operation) => operation switch
+    {
+        OperationalFailure failure => JsonSerializer.SerializeToElement(new { status = "failure", failure }, WorkflowDesign.Json),
+        OperationalCancelled cancelled => JsonSerializer.SerializeToElement(new { status = "cancelled", evidence = cancelled.Evidence }, WorkflowDesign.Json),
+        _ => throw new InvalidDataException("Invalid operational tool result.")
+    };
 
     private static string ProviderCallId(Invocation receipt) =>
         receipt.Key[(receipt.Key.IndexOf('/') + 1)..];

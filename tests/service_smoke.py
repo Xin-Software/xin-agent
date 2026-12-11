@@ -19,6 +19,8 @@ import urllib.error
 import urllib.request
 
 import websocket
+from workflow_invocation import typed_graph, ret, ref
+from workflow_authoring import row, route
 
 
 def exercise(binary, directory):
@@ -32,11 +34,13 @@ def exercise(binary, directory):
                XIN_WORKFLOWS=os.path.abspath("examples/workflows"), XIN_SKILLS=os.path.abspath("examples/skills"),
                XIN_PROVIDER="fixture")
     workflows = os.path.join(directory, "workflows")
-    shutil.copytree(env["XIN_WORKFLOWS"], workflows)
-    env["XIN_WORKFLOWS"] = workflows
-    with open(os.path.join(workflows, "replay.json"), "w") as f:
-        json.dump(dict(definitionId="long-trace", root=dict(type="Elsa.Sequence", id="sequence", activities=[
-            dict(type="Xin.Echo", id=f"echo-{i}", version=1) for i in range(63)])), f)
+    os.mkdir(workflows)
+    env["XIN_WORKFLOWS"]=workflows
+    designs=[json.load(open("examples/workflows/"+name)) for name in ("approve-request.json","read-review.json")]
+    loop_body=json.load(open("examples/typed-workflows/counter-iteration.json"))
+    loop_body["id"]="trace-iteration"
+    next(r for r in loop_body["rows"] if r["id"]=="check")["right"]["value"]=20
+    designs.append(loop_body)
     ai_host = "Xin.Agent.AI" in binary
     with open(binary + ".deps.json") as deps:
         packages = json.load(deps)["libraries"]
@@ -46,14 +50,18 @@ def exercise(binary, directory):
         assert not any(pkg.startswith(("Microsoft.Agents.AI/", "Microsoft.Extensions.AI", "OpenAI/")) for pkg in packages)
     if ai_host:
         env["XIN_PROFILES"] = os.path.abspath("examples/profiles.json")
-        with open(os.path.join(workflows, "budget.json"), "w") as f:
-            json.dump(dict(definitionId="budget-limit", root=dict(type="Elsa.Sequence", id="root", activities=[
-                dict(type="Xin.Inference", id=f"step-{i}", version=1) for i in range(5)])), f)
+        steps=[dict(row("step-"+str(i),"Inference","",[route("response","Response","step-"+str(i+1) if i<4 else "ret"),route("operational","Propagate","op-"+str(i))]),
+            value=ref("ports.entry.done")) for i in range(5)]
+        designs.append(typed_graph("budget-limit",[*steps,ret("ret","ports.step-4.response"),*[ret("op-"+str(i)) for i in range(5)]]))
+        approval=dict(row("approval","Confirmation","",[route("approve","Approve","agent"),route("reject","Reject","no"),route("operational","Propagate","op")]),value={"kind":"literal","value":"service_name:{}"})
+        agent=dict(row("agent","Agent","",[route("done","Done","ret")]),tools=["service_name"],value=ref("ports.entry.done"))
+        designs.append(typed_graph("smoke-live",[approval,agent,ret("ret","ports.agent.done"),ret("no","ports.entry.done"),ret("op")]))
     event_secret = secrets.token_hex(32)
     env["XIN_EVENT_TOKEN"] = secrets.token_hex(32)
     env["XIN_EVENT_SECRET"] = event_secret
     env["XIN_PREVIOUS_EVENT_SECRET"] = secrets.token_hex(32)
     env["XIN_EXECUTION_SLOTS"] = "2"
+    env["Limits__Activities"] = "512"
     remote_keys = []
     human_approved = threading.Event()
     input_received = threading.Event()
@@ -123,10 +131,8 @@ def exercise(binary, directory):
                              arguments=["--silent", "--fail", "--max-time", "1", f"http://127.0.0.1:{remote.server_port}/tasks/test-1/result"],
                              network="none"))
         if ai_host:
-            config = dict(definitionId="command-agent", version=1, root=dict(type="Xin.Agent", id="agent",
-                          commandName=dict(typeName="String", expression=dict(type="Literal", value="count"))))
-            with open(os.path.join(workflows, "command-agent.json"), "w") as f:
-                json.dump(config, f)
+            work=dict(row("agent","Agent","",[route("done","Done","ret")]),tools=["command:count"],value={"kind":"literal","value":json.dumps({"stdin":"fixture"})})
+            designs.append(typed_graph("command-agent",[work,ret("ret","ports.agent.done")]))
         env["XIN_NETWORK"] = "whitelist"
         env["XIN_NETWORK_TARGETS"] = f"127.0.0.1:{remote.server_port}"
         env["XIN_COMMANDS"] = os.path.join(directory, "commands.json")
@@ -167,7 +173,7 @@ def exercise(binary, directory):
             if result["state"] == state:
                 return result
             time.sleep(.1)
-        raise AssertionError(result)
+        raise AssertionError((result, [e for e in http("/v1/runs/"+run+"/trace") if "failed" in e["type"] or "invocation" in e["type"]]))
 
     def rpc(ws, method, **params):
         ws.send(json.dumps(dict(jsonrpc="2.0", id=method, method=method, params=params)))
@@ -181,8 +187,26 @@ def exercise(binary, directory):
         assert rpc(ws, "initialize")["protocolVersion"] == 1
         return ws
 
-    submit = dict(workflow="confirm", input={"prompt": "persisted"}, idempotencyKey="gate")
+    submit = dict(workflow="confirm", input={"value": "persisted"}, idempotencyKey="gate")
     proc = start()
+    def publish_graph(graph, revision=0, basis=None):
+        socket_client=websocket.create_connection(base.replace("http:","ws:")+"/v1/ws",suppress_origin=True,header=["Authorization: Bearer "+operator])
+        try:
+            rpc(socket_client,"initialize")
+            saved=rpc(socket_client,"workflow/manage/save",id=graph["id"],revision=revision,published=basis,dataVersion=2,design=graph)
+            errors=rpc(socket_client,"workflow/manage/check",id=graph["id"],revision=saved["revision"],published=basis)["errors"]
+            assert not errors,errors
+            return rpc(socket_client,"workflow/manage/publish",id=graph["id"],revision=saved["revision"],published=basis)
+        finally:socket_client.close()
+    published={graph["id"]:publish_graph(graph) for graph in designs}
+    trace_graph=json.load(open("examples/typed-workflows/counter.json"))
+    trace_graph["id"]="long-trace"
+    trace_graph["callable"]["input"]["contract"]={"type":"string"}
+    trace_graph["callable"]["grants"]=["workflow/trace-iteration"]
+    trace_loop=next(r for r in trace_graph["rows"] if r["kind"]=="Loop")
+    trace_loop["tools"]=["workflow:trace-iteration@"+published["trace-iteration"]["basis"]]
+    trace_loop["value"]={"kind":"literal","value":0}
+    publish_graph(trace_graph)
     def measure(stage):
         with open(f"/proc/{proc.pid}/status") as f:
             rss = next(int(l.split()[1]) for l in f if l.startswith("VmRSS:"))
@@ -202,19 +226,19 @@ def exercise(binary, directory):
         time.sleep(1)
         print(f"idle_cpu_percent={(ticks()-start_ticks)*100/os.sysconf('SC_CLK_TCK')/(time.monotonic()-began):.2f}")
         http("/v1/runs", token="wrong", status=401)
-        http("/v1/runs", dict(submit, input={"prompt": runner}), status=422)
-        http("/v1/runs", {"input": {"prompt": "x"}}, status=422)
+        http("/v1/runs", dict(submit, input={"value": runner}), status=422)
+        http("/v1/runs", {"input": {"value": "x"}}, status=422)
         with concurrent.futures.ThreadPoolExecutor(8) as pool:
             ids = {r["runId"] for r in pool.map(lambda _: http("/v1/runs", submit, status=202), range(12))}
         assert len(ids) == 1
         gate = ids.pop()
         wait(gate, "suspended")
         measure("suspended")
-        http("/v1/runs", dict(submit, input={"prompt": "changed"}), status=409)
+        http("/v1/runs", dict(submit, input={"value": "changed"}), status=409)
         author_gate = http("/v1/runs", dict(submit, workflow="approve-request", idempotencyKey="authored"), status=202)["runId"]
         wait(author_gate, "suspended")
         skill = http("/v1/resources")[0]
-        lookup = http("/v1/runs", dict(submit, workflow="read-instructions", input={"prompt": "review"}, idempotencyKey="skill"), status=202)["runId"]
+        lookup = http("/v1/runs", dict(submit, workflow="read-instructions", input={"value": "review"}, idempotencyKey="skill"), status=202)["runId"]
         assert "boundary input" in wait(lookup, "completed")["result"]
         assert http("/v1/runs/" + lookup + "/resources")[0]["revision"] == skill["revision"]
         assert http("/v1/runs/" + lookup + "/trace?resourceId=" + skill["id"])[0]["type"] == "resource.resolved"
@@ -230,14 +254,14 @@ def exercise(binary, directory):
         slow = connect()
         slow.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
         rpc(slow, "execution/subscribe", runId=gate)
-        assert rpc(ws, "run/submit", input={"prompt": "hi"})["selectionRequired"]
+        assert rpc(ws, "run/submit", input={"value": "hi"})["selectionRequired"]
         assert rpc(ws, "session/start")["selectionRequired"]
         rpc(ws, "workflow/default", workflow="echo")
         session = rpc(ws, "session/start")
-        turn = rpc(ws, "run/submit", sessionId=session["sessionId"], input={"prompt": "hello"}, idempotencyKey="session")
+        turn = rpc(ws, "run/submit", sessionId=session["sessionId"], input={"value": "hello"}, idempotencyKey="session")
         assert wait(turn["runId"], "completed")["result"] == "hello"
         assert rpc(ws, "session/get", sessionId=session["sessionId"])["revision"] == 1
-        other = rpc(ws, "run/submit", workflow="echo", input={"prompt": "independent"}, idempotencyKey="echo")
+        other = rpc(ws, "run/submit", workflow="echo", input={"value": "independent"}, idempotencyKey="echo")
         assert wait(other["runId"], "completed")["result"] == "independent"
         rpc(ws, "execution/subscribe", runId=gate)
         first = json.loads(ws.recv())["params"]
@@ -258,13 +282,13 @@ def exercise(binary, directory):
             for n, action in enumerate([dict(operation="write", name="hello", text="world"),
                                          dict(operation="read", name="hello"),
                                          dict(operation="command", command="count", stdin="hello")]):
-                turn = http("/v1/runs", dict(sessionId=files["sessionId"], input={"prompt": json.dumps(action)}, idempotencyKey="files-"+str(n)), status=202)
+                turn = http("/v1/runs", dict(sessionId=files["sessionId"], input={"value": json.dumps(action)}, idempotencyKey="files-"+str(n)), status=202)
                 assert wait(turn["runId"], "completed")["result"].strip() == ["written", "world", "5"][n]
             for command, expected in [("approved", "completed"), ("blocked", "failed"), ("unknown", "failed"), ("oversize", "failed")]:
-                turn = http("/v1/runs", dict(workflow="local", input={"prompt": json.dumps(dict(operation="command", command=command))}, idempotencyKey="command-"+command), status=202)
+                turn = http("/v1/runs", dict(workflow="local", input={"value": json.dumps(dict(operation="command", command=command))}, idempotencyKey="command-"+command), status=202)
                 result = wait(turn["runId"], expected)
                 if command == "approved": assert json.loads(result["result"])["value"] == "verified remote result"
-            slow = http("/v1/runs", dict(workflow="local", input={"prompt": json.dumps(dict(operation="command", command="slow"))}, idempotencyKey="slow"), status=202)["runId"]
+            slow = http("/v1/runs", dict(workflow="local", input={"value": json.dumps(dict(operation="command", command="slow"))}, idempotencyKey="slow"), status=202)["runId"]
             for _ in range(100):
                 if any(e["type"] == "tool.started" for e in http("/v1/runs/"+slow+"/events")): break
                 time.sleep(.05)
@@ -276,27 +300,18 @@ def exercise(binary, directory):
                 time.sleep(.05)
             assert cancelled["state"] in ("cancelled", "interrupted", "failed") and time.monotonic()-before < 3, cancelled
         if "agent" in [w["name"] for w in http("/v1/workflows")]:
-            for workflow, calls in [("inference", 1), ("agent", 2), ("tool-loop", 2), ("chain", 2), ("parallel-review", 2), ("budget-review", 1), ("composed", 4), ("classified", 3), ("synthesized-review", 3)]:
+            for workflow, calls in [("inference", 1), ("agent", 1), ("tool-loop", 2), ("chain", 2), ("parallel-review", 2), ("budget-review", 1), ("composed", 2), ("classified", 1), ("synthesized-review", 3)]:
                 ai = http("/v1/runs", dict(submit, workflow=workflow, idempotencyKey=workflow), status=202)["runId"]
                 wait(ai, "completed")
                 usage = http("/v1/runs/" + ai + "/usage")
-                assert usage["calls"] == calls and usage["unsettled"] == 0, usage
-            invalid = http("/v1/runs", dict(submit, workflow="classified", idempotencyKey="invalid-class",
-                                input={"prompt":"fixture.invalid_selection"}), status=202)["runId"]
-            wait(invalid, "completed")
-            assert http("/v1/runs/"+invalid+"/trace?eventType=resource.selection_fallback")
-            routed = http("/v1/runs", dict(submit, workflow="routed", idempotencyKey="routed",
-                          input={"prompt": json.dumps({"profile": "reviewer", "prompt": "review this"})}), status=202)["runId"]
-            wait(routed, "completed")
-            assert {r["type"] for r in http("/v1/runs/" + routed + "/resources")} == {"skill", "model", "agent-profile"}
-            assert any(e["activityId"] for e in http("/v1/runs/" + routed + "/trace"))
+                assert usage["calls"] == calls and usage["unsettled"] == 0, (workflow,usage)
             ms = http("/v1/sessions", {"workflow": "agent"})
             for turn_no in (1, 2):
-                turn = http("/v1/runs", dict(sessionId=ms["sessionId"], input={"prompt":"use the tool"},
+                turn = http("/v1/runs", dict(sessionId=ms["sessionId"], input={"value":"use the tool"},
                             idempotencyKey=f"agent-session-{turn_no}"), status=202)
                 wait(turn["runId"], "completed")
                 assert http("/v1/sessions/"+ms["sessionId"])["revision"] == turn_no
-            http("/v1/runs", dict(sessionId=ms["sessionId"], workflow="live-agent", input={"prompt":"change"}, idempotencyKey="wrong-scope"), status=409)
+            http("/v1/runs", dict(sessionId=ms["sessionId"], workflow="live-agent", input={"value":"change"}, idempotencyKey="wrong-scope"), status=409)
             if os.getenv("XIN_TEST_SANDBOX") == "1":
                 tool_agent = http("/v1/runs", dict(submit, workflow="command-agent", idempotencyKey="command-agent"), status=202)["runId"]
                 wait(tool_agent, "completed")
@@ -304,22 +319,22 @@ def exercise(binary, directory):
             exhausted = http("/v1/runs", dict(submit, workflow="budget-limit", idempotencyKey="exhausted"), status=202)["runId"]
             wait(exhausted, "failed")
             assert http("/v1/runs/" + exhausted + "/usage")["calls"] == 4
-            missing = http("/v1/runs", dict(submit, workflow="inference", idempotencyKey="unknown", input={"prompt": "fixture.missing_usage"}), status=202)["runId"]
+            missing = http("/v1/runs", dict(submit, workflow="inference", idempotencyKey="unknown", input={"value": "fixture.missing_usage"}), status=202)["runId"]
             wait(missing, "uncertain")
             assert http("/v1/runs/" + missing + "/usage")["unsettled"] == 1
-            live = http("/v1/runs", dict(submit, workflow="live-agent", idempotencyKey="live"), status=202)["runId"]
+            live = http("/v1/runs", dict(submit, workflow="smoke-live", idempotencyKey="live"), status=202)["runId"]
             for _ in range(100):
                 pending = http("/v1/interactions?runId=" + live)
                 if pending: break
                 time.sleep(.1)
-            assert pending and pending[0]["operation"] == "service_name:{}"
-            assert http("/v1/runs/" + live + "/usage")["calls"] == 1
+            assert pending and pending[0]["description"] == "service_name:{}"
+            assert http("/v1/runs/" + live + "/usage")["calls"] == 0
             decision = dict(expectedRevision=1, response="approve", idempotencyKey="live-decision")
-            route = "/v1/interactions/" + pending[0]["interactionId"] + "/respond"
-            http(route, decision, status=403)
-            http(route, decision, token=operator)
+            interaction_path = "/v1/interactions/" + pending[0]["interactionId"] + "/respond"
+            http(interaction_path, decision, status=403)
+            http(interaction_path, decision, token=operator)
             assert wait(live, "completed")["result"] == "xin-agent"
-            interrupted = http("/v1/runs", dict(submit, workflow="live-agent", idempotencyKey="interrupt"), status=202)["runId"]
+            interrupted = http("/v1/runs", dict(submit, workflow="smoke-live", idempotencyKey="interrupt"), status=202)["runId"]
             for _ in range(100):
                 if http("/v1/interactions?runId=" + interrupted): break
                 time.sleep(.1)
@@ -332,18 +347,17 @@ def exercise(binary, directory):
         for f in os.listdir(env["XIN_STATE"]):
             if f in ("xin.db", "elsa.db") or f.endswith(("-wal", "-shm")):
                 shutil.copy2(os.path.join(env["XIN_STATE"], f), restore)
-        authored_path = os.path.join(workflows, "approve-request.json")
-        with open(authored_path) as config:
-            changed = json.load(config)
-        changed_gate = changed["root"]["activities"][0]
-        changed_gate["id"] = "replacement-text-gate"
-        changed_gate["eventName"]["expression"]["value"] = "xin.text"
-        with open(authored_path, "w") as config:
-            json.dump(changed, config)
         env["XIN_STATE"] = restore
         proc = start()
-        if "live-agent" in [w["name"] for w in http("/v1/workflows")]:
-            wait(interrupted, "interrupted")
+        if ai_host:
+            wait(interrupted,"suspended")
+            http("/v1/runs/"+interrupted+"/cancel",{})
+            wait(interrupted,"cancelled")
+        changed=json.loads(json.dumps(designs[0]))
+        changed["rows"]=[changed["rows"][0],dict(row("replacement-text-gate","Text input","",[route("done","Done","ret")]),value=ref("ports.entry.done")),ret("ret","ports.replacement-text-gate.done")]
+        changed["rows"][0]["routes"][0]["to"]="replacement-text-gate"
+        pin=published[changed["id"]]
+        publish_graph(changed,pin["revision"],pin["basis"])
         ws = connect()
         i = next(i for i in rpc(ws, "interaction/list") if i["runId"] == gate)
         rpc(ws, "execution/subscribe", runId=gate, afterSequence=1)
@@ -365,21 +379,21 @@ def exercise(binary, directory):
         resume_start = time.monotonic()
         assert http(path, response, token=operator) == http(path, response, token=operator)
         http(path, dict(response, response="reject"), token=operator, status=409)
-        assert wait(gate, "completed")["result"] == "persisted"
+        assert wait(gate, "completed")["result"] is True
         print(f"resume_and_poll_seconds={time.monotonic()-resume_start:.3f}")
         measure("resumed")
         journal = http("/v1/runs/" + gate + "/events")
         assert journal[0] == first
         assert [json.loads(ws.recv())["params"] for _ in journal[1:]] == journal[1:]
         ws.close()
-        for kind, value in [("choice", "review"), ("text", "written reply"), ("structured", {"answer": "42"})]:
+        for kind, value in [("choice", "first"), ("text", "written reply"), ("structured", {"summary":"Reviewed","accepted":False})]:
             run = http("/v1/runs", dict(submit, workflow=kind, idempotencyKey=kind), status=202)["runId"]
             wait(run, "suspended")
             gate_info = http("/v1/interactions?runId=" + run)[0]
-            assert gate_info["kind"] == kind
+            assert gate_info["kind"] == ("text" if kind=="structured" else kind), gate_info
             http("/v1/interactions/" + gate_info["interactionId"] + "/respond", dict(response, response=value))
             observed = wait(run, "completed")["result"]
-            assert (json.loads(observed) if kind == "structured" else observed) == value
+            assert observed == value
         delegated = http("/v1/runs", dict(submit, workflow="delegate", idempotencyKey="remote"), status=202)["runId"]
         wait(delegated, "suspended")
         for _ in range(100):
@@ -400,8 +414,8 @@ def exercise(binary, directory):
         assert len(responses) == 1
         assert wait(delegated, "completed")["result"] == "verified remote result"
         assert len(set(remote_keys)) == 1 and len(remote_keys) == 2
-        target = http("/v1/runs", dict(submit, workflow="wait-event", idempotencyKey="source"), status=202)["runId"]
-        stopping = http("/v1/runs", dict(submit, workflow="delegate", input={"prompt":"cancel me"}, idempotencyKey="remote-cancel"), status=202)["runId"]
+        target = http("/v1/runs", dict(submit, workflow="wait-event", input={"value":None}, idempotencyKey="source"), status=202)["runId"]
+        stopping = http("/v1/runs", dict(submit, workflow="delegate", input={"value":"cancel me"}, idempotencyKey="remote-cancel"), status=202)["runId"]
         wait(stopping, "suspended")
         stop_path = "/v1/runs/"+stopping+"/external/cancel"
         stop_key = {"idempotencyKey":"stop-remote"}
@@ -457,13 +471,12 @@ def exercise(binary, directory):
         http("/v1/runs/" + cancelled + "/cancel", {})
         wait(cancelled, "cancelled")
         print("Service smoke passed: admission, restart, independent execution, replay, approval and cancellation.")
-        denied = http("/v1/runs", dict(submit, workflow="skill", input={"prompt": "../forbidden"}, idempotencyKey="denied-skill"), status=202)["runId"]
+        denied = http("/v1/runs", dict(submit, workflow="skill", input={"value": "../forbidden"}, idempotencyKey="denied-skill"), status=202)["runId"]
         wait(denied, "failed")
         metric = http("/v1/runs/"+gate+"/metrics", {"name":"reviewed_count","value":1})
         assert http("/v1/runs/"+gate+"/metrics") == [metric]
         http("/v1/runs/"+gate+"/metrics", {"name":"unbounded/name","value":1}, status=422)
-        historic = http("/v1/runs", dict(submit, workflow="historical-evaluation", idempotencyKey="hist"), status=202)["runId"]
-        assert json.loads(wait(historic, "completed")["result"])["section"] == "history"
+        assert http("/v1/runs/"+gate+"/trace?outcome=completed")
         assert http("/v1/runs", submit, status=202)["runId"] == gate
         history_before = http("/v1/runs/"+gate+"/events")
         http("/v1/runs/"+gate+"/annotations", {"note": "reviewed"})
@@ -483,11 +496,11 @@ def exercise(binary, directory):
         assert sequences == list(range(1, sequences[-1]+1)) and records[-1]["state"] == "completed"
         assert gap["earliestSequence"] > 1
         assert http("/v1/runs/" + late + "/trace")[0]["sequence"] == 1
-        assert http("/v1/runs/" + late + "/trace?eventType=activity.started&activityId=echo-1")[0]["activityId"] == "echo-1"
+        assert http("/v1/runs/" + late + "/trace?eventType=activity.started&activityId=loop")[0]["activityId"] == "loop"
         http("/v1/history?workflow=echo&limit=33", status=422)
         http("/v1/runs/"+gate+"/events?afterSequence=99999", status=422)
         if ai_host:
-            stalled = http("/v1/runs", dict(submit, workflow="inference", idempotencyKey="crash-provider", input={"prompt":"fixture.wait"}), status=202)["runId"]
+            stalled = http("/v1/runs", dict(submit, workflow="inference", idempotencyKey="crash-provider", input={"value":"fixture.wait"}), status=202)["runId"]
             for _ in range(100):
                 if http("/v1/runs/"+stalled+"/usage")["unsettled"]: break
                 time.sleep(.1)

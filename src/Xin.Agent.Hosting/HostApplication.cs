@@ -73,9 +73,7 @@ public static class HostApplication
         else if (File.Exists(Path.Combine(directory, "xin.db")))
             throw new InvalidDataException("Application ledger without its Elsa database. Restore the pair or use a fresh XIN_STATE directory.");
         var connection = new SqliteConnectionStringBuilder { DataSource = database }.ToString();
-        foreach (var gate in new[] { "choice", "text", "structured" }) catalog.Register(gate, $"xin-{gate}-v1");
-        InvokePinned.Register(catalog);
-        catalog.RegisterLegacyCall("echo", "xin-echo-v1", []);
+        foreach (var gate in new[] { "choice", "text", "structured" }) catalog.Register(gate, $"xin-{gate}-v2");
         builder.Services.AddSingleton<IWorkflowInvocations>(sp => sp.GetRequiredService<RunStore>());
         foreach (var module in modules) module.Configure(builder.Services, catalog, directory, config);
         var eventSecret = config["XIN_EVENT_SECRET"];
@@ -99,16 +97,16 @@ public static class HostApplication
                 hashes.Add(hash);
                 if (name == "XIN_EVENT_TOKEN") tokenHash = hash;
             }
-            builder.Services.AddSingleton(sp => new ResumeInput("wait-event", sp.GetRequiredService<RunStore>().EventValue));
+            builder.Services.AddSingleton(sp => new ResumeInput("wait-event", sp.GetRequiredService<RunStore>().EventValue, "Wait for event", sp.GetRequiredService<RunStore>().HasEventReceipt));
             ingress = new EventIngress(source, new[] { eventSecret, previous }.OfType<string>().ToArray(), tokenHash);
-            catalog.Register("wait-event", "xin-wait-event-v1");
+            catalog.Register("wait-event", "xin-wait-event-v2");
         }
         var skills = new Skills(config["XIN_SKILLS"]);
         builder.Services.AddSingleton(skills);
         catalog.RegisterResources(skills);
         builder.Services.AddSingleton(new Profiles(config["XIN_PROFILES"], skills, catalog));
         if (ingress != null) catalog.AddResource(new Resource("event-subscription", source, 1, "v1", "Signed external event source"));
-        if (skills.Metadata.Any()) catalog.Register("skill", "xin-skill-v1");
+        if (skills.Metadata.Any()) catalog.Register("skill", "xin-skill-v2");
         var limits = config["XIN_LIMITS"] != null ? ExecutionLimits.Load(config["XIN_LIMITS"]) : ExecutionLimits.Validate(config.GetSection("Limits").Get<ExecutionLimits>() ?? new());
         var policyDigest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(limits)));
         catalog.AddResource(new Resource("execution-policy", "default", 1, policyDigest, "Run-level resource limits"));
@@ -152,15 +150,15 @@ public static class HostApplication
         elsa.AddActivity<Elsa.Workflows.Activities.If>();
         elsa.AddActivity<Elsa.Workflows.Activities.Flowchart.Activities.Flowchart>();
         elsa.AddActivity<Elsa.Workflows.Runtime.Activities.Event>();
-        elsa.AddActivity<Echo>();
         elsa.AddActivity<WorkflowBlock>();
+        elsa.AddActivity<AsyncOperationBlock>();
+        builder.Services.AddSingleton<OperationTokens>();
+        builder.Services.AddNotificationHandler<OperationResumed>();
         elsa.AddWorkflowActivities();
-        elsa.AddActivity<Inspect>();
-        elsa.AddActivity<InvokePinned>();
-        elsa.AddActivity<BudgetAvailable>();
-        elsa.AddActivity<ReadEvidence>();
+        if (ingress != null) elsa.AddWorkflowActivity<WaitForEvent>(new("Wait for event", [], ["done"], [], ["result"],
+            InputSchema: JsonSerializer.SerializeToElement(new { type = "null" }), OutputSchema: JsonSerializer.SerializeToElement(new { type = "string" })));
         foreach (var module in modules) module.RegisterActivities(elsa);
-        elsa.AddActivity<ReadSkill>();
+        elsa.AddAuthorableActivity<ReadSkill>();
         elsa.UseDapper(store =>
         {
             store.DbConnectionProvider = _ => new SqliteDbConnectionProvider(connection);

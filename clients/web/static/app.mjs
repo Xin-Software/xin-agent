@@ -1,6 +1,6 @@
 import { toolBuilder } from "./tool-builder.mjs";
 import { Graph } from "./graph.mjs";
-import { editor, canvas, rpc, toolInputs, typeAdministration, responseFields } from "./editor.mjs";
+import { editor, canvas, rpc, typeAdministration, responseFields } from "./editor.mjs";
 let source,
   refreshTimer,
   epoch = 0;
@@ -147,16 +147,6 @@ function init() {
   const typePanel = root.querySelector("[data-type-admin]");
   if (typePanel) typeAdministration(typePanel, base).catch(error=>{typePanel.textContent=error.message;});
   toolBuilder(root.querySelector("[data-tool-builder]"));
-  for (const panel of root.querySelectorAll("[data-tool-inputs]")) {
-    const prompt = panel.closest("form").querySelector("textarea[name=prompt]");
-    const row = { text: prompt.value };
-    function renderInputs() {
-      panel.replaceChildren();
-      toolInputs(panel, JSON.parse(panel.dataset.toolInputs), row, [], () => { prompt.value = row.text; }, renderInputs, false);
-    }
-    renderInputs();
-    prompt.closest("label").hidden = true;
-  }
   if (root.querySelector("#author"))
     editor(root.querySelector("#author"), base).catch(
       (e) => (document.querySelector("#feedback").textContent = e.message),

@@ -7,5 +7,5 @@ case "$(uname -m)" in
     *) exit 2 ;;
 esac
 for app in Xin.Agent.Service Xin.Agent.AI; do
-    python3 tests/service_smoke.py "src/$app/bin/Release/net10.0/$rid/publish/$app"
+    python3 tests/service_smoke.py "src/$app/bin/Release/net11.0/$rid/publish/$app"
 done

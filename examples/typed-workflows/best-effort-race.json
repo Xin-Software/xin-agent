@@ -43,8 +43,7 @@
         {
           "id": "done",
           "label": "Continue",
-          "to": "fork",
-          "value": null
+          "to": "fork"
         }
       ]
     },
@@ -57,14 +56,12 @@
         {
           "id": "text",
           "label": "Text",
-          "to": "text",
-          "value": null
+          "to": "text"
         },
         {
           "id": "count",
           "label": "Count",
-          "to": "count",
-          "value": null
+          "to": "count"
         }
       ]
     },
@@ -80,8 +77,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "race",
-          "value": null
+          "to": "race"
         }
       ]
     },
@@ -100,8 +96,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "race",
-          "value": null
+          "to": "race"
         }
       ]
     },
@@ -114,14 +109,17 @@
         {
           "id": "2a8965fe67fdd77b5c683739eec0c39987e61545b04f4ecb68483f2f7ab45848",
           "label": "Text",
-          "to": "settle-text",
-          "value": null
+          "to": "settle-text"
         },
         {
           "id": "9b78faa7bdd6022f07389b7afc4d7ae68dc9da76649488eb24bf690ed0454905",
           "label": "Count",
-          "to": "settle-count",
-          "value": null
+          "to": "settle-count"
+        },
+        {
+          "id": "operational",
+          "label": "Failure or cancellation",
+          "to": "operation-settle"
         }
       ]
     },
@@ -134,8 +132,7 @@
         {
           "id": "done",
           "label": "Settled",
-          "to": "return-text",
-          "value": null
+          "to": "return-text"
         }
       ]
     },
@@ -148,8 +145,7 @@
         {
           "id": "done",
           "label": "Settled",
-          "to": "return-count",
-          "value": null
+          "to": "return-count"
         }
       ]
     },
@@ -163,8 +159,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ],
       "value": {
@@ -182,14 +177,39 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ],
       "value": {
         "kind": "reference",
         "source": "ports.race.9b78faa7bdd6022f07389b7afc4d7ae68dc9da76649488eb24bf690ed0454905"
       }
+    },
+    {
+      "id": "operation-settle",
+      "title": "Settle unsuccessful operation",
+      "kind": "Wait for settlement",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "operation-return"
+        }
+      ]
+    },
+    {
+      "id": "operation-return",
+      "title": "Propagate",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
     }
   ]
 }

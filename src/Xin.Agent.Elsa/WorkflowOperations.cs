@@ -1,0 +1,124 @@
+using System.Text.Json;
+using Elsa.Extensions;
+using Elsa.Workflows;
+using Xin.Agent.Core;
+
+namespace Xin.Agent.Workflows;
+
+public partial class WorkflowBlock
+{
+    private static BoundInputs Inputs(ActivityExecutionContext c, WorkflowDesign graph, WorkflowRow row)
+    {
+        var typed = new TypedWorkflow(graph, c.GetRequiredService<Catalog>());
+        var values = WorkflowValues.ReadOperational(c);
+        var continuations = WorkflowValues.Continuations(c, graph, row);
+        if (continuations.Length > 0)
+            return FunctionalInputs.Resolve(continuations.Select(p => new OperationalInput(p.Id, true, p.Value)));
+        var inputs = new List<OperationalInput>();
+        var contributions = new Dictionary<string, UnsuccessfulInput>(StringComparer.Ordinal);
+        BoundInputs Resolve()
+        {
+            var result = FunctionalInputs.Resolve(inputs);
+            return result with { Contributions = result.Contributions.Concat(contributions.Values).OrderBy(p => p.Id, StringComparer.Ordinal).ToArray() };
+        }
+        void Add(string id, ValueBinding? binding)
+        {
+            if (binding != null) inputs.Add(new(id, true, typed.ResolveOperational(binding, values, (source, value) =>
+            {
+                var key = id + ":" + source;
+                contributions[key] = new(key, value);
+            })));
+        }
+        Add("value", row.Value);
+        Add("right", row.Right);
+        if (WorkflowDesign.Human(row.Kind) && row.Value == null) Add("value", new("template", JsonSerializer.SerializeToElement(row.Text)));
+        foreach (var (id, binding) in row.InferenceSettings ?? []) Add("setting." + id, binding);
+        var resolved = Resolve();
+        if (resolved.Value is not Successful<IReadOnlyDictionary<string, JsonElement>>) return resolved;
+        var selected = row.Tools ?? [];
+        if (row.InferenceSettings?.TryGetValue("tools", out var selection) == true &&
+            typed.ResolveOperational(selection, values) is Successful<JsonElement> selectedValue)
+        {
+            TypedWorkflow.Settings["tools"].Validate(selectedValue.Value, "tools");
+            selected = selectedValue.Value.Deserialize<string[]>()!;
+        }
+        foreach (var tool in selected)
+            foreach (var (id, binding) in row.ArgumentsFor(tool) ?? []) Add("tool." + tool + "." + id, binding);
+        inputs.AddRange(WorkflowValues.Continuations(c, graph, row).Select(p => new OperationalInput(p.Id, true, p.Value)));
+        return Resolve();
+    }
+
+    private static WorkflowRow Recover(ActivityExecutionContext c, WorkflowDesign graph, WorkflowRow row, OperationalFailure failure)
+    {
+        var values = WorkflowValues.ReadOperational(c);
+        values["error"] = new Successful<JsonElement>(JsonSerializer.SerializeToElement(failure, WorkflowDesign.Json));
+        var replacement = new TypedWorkflow(graph, c.GetRequiredService<Catalog>()).ResolveOperational(row.RecoveryInput!, values);
+        if (replacement is not Successful<JsonElement> success) throw new InvalidOperationException("Recovery configuration did not produce an input.");
+        var recovered = row with { Value = new("literal", success.Value), RecoveryInput = null, Text = "" };
+        new TypedWorkflow(graph, c.GetRequiredService<Catalog>()).Input(recovered)?.Validate(success.Value, row.Id + ".recoveryInput");
+        c.GetRequiredService<IBlockState>().BlockEvent(c.ExecutionRunId(), row.Id, c.Id, "operation.recovering", new { failure.Evidence });
+        return recovered;
+    }
+
+    internal static async ValueTask Propagate(ActivityExecutionContext c, WorkflowRow row, OperationalValue<JsonElement> value, bool produced = false)
+    {
+        if (value is Successful<JsonElement>) throw new InvalidOperationException("Expected an unsuccessful operational case.");
+        var db = c.GetRequiredService<IBlockState>();
+        var run = c.ExecutionRunId();
+        var graph = c.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(run))!;
+        if (c.GetRequiredService<IRunDispatch>().OperationUncertain(run, c.Id)) throw new InvalidOperationException("Uncertain operations cannot propagate normally.");
+        var kind = value is OperationalFailure ? "failure" : "cancelled";
+        var envelope = JsonSerializer.Serialize(value, WorkflowDesign.Json);
+        db.BlockEvent(run, row.Id, c.Id, "operation." + (produced ? "produced_" : "propagated_") + kind, new { value = JsonSerializer.Deserialize<JsonElement>(envelope) });
+        c.SetProperty("operationalCase", kind);
+        db.VisitOutput(c.Id, envelope);
+        if (row.Kind == "Return")
+        {
+            EnsureReturnSettled(c);
+            db.SetReply(run, c.Id);
+            db.PutBlockValue(run, "reply.operation", envelope);
+            c.WorkflowExecutionContext.Output["operation"] = envelope;
+            await c.CompleteActivityWithOutcomesAsync("done");
+            return;
+        }
+        var routes = graph.Rows.Single(r => r.Id == row.Id).Routes;
+        var application = routes.Where(r => r.Id is not ("failed" or "operational")).ToArray();
+        if (row.Kind == "Parallel" && routes.All(r => r.Id != "operational"))
+        {
+            // A Parallel activates every declared branch; these outcomes are not alternatives.
+            WorkflowValues.Output(c, graph, row, application.Select(r => r.Id).ToArray(), value);
+            foreach (var branch in application)
+                db.RouteInput(run, row.Id, branch.To!, "", branch.Grants, false);
+            await c.CompleteActivityWithOutcomesAsync(application.Select(r => r.Id).ToArray());
+            return;
+        }
+        var route = routes.SingleOrDefault(r => r.Id == "operational") ??
+            (application.Length == 1 ? application[0] : throw new InvalidOperationException("An explicit operational continuation is required."));
+        WorkflowValues.Output(c, graph, row, [route.Id], value);
+        if (route.To == "$finish") throw new InvalidOperationException("Operational completion requires Return.");
+        db.RouteInput(run, row.Id, route.To!, "", route.Grants, false);
+        db.BlockEvent(run, row.Id, c.Id, "block.routed", new { row.Title, exit = route.Id, route.Label, destination = route.To });
+        await c.CompleteActivityWithOutcomesAsync(route.Id);
+    }
+
+    internal static OperationalFailure Failure(ActivityExecutionContext context, string code, string? diagnostic) => new(
+        diagnostic switch
+        {
+            "conversion" => "conversion_invalid",
+            "tool_output" => "tool_output_invalid",
+            "permission" => "permission_denied",
+            "call_count" => "call_count_invalid",
+            _ => code
+        },
+        diagnostic switch
+        {
+            "conversion" => "The value could not be converted to the requested type.",
+            "tool_output" => "The tool returned a value incompatible with its output contract.",
+            "permission" => "The required resource grant was denied.",
+            "call_count" => "Inference accepts one callable result per response. No children were admitted.",
+            _ => "The operation could not satisfy its declared contract."
+        }, new(context.ExecutionRunId(), context.Id));
+
+    internal static bool KnownOperational(Exception error) => error.Data.Contains("xin.value") ||
+        error.Data["xin.diagnostic"] is "permission" or "tool_output" or "conversion" or "call_count";
+}

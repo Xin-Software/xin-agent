@@ -62,6 +62,11 @@ def exercise(state):
             with sqlite3.connect(state/"elsa.db") as db:
                 snapshot=json.loads(db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(rid,)).fetchone()[0])
                 assert snapshot["properties"]["Flowchart:ExecutionMode"]=="TokenBased"
+        # Exercise the crash window after dispatch claims the response but before
+        # the native bookmark turn commits its ledger suspension. The durable
+        # checkpoint and response receipt must recover even with a running ledger.
+        with sqlite3.connect(state/"xin.db") as db:
+            db.execute("UPDATE runs SET state='running' WHERE id=?",(rid,))
         # Hard process stop after one branch completed and another remains bookmarked.
         with host(state,True) as api:
             restored=pending(api,rid,1)[0]
@@ -84,7 +89,7 @@ def exercise(state):
         graph["rows"][3]["routes"][0]["to"]="assign"
         graph["rows"][-1]["value"]["properties"]["right"]=ref("vars.review")
         graph["rows"] += [dict(id="condition",title="Review needed?",kind="Condition",text="",op="equals",value=ref("ports.entry.done"),right=dict(kind="literal",value=True),
-                routes=[route("true","Review","right"),route("false","Skip","skip")]),
+                routes=[route("true","Review","right"),route("false","Skip","skip"),route("operational","Propagate","merge")]),
             dict(id="assign",title="Use review",kind="Set variable",text="",variable="review",op="set",value=ref("ports.right.done"),routes=[route("done","Done","merge")]),
             dict(id="skip",title="Skip review",kind="Set variable",text="",variable="review",op="set",value=dict(kind="literal",value="Skipped"),routes=[route("done","Done","merge")]),
             row("merge","Merge","",[route("done","Done","join")])]
@@ -113,9 +118,10 @@ def exercise(state):
         recovered=parallel();recovered["id"]="explicit-recovered-branch"
         recovered["data"]["variables"]=[dict(name="count",scope="run",schema={"type":"integer"}),dict(name="review",scope="run",schema={"type":"string"})]
         recovered["rows"][3]=dict(id="right",title="Convert",kind="Set variable",text="",variable="count",op="set",value=dict(kind="convert",to="integer",**{"from":dict(kind="literal",value="invalid")}),
-            routes=[route("done","Converted","success"),route("failed","Recover","recover")])
+            routes=[route("done","Converted","success"),route("operational","Recover","recover")])
         recovered["rows"][-1]["value"]["properties"]["right"]=ref("vars.review")
         recovered["rows"] += [dict(id=key,title=key,kind="Set variable",text="",variable="review",op="set",value=dict(kind="literal",value=key),routes=[route("done","Continue","merge")]) for key in ("success","recover")]
+        next(r for r in recovered["rows"] if r["id"]=="recover")["recoveryInput"]=dict(kind="literal",value="recover")
         recovered["rows"].append(row("merge","Merge","",[route("done","Continue","join")]))
         publish(api,recovered)
         rid=api("run/submit",workflow=recovered["id"],input={"value":True},idempotencyKey="recover")["runId"]
@@ -127,9 +133,10 @@ def exercise(state):
         unhandled["rows"]=[r for r in unhandled["rows"] if r["id"]!="recover"]
         publish(api,unhandled)
         rid=api("run/submit",workflow=unhandled["id"],input={"value":True},idempotencyKey="unhandled")["runId"]
+        answer(api,pending(api,rid,1)[0])
         finish(api,rid,"failed")
         assert not [q for q in api("interaction/list",runId=rid) if q["state"]=="pending"]
-        assert count_visits(api,rid,"join")==count_visits(api,rid,"ret")==0
+        assert count_visits(api,rid,"join")==count_visits(api,rid,"ret")==1
         rid=api("run/submit",workflow="explicit-parallel",input={"value":True},idempotencyKey="cancel")["runId"]
         pending(api,rid,2)
         api("run/cancel",runId=rid)

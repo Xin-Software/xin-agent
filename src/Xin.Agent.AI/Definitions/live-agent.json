@@ -1,11 +1,83 @@
 {
-  "id": "xin-live-agent-v1",
-  "definitionId": "live-agent",
-  "name": "Agent with tool confirmation",
-  "version": 1,
-  "root": {
-    "type": "Xin.ApprovalAgent",
-    "id": "agent-result",
-    "version": 1
-  }
+  "id": "live-agent",
+  "title": "Live Agent",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Live Agent",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "respond"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.respond.done"
+      }
+    },
+    {
+      "id": "respond",
+      "title": "Respond",
+      "kind": "Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "model": "default",
+      "tools": [
+        "service_name"
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    }
+  ]
 }

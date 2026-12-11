@@ -1,3 +1,4 @@
+using Xin.Agent.Core;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Elsa.Extensions;
@@ -291,6 +292,12 @@ static IEnumerable<(string, JsonObject)> ConstructCases()
 }
 static IEnumerable<(string, JsonObject)> Cases()
 {
+    yield return ("operational-cancel-join", Flow(
+        [Fork("fork", "left", "right"), Gate("a-operation"), Mark("publish", "publish-cancelled"),
+            Gate("z-operation"), MergeNode("join", "Merge"), Mark("consume", "consume-cancelled")],
+        [Edge("fork", "a-operation", "left"), Edge("fork", "z-operation", "right"),
+            Edge("a-operation", "publish"), Edge("publish", "join"), Edge("z-operation", "join"), Edge("join", "consume")]));
+
     yield return (
         "targeted-cancel",
         Flow(
@@ -478,6 +485,30 @@ namespace PortProbe
             Number.Set(context, Count.Get(context) + (Outcome.Get(context) == "increment" ? 1 : 0));
             Message.Set(context, Text.GetOrDefault(context));
             var outcome = Outcome.Get(context);
+            if (outcome == "publish-cancelled")
+            {
+                OperationalValue<JsonElement> value = new OperationalCancelled("source", new("probe", context.Id));
+                context.WorkflowExecutionContext.SetProperty("probe:operational", JsonSerializer.Serialize(value, WorkflowDesign.Json));
+                output["producedCase"] = "cancelled";
+                outcome = "Done";
+            }
+            if (outcome == "consume-cancelled")
+            {
+                var encoded = context.WorkflowExecutionContext.GetProperty<string>("probe:operational")!;
+                var value = JsonSerializer.Deserialize<OperationalValue<JsonElement>>(encoded, WorkflowDesign.Json);
+                var combined = FunctionalInputs.Resolve([
+                    new("left", true, value),
+                    new("right", true, new Successful<JsonElement>(JsonSerializer.SerializeToElement(42)))]);
+                var propagated = await FunctionalBinding.Bind<IReadOnlyDictionary<string, JsonElement>, JsonElement>(combined.Value, _ =>
+                {
+                    output["unexpectedOperation"] = true;
+                    throw new InvalidOperationException("Cancelled input must bypass the operation.");
+                });
+                if (propagated is not OperationalCancelled cancelled) throw new InvalidOperationException("Cancellation was lost.");
+                output["consumedCase"] = "cancelled";
+                output["originalEvidence"] = cancelled.Evidence.VisitId;
+                outcome = "Done";
+            }
             if (outcome == "cancel-target")
             {
                 var target =

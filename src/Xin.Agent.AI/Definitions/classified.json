@@ -1,70 +1,192 @@
 {
-  "id": "xin-classified-v1",
-  "definitionId": "classified",
-  "version": 1,
-  "root": {
-    "id": "root",
-    "type": "Elsa.Sequence",
-    "version": 1,
+  "id": "classified",
+  "title": "Classified",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
     "variables": [
       {
-        "id": "available",
-        "name": "Available",
-        "typeName": "Boolean"
-      }
-    ],
-    "activities": [
-      {
-        "id": "check",
-        "type": "Xin.ChooseBundle",
-        "version": 1,
-        "result": {
-          "typeName": "Boolean",
-          "memoryReference": {
-            "id": "available"
-          }
-        }
-      },
-      {
-        "id": "branch",
-        "type": "Elsa.If",
-        "version": 1,
-        "condition": {
-          "typeName": "Boolean",
-          "expression": {
-            "type": "Variable",
-            "value": {
-              "id": "available",
-              "name": "Available",
-              "typeName": "Boolean"
-            }
-          }
-        },
-        "then": {
-          "id": "reviewer",
-          "version": 1,
-          "type": "Xin.Agent",
-          "modelAlias": {
-            "typeName": "String",
-            "expression": {
-              "type": "Literal",
-              "value": "review"
-            }
-          }
-        },
-        "else": {
-          "id": "primary",
-          "version": 1,
-          "type": "Xin.Agent",
-          "modelAlias": {
-            "typeName": "String",
-            "expression": {
-              "type": "Literal",
-              "value": "default"
-            }
-          }
+        "name": "selectedModel",
+        "scope": "run",
+        "schema": {
+          "type": "string"
         }
       }
     ]
-  }
+  },
+  "callable": {
+    "description": "Classified",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "classify"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.respond.response"
+      }
+    },
+    {
+      "id": "classify",
+      "title": "Classify",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "True",
+          "to": "complex"
+        },
+        {
+          "id": "false",
+          "label": "False",
+          "to": "simple"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "op-return"
+        }
+      ],
+      "op": "equals",
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "right": {
+        "kind": "literal",
+        "value": "security"
+      }
+    },
+    {
+      "id": "complex",
+      "title": "Complex",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "merge"
+        }
+      ],
+      "variable": "selectedModel",
+      "op": "set",
+      "value": {
+        "kind": "literal",
+        "value": "review"
+      }
+    },
+    {
+      "id": "simple",
+      "title": "Simple",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "merge"
+        }
+      ],
+      "variable": "selectedModel",
+      "op": "set",
+      "value": {
+        "kind": "literal",
+        "value": "default"
+      }
+    },
+    {
+      "id": "merge",
+      "title": "Merge",
+      "kind": "Merge",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "respond"
+        }
+      ]
+    },
+    {
+      "id": "respond",
+      "title": "Respond",
+      "kind": "Inference",
+      "text": "",
+      "routes": [
+        {
+          "id": "response",
+          "label": "Response",
+          "to": "ret"
+        }
+      ],
+      "model": "default",
+      "tools": [],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "toolAssignmentIds": {},
+      "inferenceSettings": {
+        "model": {
+          "kind": "reference",
+          "source": "vars.selectedModel"
+        }
+      }
+    },
+    {
+      "id": "op-return",
+      "title": "Op Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ]
 }

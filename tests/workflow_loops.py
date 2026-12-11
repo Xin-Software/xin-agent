@@ -18,8 +18,9 @@ def body():
             dict(id="set",title="Carry input",kind="Set variable",text="",variable="counter",op="set",value=ref("ports.entry.done"),routes=[route("done","Done","add")]),
             dict(id="add",title="Increment",kind="Set variable",text="",variable="counter",op="add",value=dict(kind="literal",value=1),routes=[route("done","Done","question")]),
             row("question","Text input","Iteration {{vars.counter}}",[route("done","Continue","check")]),
-            dict(id="check",title="Finished?",kind="Condition",text="",op="atLeast",value=ref("vars.counter"),right=dict(kind="literal",value=3),routes=[route("true","Done","done"),route("false","Repeat","repeat")]),
-            *[dict(id=key,title=key,kind="Return",text="",outcome=key,value=ref("vars.counter"),routes=[route("done","Done","$finish")]) for key in ("repeat","done")]])
+            dict(id="check",title="Finished?",kind="Condition",text="",op="atLeast",value=ref("vars.counter"),right=dict(kind="literal",value=3),routes=[route("true","Done","done"),route("false","Repeat","repeat"),route("operational","Propagate","op-return")]),
+            *[dict(id=key,title=key,kind="Return",text="",outcome=key,value=ref("vars.counter"),routes=[route("done","Done","$finish")]) for key in ("repeat","done")],
+            dict(id="op-return",title="Propagate",kind="Return",text="",routes=[route("done","Done","$finish")])])
 
 
 def exercise(state, parallel=False):
@@ -28,7 +29,7 @@ def exercise(state, parallel=False):
         if parallel:
             child["callable"]["grants"]=["tool/service_name"]
             child["rows"][0]["routes"][0]["to"]="authority"
-            child["rows"] += [dict(id="authority",title="Iteration restriction",kind="Condition",text="",op="equals",value=ref("ports.entry.done"),right=dict(kind="literal",value=0),routes=[dict(id="true",label="Restrict",to="authority-merge",grants=[]),route("false","Inherit","authority-merge")]),
+            child["rows"] += [dict(id="authority",title="Iteration restriction",kind="Condition",text="",op="equals",value=ref("ports.entry.done"),right=dict(kind="literal",value=0),routes=[dict(id="true",label="Restrict",to="authority-merge",grants=[]),route("false","Inherit","authority-merge"),route("operational","Propagate","authority-merge")]),
                 row("authority-merge","Merge","",[route("done","Continue","set")])]
             next(r for r in child["rows"] if r["id"]=="add")["routes"][0]["to"]="fork"
             next(r for r in child["rows"] if r["id"]=="question")["routes"][0]["to"]="join"

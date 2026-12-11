@@ -11,7 +11,7 @@ import tempfile
 
 project = Path(__file__).resolve().parent
 subprocess.run(["dotnet", "build", str(project / "ElsaPorts.csproj"), "--verbosity", "quiet"], check=True)
-binary = project / "bin/Debug/net10.0/ElsaPorts.dll"
+binary = project / "bin/Debug/net11.0/ElsaPorts.dll"
 state = Path(tempfile.mkdtemp(prefix="xin-elsa-ports-"))
 checks = 0
 
@@ -32,8 +32,13 @@ for mode, reverse in [(mode, reverse) for mode in ["CounterBased", "TokenBased"]
             env={**os.environ, "PROBE_REVERSE": "1" if reverse else "0"},
         )
         rows = [json.loads(line) for line in result.stdout.splitlines() if line.startswith("{")]
-        check(len(rows) == 40, f"{mode}: expected 40 scenarios")
+        check(len(rows) == 41, f"{mode}: expected 41 scenarios")
         steps.append({row["name"]: row for row in rows})
+    operational = steps[-1]["operational-cancel-join"]
+    check(operational["status"] == "Finished", f"{mode}: normal cancellation completion satisfies strict Join")
+    check(operational["output"]["joinVisits"] == 1 and operational["output"]["consumeVisits"] == 1, f"{mode}: Join and consumer run once")
+    check(operational["output"]["consumedCase"] == "cancelled" and "unexpectedOperation" not in operational["output"], f"{mode}: original cancellation bypasses consumer operation")
+    check(operational["output"]["originalEvidence"] in operational["output"]["publishExecutionIds"], f"{mode}: original provenance retained across restart")
     for join in ["WaitAll", "WaitAllActive", "Implicit"]:
         name = "parallel-" + join
         check(set(steps[0][name]["bookmarks"]) == {"left", "right"}, f"{mode}/{name}: two suspended branches")
@@ -95,5 +100,5 @@ for mode, reverse in [(mode, reverse) for mode in ["CounterBased", "TokenBased"]
         check(cancelled["output"]["targetTokenCancelled"] is False, f"{mode}: cancelling context does not signal its CLR token")
         check("target" not in steps[2]["targeted-cancel"]["bookmarks"], f"{mode}: targeted bookmark removal survives restart")
     check(steps[-1]["targeted-cancel"]["status"] == "Finished", f"{mode}: targeted cancellation workflow settles")
-    print(f"{mode}, reverse={reverse}: 40 scenarios, seven separate processes verified")
+    print(f"{mode}, reverse={reverse}: 41 scenarios, seven separate processes verified")
 print(f"{checks} checks passed. Durable observations retained in {state}")

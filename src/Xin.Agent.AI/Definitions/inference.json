@@ -1,11 +1,82 @@
 {
-  "id": "xin-inference-v1",
-  "definitionId": "inference",
-  "name": "inference",
-  "version": 1,
-  "root": {
-    "type": "Xin.Inference",
-    "id": "inference-result",
-    "version": 1
-  }
+  "id": "inference",
+  "title": "Inference",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Inference",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "respond"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.respond.response"
+      }
+    },
+    {
+      "id": "respond",
+      "title": "Respond",
+      "kind": "Inference",
+      "text": "",
+      "routes": [
+        {
+          "id": "response",
+          "label": "Response",
+          "to": "ret"
+        }
+      ],
+      "model": "default",
+      "tools": [],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "toolAssignmentIds": {}
+    }
+  ]
 }

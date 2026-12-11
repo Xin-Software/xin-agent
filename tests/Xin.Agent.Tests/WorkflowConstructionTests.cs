@@ -84,7 +84,7 @@ public sealed class WorkflowConstructionTests
                 ["second"] = new() { ["workspace"] = new("reference", Source: "vars.session.workspace") }
             }, InferenceSettings: new() { ["tools"] = new("literal", Json("[\"first\"]")) });
         var graph = new WorkflowDesign("freeze", "Freeze", "agent", [row], Data: new(2,
-            [new("policy", "session", Json("""{"type":"boolean"}""")), new("workspace", "session", Json("""{"type":"string"}"""))], Json("""{"type":"string"}""")));
+            [new("policy", "session", Json("""{"type":"boolean"}""")), new("workspace", "session", Json("""{"type":"string"}"""))]));
         var typed = new TypedWorkflow(graph, new Catalog());
         // Excluded tool's uninitialised workspace must not be read.
         var configured = typed.Configure(row, new() { ["vars.session.policy"] = "true" });
@@ -106,12 +106,18 @@ public sealed class WorkflowConstructionTests
     {
         var catalog = new Catalog();
         catalog.RegisterActivity(new(kind, [], ["done"], [], [], NativeType: "Test.Data"));
-        var row = new WorkflowRow("value", "Value", kind, "", [new("done", "Done", "$finish")], ResponseSchema: kind == "Format text" ? null : Json(contract));
-        var graph = new WorkflowDesign("construction", "Construction", "value", [row], Data: new(2, [], Json(contract)));
+        catalog.RegisterActivity(new("Workflow Input", [], ["done"], [], [], NativeType: "Test.Input"));
+        catalog.RegisterActivity(new("Return", [], ["done"], [], [], NativeType: "Test.Return"));
+        var row = new WorkflowRow("value", "Value", kind, "", [new("done", "Done", "ret")], ResponseSchema: kind == "Format text" ? null : Json(contract));
+        var graph = new WorkflowDesign("construction", "Construction", "entry", [row,
+            new("entry", "Input", "Workflow Input", "", [new("done", "Continue", "value")]),
+            new("ret", "Return", "Return", "", [new("done", "Done", "$finish")], Value: new("reference", Source: "ports.value.done"), Outcome: "done")],
+            Callable: new("Construct", new("schema", Contract: Json("""{"type":"null"}""")), [], [new("done", "Done", Json(contract))]),
+            Data: new(2, []), Scheduling: "explicit");
         var typed = new TypedWorkflow(graph, catalog);
         Assert.True(typed.Output(row).AssignableTo(ValueSchema.Compile(Json(contract))));
         Assert.Equal(typed.Output(row).Type, typed.Input(row)!.Type);
         var invalid = row with { Value = new("literal", Json("null")) };
-        Assert.Contains((graph with { Rows = [invalid] }).Check(catalog), finding => finding.Contains(mode));
+        Assert.Contains((graph with { Rows = [invalid, .. graph.Rows.Skip(1)] }).Check(catalog), finding => finding.Contains(mode));
     }
 }

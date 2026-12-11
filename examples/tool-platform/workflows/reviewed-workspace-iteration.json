@@ -1,0 +1,438 @@
+{
+  "id": "reviewed-workspace-iteration",
+  "title": "Reviewed Workspace Iteration",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "attempt",
+        "scope": "run",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ]
+  },
+  "callable": {
+    "description": "reviewed-workspace-iteration",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer"
+          },
+          "feedback": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "attempt",
+          "feedback"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "id": "repeat",
+        "label": "Repeat",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string"
+            },
+            "attempt": {
+              "type": "integer"
+            },
+            "feedback": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "task",
+            "attempt",
+            "feedback"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "initial"
+        }
+      ]
+    },
+    {
+      "id": "initial",
+      "title": "Initial",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "work"
+        }
+      ],
+      "variable": "attempt",
+      "op": "set",
+      "value": {
+        "kind": "reference",
+        "source": "input.attempt"
+      }
+    },
+    {
+      "id": "work",
+      "title": "Work",
+      "kind": "Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "verify"
+        }
+      ],
+      "tools": [
+        "workspace_list",
+        "workspace_read",
+        "workspace_search",
+        "workspace_patch",
+        "workspace_create",
+        "verify_workspace"
+      ],
+      "history": true,
+      "provider": "local",
+      "model": "qwen3.5:4b",
+      "contextBytes": 16128,
+      "maxOutputTokens": 1024,
+      "skills": [
+        "development"
+      ],
+      "streamResponse": false,
+      "value": {
+        "kind": "template",
+        "value": "Original request: {{input.task}}\nPrevious feedback: {{input.feedback}}"
+      }
+    },
+    {
+      "id": "verify",
+      "title": "Verify",
+      "kind": "Xin.InvokeTool",
+      "text": "",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "review"
+        }
+      ],
+      "configuration": {
+        "tool": "verify_workspace"
+      },
+      "value": {
+        "kind": "literal",
+        "value": {}
+      }
+    },
+    {
+      "id": "review",
+      "title": "Review",
+      "kind": "Call workflow",
+      "text": "",
+      "routes": [
+        {
+          "id": "74f69ad9ca55b506795de8491f7e412844430d8120c4206016d3c6dc97e4f11b",
+          "label": "74f69ad9ca55b506795de8491f7e412844430d8120c4206016d3c6dc97e4f11b",
+          "to": "accept"
+        },
+        {
+          "id": "operational",
+          "label": "operational",
+          "to": "op-review"
+        }
+      ],
+      "tools": [
+        "workflow:independent-review@SELECT-PUBLISHED-REVISION"
+      ],
+      "value": {
+        "kind": "template",
+        "value": "Request: {{input.task}}\nImplementation: {{ports.work.done}}\nVerification: {{ports.verify.Done}}"
+      }
+    },
+    {
+      "id": "accept",
+      "title": "Accept",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "true",
+          "to": "tests"
+        },
+        {
+          "id": "false",
+          "label": "false",
+          "to": "merge-retry"
+        },
+        {
+          "id": "operational",
+          "label": "operational",
+          "to": "op-accept"
+        }
+      ],
+      "op": "equals",
+      "value": {
+        "kind": "reference",
+        "source": "ports.review.74f69ad9ca55b506795de8491f7e412844430d8120c4206016d3c6dc97e4f11b.accepted"
+      },
+      "right": {
+        "kind": "literal",
+        "value": true
+      }
+    },
+    {
+      "id": "tests",
+      "title": "Tests",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "true",
+          "to": "accepted"
+        },
+        {
+          "id": "false",
+          "label": "false",
+          "to": "merge-retry"
+        },
+        {
+          "id": "operational",
+          "label": "operational",
+          "to": "op-tests"
+        }
+      ],
+      "op": "equals",
+      "value": {
+        "kind": "reference",
+        "source": "ports.verify.Done.exitCode"
+      },
+      "right": {
+        "kind": "literal",
+        "value": 0
+      }
+    },
+    {
+      "id": "merge-retry",
+      "title": "Merge Retry",
+      "kind": "Merge",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "retry"
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "title": "Retry",
+      "kind": "Set variable",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "limit"
+        }
+      ],
+      "variable": "attempt",
+      "op": "add",
+      "value": {
+        "kind": "literal",
+        "value": 1
+      }
+    },
+    {
+      "id": "limit",
+      "title": "Limit",
+      "kind": "Condition",
+      "text": "",
+      "routes": [
+        {
+          "id": "true",
+          "label": "true",
+          "to": "unresolved"
+        },
+        {
+          "id": "false",
+          "label": "false",
+          "to": "repeat"
+        },
+        {
+          "id": "operational",
+          "label": "operational",
+          "to": "op-limit"
+        }
+      ],
+      "op": "atLeast",
+      "value": {
+        "kind": "reference",
+        "source": "vars.attempt"
+      },
+      "right": {
+        "kind": "literal",
+        "value": 2
+      }
+    },
+    {
+      "id": "accepted",
+      "title": "Accepted",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.review.74f69ad9ca55b506795de8491f7e412844430d8120c4206016d3c6dc97e4f11b.findings"
+      }
+    },
+    {
+      "id": "unresolved",
+      "title": "Unresolved",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "template",
+        "value": "Unresolved: {{ports.review.74f69ad9ca55b506795de8491f7e412844430d8120c4206016d3c6dc97e4f11b.findings}}"
+      }
+    },
+    {
+      "id": "repeat",
+      "title": "Repeat",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "repeat",
+      "value": {
+        "kind": "object",
+        "properties": {
+          "task": {
+            "kind": "reference",
+            "source": "input.task"
+          },
+          "attempt": {
+            "kind": "reference",
+            "source": "vars.attempt"
+          },
+          "feedback": {
+            "kind": "template",
+            "value": "Review: {{ports.review.74f69ad9ca55b506795de8491f7e412844430d8120c4206016d3c6dc97e4f11b.findings}}\nVerification: {{ports.verify.Done}}"
+          }
+        }
+      }
+    },
+    {
+      "id": "op-review",
+      "title": "Op Review",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "op-accept",
+      "title": "Op Accept",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "op-tests",
+      "title": "Op Tests",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "op-limit",
+      "title": "Op Limit",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ]
+}

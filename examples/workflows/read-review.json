@@ -1,12 +1,79 @@
 {
-  "definitionId": "read-instructions",
-  "name": "Read the skill named in the input",
-  "version": 1,
-  "root": {
-    "id": "read-instructions",
-    "type": "Elsa.Sequence",
-    "activities": [
-      { "id": "load", "type": "Xin.ReadSkill", "version": 1 }
-    ]
-  }
+  "id": "read-instructions",
+  "title": "read-instructions",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "read-instructions",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "load"
+        }
+      ]
+    },
+    {
+      "id": "load",
+      "title": "Load",
+      "kind": "Xin.ReadSkill",
+      "text": "",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.load.Done"
+      }
+    }
+  ]
 }

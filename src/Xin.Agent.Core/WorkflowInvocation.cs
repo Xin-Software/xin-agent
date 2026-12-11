@@ -4,172 +4,65 @@ using System.Text.Json.Serialization;
 
 namespace Xin.Agent.Core;
 
-// Contracts use the service's bounded prompt/result wire representation. An object is encoded as JSON.
-public sealed record CallValue(
-    string Type,
-    Dictionary<string, JsonElement>? Properties = null,
-    CallValue? Items = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Contract = null
-)
+// Callable transport carries ordinary JSON values validated by the shared schema compiler.
+public sealed record CallValue(string Type, Dictionary<string, JsonElement>? Properties = null, CallValue? Items = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? Contract = null)
 {
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<CallValue, ValueSchema> compiled = new();
-    private ValueSchema RuntimeSchema => compiled.GetValue(this, c => ValueSchema.Compile(c.Contract
-        ?? throw new InvalidDataException("Missing value schema.")));
+    private ValueSchema RuntimeSchema => compiled.GetValue(this, c => ValueSchema.Compile(c.SchemaDocument()));
 
-    internal CallValue Pin(IReadOnlyDictionary<string, JsonElement> definitions)
+    // Tool manifests may describe the supported JSON schema directly. All validation
+    // still uses ValueSchema; callable workflow boundaries require the schema wrapper.
+    private JsonElement SchemaDocument()
     {
-        if (Contract == null) return this;
-        if (Type != "schema" || Properties != null || Items != null) throw new InvalidDataException("Invalid schema contract.");
-        return this with { Contract = ValueSchema.Compile(Contract.Value, definitions).Document };
-    }
-
-    public bool ObjectParameters() => Type == "object" || Type == "schema" && RuntimeSchema.Type == "object" && !RuntimeSchema.Nullable;
-
-    private static CallValue Field(JsonElement schema) =>
-        schema.ValueKind switch
-        {
-            JsonValueKind.String => new(schema.GetString()!),
-            JsonValueKind.Object => schema.Deserialize<CallValue>(WorkflowDesign.Json)
-                ?? throw new InvalidDataException("invalid_callable_schema"),
-            _ => throw new InvalidDataException("invalid_callable_schema"),
-        };
-
-    public void CheckSchema(int depth = 0)
-    {
-        if (Type == "schema" || Contract != null)
-        {
-            if (depth != 0 || Type != "schema" || Properties != null || Items != null) throw new InvalidDataException("invalid_callable_schema");
-            _ = RuntimeSchema;
-            return;
-        }
-        if (depth > 5)
-            throw new InvalidDataException("call_schema_depth");
-        if (Type is "string" or "number" or "boolean" && Properties == null && Items == null)
-            return;
+        if (Type == "schema") return Contract ?? throw new InvalidDataException("Missing value schema.");
+        if (Contract != null) throw new InvalidDataException("Unexpected schema wrapper.");
+        if (Type == "object" && Properties != null && Items == null)
+            return JsonSerializer.SerializeToElement(new
+            {
+                type = Type,
+                properties = Properties.ToDictionary(p => p.Key, p => p.Value.ValueKind == JsonValueKind.String
+                    ? JsonSerializer.SerializeToElement(new { type = p.Value.GetString() }) : p.Value),
+                required = Properties.Keys,
+                additionalProperties = false
+            });
         if (Type == "array" && Items != null && Properties == null)
-        {
-            Items.CheckSchema(depth + 1);
-            return;
-        }
-        if (Type != "object" || Properties == null || Properties.Count > 32 || Items != null)
-            throw new InvalidDataException("invalid_callable_schema");
-        foreach (var (name, schema) in Properties)
-        {
-            if (!WorkflowDesign.Identifier(name))
-                throw new InvalidDataException("invalid_callable_schema");
-            Field(schema).CheckSchema(depth + 1);
-        }
+            return JsonSerializer.SerializeToElement(new { type = Type, items = Items.Schema(), maxItems = 64 });
+        if (Properties != null || Items != null) throw new InvalidDataException("Invalid value schema.");
+        return Type == "string" ? JsonSerializer.SerializeToElement(new { type = Type, maxLength = 8192 }) : JsonSerializer.SerializeToElement(new { type = Type });
     }
-
+    internal CallValue Pin(IReadOnlyDictionary<string, JsonElement> definitions) =>
+        new("schema", Contract: ValueSchema.Compile(SchemaDocument(), definitions).Document);
+    public bool ObjectParameters() => RuntimeSchema.Type == "object" && !RuntimeSchema.Nullable;
+    public void CheckSchema() => _ = RuntimeSchema;
     public bool Exposes(string path)
     {
-        if (Type == "schema")
-        {
-            ValueSchema? current = RuntimeSchema;
-            foreach (var part in path.Split('.')) current = current?.Property(part, false);
-            return current != null;
-        }
-        var field = this;
-        foreach (var name in path.Split('.'))
-        {
-            if (field.Properties == null || !field.Properties.TryGetValue(name, out var nested)) return false;
-            field = Field(nested);
-        }
-        return true;
+        ValueSchema? current = RuntimeSchema;
+        foreach (var part in path.Split('.')) current = current?.Property(part, false);
+        return current != null;
     }
-
-    public object Schema() =>
-        Type switch
-        {
-            "schema" => RuntimeSchema.Document,
-            "object" => new
-            {
-                type = Type,
-                properties = Properties!.ToDictionary(p => p.Key, p => Field(p.Value).Schema()),
-                required = Properties!.Keys,
-                additionalProperties = false,
-            },
-            "array" => new
-            {
-                type = Type,
-                items = Items!.Schema(),
-                maxItems = 64,
-            },
-            "string" => new { type = Type, maxLength = 8192 },
-            _ => new { type = Type },
-        };
-
-    public JsonElement ToolParameters() =>
-        JsonSerializer.SerializeToElement(
-            ObjectParameters()
-                ? Schema()
-                : new
-                {
-                    type = "object",
-                    properties = new { input = Schema() },
-                    required = new[] { "input" },
-                    additionalProperties = false,
-                }
-        );
-
+    public object Schema() => RuntimeSchema.Document;
+    public JsonElement ToolParameters() => JsonSerializer.SerializeToElement(ObjectParameters() ? Schema() : new
+    {
+        type = "object",
+        properties = new { input = Schema() },
+        required = new[] { "input" },
+        additionalProperties = false
+    });
     public string ToolInput(JsonElement arguments)
     {
-        if (ObjectParameters())
-            return arguments.GetRawText();
+        if (ObjectParameters()) return arguments.GetRawText();
         if (arguments.ValueKind != JsonValueKind.Object || !arguments.TryGetProperty("input", out var arg) || arguments.EnumerateObject().Count() != 1)
             throw new InvalidDataException("expected_single_tool_input");
         return Encode(arg);
     }
-
-    public string Encode(JsonElement arg)
-    {
-        return Type == "string"
-            ? arg.ValueKind == JsonValueKind.String ? arg.GetString()! : throw new InvalidDataException("expected_string_input")
-            : arg.GetRawText();
-    }
-
-    public object Decode(string value) =>
-        Type == "string" ? value : JsonSerializer.Deserialize<JsonElement>(value);
-
+    public string Encode(JsonElement value) => value.GetRawText();
+    public object Decode(string value) => JsonSerializer.Deserialize<JsonElement>(value);
     public void Validate(string value)
     {
-        if (value.Length > 8192)
-            throw new InvalidDataException("call_value_limit");
-        if (Type == "string")
-            return;
-        using var doc = JsonDocument.Parse(value);
-        if (Type == "schema") { RuntimeSchema.Validate(doc.RootElement); return; }
-        if (!Accepts(doc.RootElement))
-            throw new InvalidDataException("call_contract_mismatch");
-    }
-
-    private bool Accepts(JsonElement value)
-    {
-        switch (Type)
-        {
-            case "string":
-                return value.ValueKind == JsonValueKind.String;
-            case "number":
-                return value.ValueKind == JsonValueKind.Number;
-            case "boolean":
-                return value.ValueKind is JsonValueKind.True or JsonValueKind.False;
-            case "array":
-                return value.ValueKind == JsonValueKind.Array
-                    && value.GetArrayLength() <= 64
-                    && value.EnumerateArray().All(Items!.Accepts);
-            case "object" when value.ValueKind == JsonValueKind.Object:
-                var names = new HashSet<string>();
-                return value
-                        .EnumerateObject()
-                        .All(p =>
-                            names.Add(p.Name)
-                            && Properties!.TryGetValue(p.Name, out var schema)
-                            && Field(schema).Accepts(p.Value)
-                        )
-                    && names.Count == Properties!.Count;
-            default:
-                return false;
-        }
+        if (value.Length > 8192) throw new InvalidDataException("call_value_limit");
+        using var document = JsonDocument.Parse(value);
+        RuntimeSchema.Validate(document.RootElement);
     }
 }
 
@@ -190,7 +83,6 @@ public sealed record WorkflowOutcome(string Id, string Label, JsonElement Schema
 public sealed record CallableContract(
     string Description,
     CallValue Input,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? Output,
     string[] Grants,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowOutcome[]? Outcomes = null
 );
@@ -201,7 +93,6 @@ public sealed record CallableWorkflow(
     string Version,
     string Description,
     CallValue Input,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? Output,
     string[] Grants,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowOutcome[]? Outcomes = null
 )
@@ -211,7 +102,6 @@ public sealed record CallableWorkflow(
 
     internal void ValidateResult(string? outcome, string value)
     {
-        if (Outcomes == null) { Output!.Validate(value); return; }
         if (value.Length > 8192) throw new InvalidDataException("call_value_limit");
         OutcomeSchema(outcome).Validate(JsonSerializer.Deserialize<JsonElement>(value));
     }
@@ -219,15 +109,14 @@ public sealed record CallableWorkflow(
     internal object DecodeResult(string? outcome, string value)
     {
         ValidateResult(outcome, value);
-        return Outcomes == null ? Output!.Decode(value) : JsonSerializer.Deserialize<JsonElement>(value);
+        return JsonSerializer.Deserialize<JsonElement>(value);
     }
 
-    internal object ModelResult(string? outcome, string value) => Outcomes == null ? DecodeResult(outcome, value) :
+    internal object ModelResult(string? outcome, string value) =>
         JsonSerializer.SerializeToElement(new { outcome, value = DecodeResult(outcome, value) });
 
-    internal bool CompatibilityOnly { get; init; }
     [JsonIgnore]
-    public string Binding => (CompatibilityOnly ? "legacy:" : "workflow:") + Name + "@" + Version;
+    public string Binding => "workflow:" + Name + "@" + Version;
     internal string Revision =>
         Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this)));
 
@@ -308,15 +197,16 @@ public sealed record Invocation(
 {
     [JsonIgnore]
     public bool InvalidOutput { get; init; }
+    internal OperationalValue<JsonElement>? Operational { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Outcome { get; init; }
 }
 
 public interface IWorkflowInvocations
 {
-    bool HistoricalChild(string parent, string visit);
     bool HasCalls(string parent);
     bool HasUnsettledChildren(string parent);
+    bool HasUnsettledChildren(string parent, string visit);
     bool IsChild(string run);
     IReadOnlyList<Invocation> BeginCalls(
         string parent,

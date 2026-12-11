@@ -31,10 +31,10 @@ public static class Recovery
         {
             case WorkflowSubStatus.Cancelled: db.Observe(run, "cancelled"); break;
             case WorkflowSubStatus.Faulted: db.Observe(run, "failed"); break;
-            case WorkflowSubStatus.Finished when state.Output.TryGetValue("result", out var result) && result is string text:
+            case WorkflowSubStatus.Finished when !state.Output.ContainsKey("operation") && state.Output.TryGetValue("result", out var result):
                 // A lost agent checkpoint cannot safely advance the session's revision.
                 if (run.SessionId != null) throw new ApiError(409, "session_recovery_required");
-                db.Observe(run, "completed", text);
+                db.Observe(run, "completed", System.Text.Json.JsonSerializer.Serialize(result));
                 break;
             default: throw new ApiError(409, "independent_evidence_required");
         }

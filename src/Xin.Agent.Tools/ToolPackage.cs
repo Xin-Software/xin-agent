@@ -13,7 +13,7 @@ public sealed record ToolSnapshot(byte[] Manifest, byte[]? Script, string? Execu
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? PinnedInput = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? PinnedOutput = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TypeDependencies = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ContractVersion = 0);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int ContractVersion = 2);
 public sealed class ToolPackage : GovernedTool
 {
     private sealed record Identity(string Name, string Description, string Version, string Category = "general");
@@ -26,7 +26,6 @@ public sealed class ToolPackage : GovernedTool
     private readonly string? entryFile;
     private readonly string? state;
     private readonly SandboxLimits limits;
-    protected override bool EnforceContract { get; }
     protected override CallValue Input => manifest.Input;
     public override ToolDescriptor Descriptor { get; }
     public override Resource Resource { get; }
@@ -106,8 +105,7 @@ public sealed class ToolPackage : GovernedTool
     public ToolPackage(ToolSnapshot snapshot, ProtectedValues secrets, SemaphoreSlim slot, string? state = null, SandboxLimits? sandbox = null) : base(secrets, slot)
     {
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException();
-        if (snapshot.ContractVersion is not (0 or 2)) throw new InvalidDataException("Unsupported tool contract version.");
-        EnforceContract = snapshot.ContractVersion == 2;
+        if (snapshot.ContractVersion != 2) throw new InvalidDataException("Unsupported tool contract version.");
         this.state = state;
         limits = sandbox ?? new();
         manifest = Parse(snapshot.Manifest);
@@ -180,13 +178,8 @@ public sealed class ToolPackage : GovernedTool
             {
                 if (observed.Stderr.Length > 0) ledger.StoreToolArtifact(run, call, observed.Stderr);
                 if (observed.ExitCode != 0) throw new InvalidDataException("tool_process_failed");
-                // Strict packages validate JSON and the pinned schema at the governed result boundary.
-                if (EnforceContract) return observed.Stdout.Trim(' ', '\t', '\r', '\n');
-                using var json = JsonDocument.Parse(observed.Stdout);
-                if (manifest.Output!.Type == "string" && json.RootElement.ValueKind != JsonValueKind.String)
-                    throw new InvalidDataException("tool_output_type");
-                manifest.Output.Validate(manifest.Output.Type == "string" ? json.RootElement.GetString()! : observed.Stdout);
-                result = json.RootElement.GetRawText();
+                // All implementations return ordinary JSON; the common governed boundary validates it.
+                return observed.Stdout.Trim(' ', '\t', '\r', '\n');
             }
         }
         finally { ledger.Previews.Clear(run, call); temp.Delete(true); }

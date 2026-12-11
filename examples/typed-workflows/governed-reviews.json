@@ -6,7 +6,7 @@
     {
       "id": "task",
       "title": "Task",
-      "kind": "Text input",
+      "kind": "Workflow Input",
       "text": "",
       "routes": [
         {
@@ -35,7 +35,7 @@
         "properties": {
           "description": {
             "kind": "reference",
-            "source": "task"
+            "source": "ports.task.done"
           }
         }
       }
@@ -49,7 +49,7 @@
         {
           "id": "done",
           "label": "done",
-          "to": "$finish"
+          "to": "return-agent-done"
         }
       ],
       "model": "default",
@@ -65,7 +65,7 @@
         "to": "json-text",
         "from": {
           "kind": "reference",
-          "source": "request"
+          "source": "ports.request.done"
         }
       },
       "toolArguments": {
@@ -85,6 +85,24 @@
             "value": "engineering"
           }
         }
+      }
+    },
+    {
+      "id": "return-agent-done",
+      "title": "Return Agent Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.agent.done"
       }
     }
   ],
@@ -115,9 +133,26 @@
           "additionalProperties": false
         }
       }
-    ],
-    "result": {
-      "$ref": "global:ReviewResult@1"
-    }
-  }
+    ]
+  },
+  "callable": {
+    "description": "Governed review tools",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "$ref": "global:ReviewResult@1"
+        }
+      }
+    ]
+  },
+  "scheduling": "explicit"
 }

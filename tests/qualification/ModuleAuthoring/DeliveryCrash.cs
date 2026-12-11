@@ -17,8 +17,8 @@ internal sealed class DeliveryCrash : IXinModule
 
     private sealed class CrashAfterConsume(RunStore store) : IWorkflowInvocations
     {
-        public bool HistoricalChild(string parent, string visit) => store.HistoricalChild(parent, visit);
         public bool HasUnsettledChildren(string parent) => store.HasUnsettledChildren(parent);
+        public bool HasUnsettledChildren(string parent, string visit) => store.HasUnsettledChildren(parent, visit);
         public bool HasCalls(string parent) => store.HasCalls(parent);
         public bool IsChild(string run) => store.IsChild(run);
         public IReadOnlyList<Invocation> BeginCalls(string parent, string visit, string bookmark, IReadOnlyList<WorkflowCall> calls, bool tools = false) =>

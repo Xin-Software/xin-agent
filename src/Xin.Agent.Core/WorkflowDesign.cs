@@ -13,10 +13,9 @@ public interface IWorkflowResourceValidation
 // A literal output belongs to its stable execution outcome, never its display label.
 public sealed record WorkflowPortValue(JsonElement Schema, JsonElement Value);
 
-public sealed record WorkflowRoute(string Id, string Label, string? To, string? Value = null,
+public sealed record WorkflowRoute(string Id, string Label, string? To,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string[]? Grants = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? Return = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowPortValue? Output = null);
 
 public sealed record WorkflowRow(
@@ -25,7 +24,7 @@ public sealed record WorkflowRow(
     string Kind,
     string Text,
     WorkflowRoute[] Routes,
-    string Model = "session.model",
+    string Model = "default",
     string[]? Tools = null,
     string? Variable = null,
     string? Op = null,
@@ -49,16 +48,16 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PinnedToolContract? ToolContract = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolRevisions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? InferenceSettings = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? BoundArguments = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, Dictionary<string, ValueBinding>>? ToolArguments = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Outcome = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolAssignmentIds = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? CancellationSources = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepeatOutcome = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepeatOutcome = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? RecoveryInput = null
 )
 {
     public Dictionary<string, ValueBinding>? ArgumentsFor(string binding) =>
-        ToolArguments?.GetValueOrDefault(binding) ?? BoundArguments;
+        ToolArguments?.GetValueOrDefault(binding);
 
     internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
 }
@@ -74,7 +73,6 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
     {
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
     };
-    private static readonly HashSet<string> LegacyKinds = ["Text input", "Choice", "Confirmation", "Condition", "Set variable", "Parallel", "Agent", "Inference"];
 
     internal static readonly Regex Binding = new(
         @"\{\{([\w-]+)(?:\.([\w.-]+))?\}\}",
@@ -104,7 +102,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             "Condition" => ["true", "false"],
             "Confirmation" => ["approve", "reject"],
             "Choice" or "Parallel" or "Race" => row
-                .Routes.Where(r => r.Id != "failed")
+                .Routes.Where(r => r.Id is not ("failed" or "operational"))
                 .Select(r => r.Id)
                 .ToArray(),
             _ => ["done"],
@@ -112,12 +110,12 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
 
     internal WorkflowDesign PinTypes(Catalog catalog)
     {
-        if (Data == null && LocalTypes == null && Callable?.Input?.Contract == null && Callable?.Output?.Contract == null) return this;
+        if (Data == null && LocalTypes == null && Callable?.Input?.Contract == null) return this;
         var types = catalog.Types;
         var definitions = NamedTypes.Definitions(types, LocalTypes);
         var schemas = (LocalTypes?.Values.AsEnumerable() ?? []).Concat(Data?.Variables?.Where(v => v != null).Select(v => v.Schema) ?? [])
-            .Concat(Rows.Select(r => r.ResponseSchema).Append(Callable?.Input?.Contract).Append(Callable?.Output?.Contract)
-                .Append(Data?.Result).OfType<JsonElement>())
+            .Concat(Rows.Select(r => r.ResponseSchema).Append(Callable?.Input?.Contract)
+                .OfType<JsonElement>())
             .Concat(Callable?.Outcomes?.Where(o => o != null).Select(o => o.Schema) ?? [])
             .Concat(Rows.SelectMany(r => r.Routes ?? []).Where(e => e.Output != null).Select(e => e.Output!.Schema));
         var pins = NamedTypes.Dependencies(types, schemas.Where(s => s.ValueKind != JsonValueKind.Undefined)).Concat(TypeDependencies ?? []).Distinct().Order(StringComparer.Ordinal).ToArray();
@@ -137,7 +135,6 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             Callable = Callable == null ? null : Callable with
             {
                 Input = Callable.Input?.Pin(definitions) ?? throw new InvalidDataException("Missing callable input."),
-                Output = Callable.Output?.Pin(definitions),
                 Outcomes = Callable.Outcomes == null ? null : WorkflowOutcome.Pin(Callable.Outcomes, definitions)
             }
         };
@@ -153,27 +150,22 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             || Rows.Any(r => r == null || r.Routes == null || r.Routes.Any(e => e == null))
         )
             return ["Give the workflow an ID, title and 1–64 blocks."];
+        if (Data?.Version != 2 || Scheduling != "explicit" || Callable?.Input.Type != "schema" || Callable.Outcomes == null)
+            return ["Workflows require typed data version 2, explicit scheduling, a schema input and named terminal outcomes. Recreate obsolete development definitions."];
         WorkflowDesign pinned;
         try
         {
             pinned = PinTypes(catalog);
-            if (Data == null && Rows.Any(r => r.Value != null || r.Right != null || r.ToolContract != null || r.ResponseSchema != null || r.Routes?.Any(e => e.Return != null) == true))
-                errors.Add("Typed bindings require workflow data version 2.");
-            if (pinned.Data != null && pinned.Callable != null && pinned.Callable.Outcomes == null && (pinned.Callable.Output?.Contract == null || pinned.Callable.Output.Type != "schema" ||
-                !ValueSchema.Compile(pinned.Data.Result).AssignableTo(ValueSchema.Compile(pinned.Callable.Output.Contract!.Value))))
-                errors.Add("Typed callable output must accept the workflow result contract.");
             if (pinned.Data != null && pinned.Callable?.Input.Type == "schema" && pinned.Rows.Any(r => r.Id == Start && Human(r.Kind)))
                 errors.Add("A typed callable must start with a data activity. Place human questions after its entry.");
             if (pinned.Callable is { } contract)
-                catalog.ValidateCallable(new(Id, Id, "draft", contract.Description, contract.Input, contract.Output, contract.Grants, contract.Outcomes));
+                catalog.ValidateCallable(new(Id, Id, "draft", contract.Description, contract.Input, contract.Grants, contract.Outcomes));
         }
         catch (InvalidDataException e) { return [e.Message]; }
         if (Callable?.Outcomes != null && !HasExplicitBoundary) errors.Add("Named terminal outcomes require Workflow Input and Return activities.");
-        if (Callable?.Outcomes != null && Data?.Result.ValueKind is not (null or JsonValueKind.Undefined))
-            errors.Add("Named terminal outcomes cannot also declare a common workflow result contract.");
         if (HasExplicitBoundary)
         {
-            if (Data == null || Callable?.Input.Type != "schema" || (Callable.Outcomes == null && Callable.Output?.Type != "schema"))
+            if (Data == null || Callable?.Input.Type != "schema" || Callable.Outcomes == null)
                 errors.Add("Workflow Input and Return require declared typed input and output contracts.");
             if (Rows.Count(r => r.Kind == "Workflow Input") != 1 || Rows.FirstOrDefault(r => r.Id == Start)?.Kind != "Workflow Input")
                 errors.Add("An explicit workflow must have exactly one Workflow Input at its entry.");
@@ -181,7 +173,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             foreach (var r in Rows)
             {
                 if (r.Routes.Any(e => e.To == Start)) errors.Add($"{r.Id} · Workflow Input cannot be reactivated. Loop over an internal region instead.");
-                if (r.Kind == "Return" && (r.Routes.Length != 1 || r.Routes[0].Id != "done" || r.Routes[0].To != "$finish" || r.Routes[0].Return != null || r.Routes[0].Value != null))
+                if (r.Kind == "Return" && (r.Routes.Length != 1 || r.Routes[0].Id != "done" || r.Routes[0].To != "$finish"))
                     errors.Add($"{r.Id} · Return completes the declared outcome directly and cannot continue execution.");
                 if (r.Kind != "Return" && r.Routes.Any(e => e.To == "$finish"))
                     errors.Add($"{r.Id} · Connect terminal execution paths to a Return activity.");
@@ -199,7 +191,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             if (
                 !Identifier(row.Id)
                 || Data != null && row.Id == "failure" && Rows.Any(r => r.Routes?.Any(e => e.Id == "failed") == true)
-                || row.Id is "input" or "vars" or "root" or "ports"
+                || row.Id is "input" or "vars" or "root" or "ports" or "error"
                 || !catalog.Activities.ContainsKey(row.Kind)
                 || string.IsNullOrWhiteSpace(row.Title)
                 || row.Text == null
@@ -237,7 +229,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 }
                 else if (
                     !dynamicModel && !catalog.Models.Any(m =>
-                        (row.Model == "session.model" || m.Id == row.Model) && ModelAllowed(m, Id)
+                        m.Id == row.Model && ModelAllowed(m, Id)
                     )
                 )
                     Error(catalog.Models.Count == 0 ? "Select a provider connection and enter a model identifier." : "Model profile unavailable.");
@@ -304,7 +296,6 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             )
                 Error("Choice labels must be unique.");
             if (row.Routes.Any(e => e.Output != null) && (Data == null || row.Kind != "Choice")) Error("Literal output ports require a typed Choice activity.");
-            if (Data == null && (row.InferenceSettings != null || row.BoundArguments != null || row.ToolArguments != null)) Error("Inference bindings require typed workflow data.");
             if (Data == null && row.Kind == "Condition" && row.Id == Start)
                 Error("Condition requires an upstream value.");
             var extension = catalog.Activities.GetValueOrDefault(row.Kind);
@@ -341,12 +332,12 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     route.Grants is { Length: > 128 } || route.Grants?.Any(g => string.IsNullOrEmpty(g) || g.Length > 192 || !g.Contains('/')) == true
                     || !Identifier(route.Id)
                     || string.IsNullOrWhiteSpace(route.Label)
-                    || (!ports.Contains(route.Id) && route.Id != "failed")
+                    || (!ports.Contains(route.Id) && route.Id is not ("failed" or "operational"))
                     || (route.To != "$finish" && (route.To == null || !ids.Contains(route.To)))
                 )
                     Error($"Connect exit {route.Label}.");
             foreach (
-                var template in row.Routes.Select(r => r.Value).Append(row.Text).Append(row.Operand).Append(row.Provider).Append(row.Model).Append(row.ReasoningEffort)
+                var template in new[] { row.Text, row.Operand, row.Provider, row.Model, row.ReasoningEffort }
             )
                 foreach (Match match in Binding.Matches(template ?? ""))
                     if (
@@ -378,7 +369,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
         m.Workflows.Contains(id)
         || (m.Id is "default" or "review" && m.Workflows.Contains("agent"));
 
-    internal string Native(Catalog catalog, bool historicalLiteralTypes = false)
+    internal string Native(Catalog catalog)
     {
         var pinned = PinTypes(catalog);
         var activities = pinned.Rows.Select(row =>
@@ -400,9 +391,10 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 }
             }, Json)!.AsObject();
             if (row.Kind == "Loop") node["iterations"] = LoopNative(row);
+            if (UsesExplicitScheduling && row.CancellationSources is { Length: > 0 }) node["operation"] = OperationNative(row);
             if (UsesExplicitScheduling) node["customProperties"] = new JsonObject { ["mergeMode"] = row.Kind == "Join" ? "Merge" : "Cascade" };
             foreach (var field in descriptor?.Configuration ?? [])
-                node[field.Name] = Literal(historicalLiteralTypes ? "Int32" : field.Type, row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default);
+                node[field.Name] = Literal(field.Type, row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default);
             return node;
         });
         var connections = Rows.SelectMany(row =>
@@ -442,6 +434,9 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
         native["customProperties"] = custom;
         return native.ToJsonString(Json);
     }
+
+    private static JsonNode OperationNative(WorkflowRow row) => JsonSerializer.SerializeToNode(new
+    { id = row.Id + "__operation", type = "Xin.AsyncOperationBlock", version = 1, runAsynchronously = true })!;
 
     private static JsonNode LoopNative(WorkflowRow row) => JsonSerializer.SerializeToNode(new
     {
@@ -496,7 +491,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             {
                 var type = activity.GetProperty("type").GetString()!;
                 var descriptor = catalog.ActivityTypes.GetValueOrDefault(type);
-                Fields.Object(activity, ["id", "type", "version", "settings", "customProperties", .. (descriptor?.Kind == "Loop" ? new[] { "iterations" } : []), .. (descriptor?.Configuration ?? []).Select(f => f.Name)]);
+                Fields.Object(activity, ["id", "type", "version", "settings", "customProperties", "operation", .. (descriptor?.Kind == "Loop" ? new[] { "iterations" } : []), .. (descriptor?.Configuration ?? []).Select(f => f.Name)]);
                 var settings = activity.GetProperty("settings");
                 Fields.Object(settings, "typeName", "expression");
                 Fields.Object(settings.GetProperty("expression"), "type", "value");
@@ -505,7 +500,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     || settings.GetProperty("typeName").GetString() != "String"
                 )
                     throw new InvalidDataException("Unsupported block settings.");
-                if (type != "Xin.WorkflowBlock" && descriptor == null)
+                if (descriptor == null)
                     throw new InvalidDataException("Unsupported graph activity.");
                 var expr = activity.GetProperty("settings").GetProperty("expression");
                 if (expr.GetProperty("type").GetString() != "Literal")
@@ -514,16 +509,18 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     expr.GetProperty("value").GetString()!,
                     Json
                 )!;
+                if (activity.TryGetProperty("operation", out var operation) &&
+                    (row.CancellationSources is not { Length: > 0 } || !JsonNode.DeepEquals(JsonNode.Parse(operation.GetRawText()), OperationNative(row))))
+                    throw new InvalidDataException("Native operation differs from the pinned contract.");
                 if (row.Kind == "Loop" && (!activity.TryGetProperty("iterations", out var iterations) || !JsonNode.DeepEquals(JsonNode.Parse(iterations.GetRawText()), LoopNative(row))))
                     throw new InvalidDataException("Native Loop semantics differ from the pinned contract.");
-                if (type == "Xin.WorkflowBlock" ? !LegacyKinds.Contains(row.Kind) : descriptor?.Kind != row.Kind)
+                if (descriptor.Kind != row.Kind)
                     throw new InvalidDataException("Activity type mismatch.");
                 foreach (var field in descriptor?.Configuration ?? [])
                 {
                     var value = row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default;
                     var stored = JsonNode.Parse(activity.GetProperty(field.Name).GetRawText());
-                    // First-generation module publications tagged every typed literal as Int32.
-                    if (!JsonNode.DeepEquals(stored, Literal(field.Type, value)) && !JsonNode.DeepEquals(stored, Literal("Int32", value)))
+                    if (!JsonNode.DeepEquals(stored, Literal(field.Type, value)))
                         throw new InvalidDataException("Activity configuration mismatch.");
                 }
                 if (row.Id != activity.GetProperty("id").GetString())

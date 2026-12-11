@@ -1,8 +1,21 @@
 {
   "id": "bounded-comparison",
   "title": "Bounded Comparison",
-  "start": "compare",
+  "start": "entry",
   "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "compare"
+        }
+      ]
+    },
     {
       "id": "compare",
       "title": "Compare",
@@ -12,12 +25,17 @@
         {
           "id": "true",
           "label": "true",
-          "to": "$finish"
+          "to": "return-compare-true"
         },
         {
           "id": "false",
           "label": "false",
-          "to": "$finish"
+          "to": "return-compare-false"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "operation-return"
         }
       ],
       "op": "greater",
@@ -29,13 +47,59 @@
         "kind": "literal",
         "value": 20.5
       }
+    },
+    {
+      "id": "return-compare-true",
+      "title": "Return Compare True",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.compare.true"
+      }
+    },
+    {
+      "id": "return-compare-false",
+      "title": "Return Compare False",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.compare.false"
+      }
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
     }
   ],
   "data": {
     "version": 2,
-    "result": {
-      "type": "boolean"
-    },
     "variables": [
       {
         "name": "count",
@@ -48,5 +112,25 @@
         "initialValue": 2
       }
     ]
-  }
+  },
+  "callable": {
+    "description": "Bounded Comparison",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "null"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    ]
+  },
+  "scheduling": "explicit"
 }

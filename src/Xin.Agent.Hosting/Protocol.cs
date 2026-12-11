@@ -12,7 +12,7 @@ public static class Protocol
     public static ExecutionPrincipal Principal(HttpContext ctx) => (ExecutionPrincipal)ctx.Items[typeof(ExecutionPrincipal)]!;
     public static string Owner(HttpContext ctx) => Principal(ctx).Subject;
     public static string? DecisionScope(HttpContext ctx) => Principal(ctx).IsOperator ? null : Owner(ctx);
-    public static object Workflows(Catalog catalog) => catalog.Builtins.Where(x => catalog.ShowExamples && !catalog.Active.ContainsKey(x.Key)).Concat(catalog.Active.ToArray()).Select(x => new { name = x.Key, version = x.Value, modelProfiles = catalog.Choices(x.Key, x.Value), entry = catalog.Entry(x.Value) }).ToArray();
+    public static object Workflows(Catalog catalog) => catalog.Builtins.Where(x => catalog.ShowExamples && !catalog.Active.ContainsKey(x.Key)).Concat(catalog.Active.ToArray()).Select(x => new { name = x.Key, version = x.Value, entry = catalog.Entry(x.Value) }).ToArray();
     public static object Capabilities(Catalog catalog, bool registration = false) => new
     {
         protocolVersion = 1,
@@ -31,9 +31,9 @@ public static class Protocol
 
     public static RunSession CreateSession(ISessionStore db, string owner, JsonElement p, string? fallback)
     {
-        Fields.Object(p, "workflow", "modelProfile", "workspaceId");
+        Fields.Object(p, "workflow", "workspaceId");
         var workflow = Fields.Text(p, "workflow", 128) ?? db.Default(owner) ?? fallback ?? throw new ApiError(422, "workflow_required");
-        return db.CreateSession(owner, workflow, Fields.Text(p, "modelProfile", 64), workspaceId: Fields.Text(p, "workspaceId", 64));
+        return db.CreateSession(owner, workflow, workspaceId: Fields.Text(p, "workspaceId", 64));
     }
 
     public static Decision Interaction(RunStore db, string? owner, string id) =>

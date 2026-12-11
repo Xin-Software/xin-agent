@@ -16,15 +16,14 @@ public interface IRunAdmission
 
 public interface ISessionStore
 {
-    ModelChoice? SessionModel(string run);
     bool AllowsModel(string run, string alias);
     List<(bool User, string Text)> ChatHistory(string run);
     string? Default(string owner);
     List<RunSession> Sessions(string owner);
     RunSession Session(string owner, string id);
-    RunSession CreateSession(string owner, string workflow, string? modelProfile = null, string? draftVersion = null, string? workspaceId = null);
-    string? Checkpoint(string run, string binding);
-    void StageCheckpoint(string run, string binding, string value);
+    RunSession CreateSession(string owner, string workflow, string? draftVersion = null, string? workspaceId = null);
+    string? Checkpoint(string run, string activity, string binding);
+    void StageCheckpoint(string run, string activity, string binding, string value);
     void PinOlderSessions();
 }
 
@@ -73,13 +72,14 @@ public interface IWorkflowDefinitions
 
 public interface IRunDispatch
 {
-    string ExecutionRunId(string instance);
     InvocationOrigin TraceParent(string run);
     TimeSpan RemainingAge(Run run);
     bool Ambiguous(string run);
+    bool OperationUncertain(string run, string visit);
     bool IsCancelling(string run);
+    void ResumeOperation(string run);
     List<Run> Suspended();
-    List<Run> LiveRecoveries();
+    List<Run> RunningRecoveries();
     bool PolicyCurrent(Run run);
     void Observe(Run run, string state, string? result = null);
     (Run Run, string Prompt)? Next();
@@ -89,9 +89,6 @@ public interface IRunDispatch
     bool HasExternalIntent(string run);
     bool LocalUncertain(string run);
     bool HasOpenAttempt(string run);
-    string? GateActivity(Run run);
-    string GateKind(Run run);
-    string Response(string run);
     string CancellationOutcome(string run);
 }
 
@@ -137,10 +134,6 @@ public interface IToolOperations : IResourceUse
     string StoreToolArtifact(string run, string call, string text);
     void ReserveWorkspaceWrite(string run, string call, string workspace, int bytes);
     string ServiceName(string run);
-    (string CallId, string Result) ToolPair(string run);
-    void Propose(string run, string callId);
-    void ExecuteProposed(string run);
-    Task<string> ApprovedServiceNameAsync(string run, CancellationToken cancellationToken);
 }
 
 // The optional local tool module supplies this capability to activity adapters.

@@ -31,10 +31,10 @@ public sealed partial class RunStore
         var block = Catalog.CurrentBlock.Value;
         if (block?.Run != run) throw new InvalidOperationException("tool_approval_required");
         var (_, digest) = ToolProposal(run, block.Value.Visit, tool, arguments);
-        if (writer.Exec("""
+        if (!OperationAdmitted(run) || writer.Exec("""
             UPDATE tool_approvals SET call=$0 WHERE call IS NULL AND digest=$1 AND visit=$2 AND EXISTS
             (SELECT 1 FROM block_questions q JOIN runs r ON r.id=q.run WHERE q.id=$2 AND q.run=$3 AND q.state='resolved'
-            AND q.answer='approve' AND q.expires>$4 AND r.state='running')
+            AND q.answer='approve' AND q.expires>$4)
             """, call, digest, block.Value.Visit, run, Now()) != 1)
             throw new InvalidOperationException("tool_approval_required");
         journal.Append(run, "tool.approved", new { tool = tool.Id, interactionId = block.Value.Visit });

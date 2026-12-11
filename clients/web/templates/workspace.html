@@ -82,10 +82,10 @@
               {{ if .actions }}<details><summary>{{ .lastAction }}</summary><ul>
                 {{ range .actions }}<li>{{ . }}</li>{{ end }}
               </ul></details>{{ end }}
-              {{ if .hasTypedResult }}
-                <pre>{{ pretty .result }}</pre>
-              {{ else if .result }}
+              {{ if isString .result }}
                 <div class="markdown" hx-disable>{{ markdown .result }}</div>
+              {{ else if .hasTypedResult }}
+                <pre>{{ pretty .result }}</pre>
               {{ end }}<a href="{{ $.Base }}/executions?id={{ .runId }}"
                 >{{ .state }} · Execution details →</a
               >
@@ -111,8 +111,7 @@
             name="key"
             value="{{ key }}"
           />{{ $entry:=.Session.entry }}{{ if .TestTool }}
-            <div data-tool-inputs="{{ pretty .TestTool.capabilities.inputSchema }}"></div>
-            <label>Tool arguments<textarea required name="prompt">{}</textarea></label>
+            <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty .TestTool.capabilities.inputSchema }}"></div>
             <p>This test executes {{ .TestTool.id }} with your grants and can perform real actions.</p><button>Run tool test</button>
           {{ else if $entry.inputSchema }}
             <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty $entry.inputSchema }}"></div>
@@ -298,11 +297,10 @@
           {{ .Usage.calls }} calls · {{ .Usage.reportedInput }} input tokens ·
           {{ .Usage.reportedOutput }} output tokens
         </p>
-        {{ if .Detail.hasTypedResult }}
+        {{ if isString .Detail.result }}
+          <h3>Result</h3><div class="markdown" hx-disable>{{ markdown .Detail.result }}</div>
+        {{ else if .Detail.hasTypedResult }}
           <h3>Result</h3><pre>{{ pretty .Detail.result }}</pre>
-        {{ else if .Detail.result }}
-          <h3>Result</h3>
-          <div class="markdown" hx-disable>{{ markdown .Detail.result }}</div>
         {{ end }}
         <details id="journal">
           <summary>Execution journal</summary>

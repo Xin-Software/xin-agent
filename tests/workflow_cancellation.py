@@ -25,10 +25,38 @@ def graph(api):
         key="text" if port["schema"]["type"]=="string" else "count"
         d["rows"][4]["routes"].append(route(port["id"],port["label"],"settle-"+key))
         next(r for r in d["rows"] if r["id"]=="return-"+key)["value"]=dict(kind="reference",source="ports.race."+port["id"])
+    d["rows"][4]["routes"].append(route("operational","Failure or cancellation","op-settle"))
+    d["rows"].append(row("op-settle","Wait for settlement","",[route("done","Settled","op-return")]))
+    d["rows"].append(dict(id="op-return",title="Propagate",kind="Return",text="",routes=[route("done","Done","$finish")]))
     return d
 
 
 def exercise(state):
+    with host(state,True) as api:
+        for mode in ("first-failure","first-success","all-failure","cancelled"):
+            candidate=graph(api);candidate["id"]="race-"+mode
+            for outcome in candidate["callable"]["outcomes"]:outcome["schema"]={"type":"integer"}
+            for participant in candidate["rows"]:
+                if participant["id"] not in ("text","count"):continue
+                value="8" if mode=="first-success" and participant["id"]=="text" else "9" if mode=="first-failure" and participant["id"]=="count" else "invalid"
+                participant.update(kind="Convert",text="",responseSchema={"type":"integer"},
+                    value={"kind":"convert","to":"integer","from":{"kind":"literal","value":value}})
+            if mode=="cancelled":
+                candidate["rows"][1]["routes"][0]["to"]="cancel-first"
+                candidate["rows"].append(row("cancel-first","Cancel","",[route("done","Done","text")]))
+                candidate["rows"][2]["cancellationSources"]=["cancel-first"]
+                candidate["rows"][3].update(kind="Text input",value={"kind":"literal","value":"Await losing participant"})
+            publish(api,candidate)
+            run=api("run/submit",workflow=candidate["id"],input={"value":None},idempotencyKey=candidate["id"])["runId"]
+            completed=finish(api,run,"cancelled" if mode=="cancelled" else "completed" if mode=="first-success" else "failed")
+            if mode=="first-success":assert completed["result"]==8 and completed["outcome"]=="text",completed
+            trace=api("execution/trace",runId=run)
+            assert sum(e["type"]=="cancellation.requested" for e in trace)==(2 if mode=="cancelled" else 1),trace
+            with sqlite3.connect(state/"elsa.db") as db:
+                snapshot=json.loads(db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(run,)).fetchone()[0])
+            winner=json.loads(snapshot["properties"]["Xin:Race:race"])
+            assert winner["source"]=="text",winner
+            assert not any(q["state"]=="pending" for q in api("interaction/list",runId=run))
     for key,value in (("text","[1,2]"),("count",42)):
         with host(state,True) as api:
             d=graph(api)
@@ -82,6 +110,30 @@ def exercise(state):
         assert len(children)==1 and children[0]["state"]=="cancelled",children
         assert all(q["state"]!="pending" for q in api("interaction/list",runId=run))
 
+    # Cancelling a Loop owns its native iteration subtree, but waits for its child invocation.
+    from workflow_loops import body
+    from workflow_scheduling import parallel, answer
+    with host(state,True) as api:
+        iteration=body();iteration["id"]="cancel-iteration"
+        revision=publish(api,iteration)
+        joined=parallel();joined["id"]="cancel-loop-join"
+        joined["rows"][2]=dict(id="left",title="Loop",kind="Loop",text="",tools=["workflow:cancel-iteration@"+revision["basis"]],
+            repeatOutcome="repeat",value=dict(kind="literal",value=0),cancellationSources=["cancel"],routes=[])
+        port,=api("workflow/manage/contracts",design=joined,activity="left")["declaredOutcomes"]
+        joined["rows"][2]["routes"]=[route(port["id"],port["label"],"join")]
+        joined["rows"][3]["routes"][0]["to"]="cancel"
+        joined["rows"][-1]["value"]=dict(kind="literal",value={"left":"unused","right":"unused"})
+        joined["rows"].append(row("cancel","Cancel","",[route("done","Done","join")]))
+        publish(api,joined)
+        loop_run=api("run/submit",workflow=joined["id"],input={"value":True},idempotencyKey="loop-cancel")["runId"]
+        pending(api,loop_run,2)
+    with host(state,True) as api:
+        question=next(q for q in pending(api,loop_run,2) if q["title"]=="Right")
+        answer(api,question)
+        assert finish(api,loop_run,"cancelled")["state"]=="cancelled"
+        children=api("execution/children",runId=loop_run)
+        assert len(children)==1 and children[0]["state"]=="cancelled",children
+
     with host(state,True) as api:
         d=dict(id="latched-cancel",title="Latched cancellation",start="entry",scheduling="explicit",data=dict(version=2,variables=[]),
             callable=dict(description="Best effort",input=dict(type="schema",contract={"type":"null"}),grants=[],outcomes=[dict(id="done",label="Done",schema={"type":"null"})]),
@@ -106,7 +158,7 @@ def exercise(state):
         assert not any(q["title"]=="Must not ask" for q in api("interaction/list",runId=run))
         q=remaining[0]
         api("interaction/respond",interactionId=q["interactionId"],expectedRevision=1,idempotencyKey="unrelated",response="continue")
-        assert finish(api,run)["result"] is None
+        assert finish(api,run,"cancelled")["result"] is None
 
 
 if __name__=="__main__":

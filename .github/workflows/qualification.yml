@@ -103,10 +103,11 @@ jobs:
           (cd clients/web; go build -o "$RUNNER_TEMP/tls-gateway" ./tests/tlsgateway)
           web=$(echo "$RUNNER_TEMP"/xin-web-*/xin-web)
           python clients/web/tests/browser.py "$web" "$RUNNER_TEMP"/xin-agent-ai-*/bin/Xin.Agent.AI --tls-gateway "$RUNNER_TEMP/tls-gateway"
+          python clients/web/tests/browser.py "$web" "$RUNNER_TEMP"/xin-agent-ai-*/bin/Xin.Agent.AI --tls-gateway "$RUNNER_TEMP/tls-gateway" --functional
           python clients/web/tests/browser.py "$web" "$RUNNER_TEMP"/xin-agent-ai-*/bin/Xin.Agent.AI --tls-gateway "$RUNNER_TEMP/tls-gateway" --tool-package examples/tools/calculate-statistics
           dotnet restore tests/qualification/ModuleAuthoring --locked-mode
           dotnet build tests/qualification/ModuleAuthoring --no-restore
-          python clients/web/tests/browser.py "$web" tests/qualification/ModuleAuthoring/bin/Debug/net10.0/ModuleAuthoring --module
+          python clients/web/tests/browser.py "$web" tests/qualification/ModuleAuthoring/bin/Debug/net11.0/ModuleAuthoring --module
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [qualification, web, web-browser]

@@ -1,18 +1,18 @@
 # Elsa 3.11.0 port and scheduling investigation
 
-Investigation performed on 10–11 December 2026 against Xin revision `742cafe` for [the revised workflow port design](workflow-port-design.md). This is a bounded native behaviour investigation, with source inspection and executable experiments. It does not qualify the proposed Xin port implementation.
+Investigation begun on 10–11 December 2026 against Xin revision `742cafe` for [the revised workflow port design](workflow-port-design.md), then extended through the functional implementation. Earlier sections are chronological experimental findings. The final integration section records current production decisions and their qualification; superseded recommendations are not competing architectures.
 
-## Version and current configuration
+## Original version and configuration
 
-Xin references Elsa 3.11.0 and targets .NET 10. The installed package XML and upstream tag `3.11.0`, commit `7383ba9312889e89f39bd2d14ef688f9434d6f11`, were inspected. Experiments execute the installed NuGet binaries. Upstream source was checked out separately under `/tmp` for inspection.
+The original investigation used Elsa 3.11.0 on .NET 10. The framework upgrade retains Elsa 3.11.0 and targets .NET 11. The installed package XML and upstream tag `3.11.0`, commit `7383ba9312889e89f39bd2d14ef688f9434d6f11`, were inspected. Experiments execute the installed NuGet binaries. Upstream source was checked out separately under `/tmp` for inspection.
 
-[HostApplication.cs](../src/Xin.Agent.Hosting/HostApplication.cs) configures FlowchartFeature without selecting an execution mode. No application source sets the token flag or overrides the workflow execution-mode property. Elsa's DI options default to CounterBased and its static UseTokenFlow flag defaults to false. The current generated Xin flowcharts therefore use counter-based execution under the checked configuration. This conclusion combines configuration/source inspection and the probe's observed package defaults; the investigation did not instrument a deployed Xin server.
+[HostApplication.cs](../src/Xin.Agent.Hosting/HostApplication.cs) configures FlowchartFeature without selecting an execution mode. No application source sets the token flag or overrides the workflow execution-mode property. Elsa's DI options default to CounterBased and its static UseTokenFlow flag defaults to false. The original generated Xin flowcharts therefore used counter-based execution under the checked configuration. This conclusion combines configuration/source inspection and the probe's observed package defaults; the investigation did not instrument a deployed Xin server.
 
 Elsa selects mode from workflow execution properties first, DI options second, and the static fallback last. FlowJoin.ExecuteAsync separately checks the static flag for ancestor cancellation. The probes deliberately left that flag false while selecting each mode through DI, matching a plausible application configuration. A future mode selection must review this mixed configuration behaviour and persist its intended semantics. [Flowchart source](https://github.com/elsa-workflows/elsa-core/blob/7383ba9312889e89f39bd2d14ef688f9434d6f11/core/src/modules/Elsa.Workflows.Core/Activities/Flowchart/Activities/Flowchart.cs), [options](https://github.com/elsa-workflows/elsa-core/blob/7383ba9312889e89f39bd2d14ef688f9434d6f11/core/src/modules/Elsa.Workflows.Core/Activities/Flowchart/Options/FlowchartOptions.cs), [FlowJoin](https://github.com/elsa-workflows/elsa-core/blob/7383ba9312889e89f39bd2d14ef688f9434d6f11/core/src/modules/Elsa.Workflows.Core/Activities/Flowchart/Activities/FlowJoin.cs).
 
 ## Revised recommendation
 
-The 11 December extension evaluates the proposed explicit constructs, rather than compatibility with WaitAllActive. Recommend token-based execution for the new structured port model, with authoring Merge projected to native Cascade metadata, Join to native Merge metadata, with Race now gated on explicit-subscription cancellation qualification. The later cancellation decision below withdraws the direct native Race mapping. Publication must validate the corresponding regions and exclusivity guarantees. This supersedes the initial counter-mode recommendation below; production configuration has not changed.
+The 11 December extension evaluates the proposed explicit constructs, rather than compatibility with WaitAllActive. Recommend token-based execution for the new structured port model, with authoring Merge projected to native Cascade metadata, Join to native Merge metadata, with Race now gated on explicit-subscription cancellation qualification. The later cancellation decision below withdraws the direct native Race mapping. Publication must validate the corresponding regions and exclusivity guarantees. This supersedes the initial counter-mode recommendation below; production configuration had not changed at that investigation stage; the later implementation uses token mode exclusively.
 
 The absence of WaitAllActive equivalence is expected for a strict Join receiving an unselected path. Such a graph should be rejected. Conditional parallelism should converge its alternatives through authoring Merge before reaching Join.
 
@@ -193,3 +193,53 @@ The installed Elsa native While has been exercised through a structured Loop wra
 Explicit cancellation uses `CancelActivityAsync` for selected native contexts, not native Race ancestor traversal. Native cancellation withdraws scheduled work and bookmarks but is not a durable .NET CancellationToken. The source latch and stable winner live in persisted workflow properties. Child cancellation and interaction closure reuse Xin's existing run/receipt/evidence mechanisms. Native cancellation does not emit the token required by strict Join; the publication validator rejects that combination.
 
 Verified real-host cases include both independently typed Race winners, restart before winner selection, late interaction rejection, latch persistence, activation after a signal, unrelated work remaining active, and cancellation of a bookmarked callable child after parent restart. These tests do not establish pre-emptive interruption of external processes or provider requests. Best-effort semantics explicitly permit completion before a cancellation request can be processed. Uncertainty and resource accounting remain independent of cancellation.
+
+
+## .NET 11 and cooperative cancellation investigation
+
+The unchanged native probe passed 345 assertions on SDK 11.0.101 / C# 15: 40 scenarios in each execution mode and arrival order, seven separate processes per combination. This verifies the earlier scheduling observations on the new runtime, not functional operational-value propagation.
+
+Source review of Elsa 3.11.0 `BackgroundActivityInvoker`, `BackgroundActivityInvokerMiddleware` and `LocalBackgroundActivityScheduler` confirms that background execution captures activity output/properties and enqueues native bookmark resumption. A cancelled job token suppresses both normal and fault resumption. Operation cancellation therefore needs a distinct runtime token. Background code must not concurrently mutate the foreground `Xin:Values` property; publish captured results during native foreground resumption.
+
+The local scheduler uses `IJobQueue`. Durable scheduling and restart after dispatch require experiments with Xin's existing dispatcher and intent tracking. No new background integration or safe side-effect cancellation is claimed by this source review. Native path termination still does not supply a completion token to strict Join. Keep the current publication guard until cooperative completion is qualified.
+
+The governing implementation direction is [intrinsic functional bindings](functional-bindings.md). Native activity cancellation is reserved for path termination, not ordinary author subscription semantics.
+
+
+### Operational completion through strict Join
+
+The extended probe passes 361 assertions over 41 scenarios per mode/order on .NET 11. The added scenario waits on both branches, publishes a discriminated Cancelled value on one branch, completes that activity normally, then uses strict native Merge metadata at Join. A downstream functional consumer runs once, bypasses its substantive operation and preserves the original evidence visit ID. Separate processes and both arrival orders confirm checkpoint recovery before/after the first contribution.
+
+This establishes that Elsa need not interpret operational values to synchronise them. The event represents an already-settled operation; this does not qualify runtime cancellation tokens, live provider/tool interruption, child cancellation settlement or Race losers. The production cancellation/Join restriction remains until those integrations are demonstrated.
+
+## Final functional integration findings (.NET 11)
+
+This section supersedes the earlier implementation gates and adapter descriptions; those sections record the experiments that led to the current design, not alternative production architectures.
+
+Production uses token flow exclusively. Authoring Merge maps to native Cascade, strict Join to native Merge. Ordinary cancellation subscriptions do **not** call native activity cancellation: occurrence-scoped operation tokens interrupt cooperative work, then the owner publishes Cancelled and completes normally. Native workflow cancellation remains termination. No scheduler, replacement completion tokens or graph traversal to find failure handlers was introduced.
+
+### Background operations and durable completion
+
+`OperationExecution` schedules a native background child and waits for its native completion. Independent execution branches can therefore proceed while inference or tools run. The operation token is separate from the background job token: cancelling the latter can suppress Elsa's completion delivery. A latched source is reconstructed from native state; CLR tokens are never serialized.
+
+`tests/workflow_background.py` qualifies genuinely running Race participants, cooperative and non-cooperative losers, native unexpected faults, interrupted operations without a receipt, and recovery of a genuine queued native completion. The crash fixture commits Elsa's own completion receipt and kills the process before delivery. Restart delivers Success or Cancelled exactly once through native resumption and strict Join; it does not redispatch the operation. An absent durable receipt is not evidence that repeating an external operation is safe.
+
+The host must wake its ledger dispatcher **after** native workflow state commits. A wake can race with an older dispatcher recording suspension. The ledger now preserves that wake using the existing resuming state and conditional state updates. The deterministic `NativeCompletionWakeupSurvivesAnOlderDispatcherSuspension` test covers this ordering. This is delivery coordination, not an additional workflow scheduler.
+
+### Cascade coalescing and Race
+
+Installed Elsa token flow can coalesce multiple synchronous incoming completions into one Cascade activation. It blocks other incoming connections when scheduling that activation, then consumes the applicable incoming tokens on completion. Xin must not assume one activation per Race contribution or ignore an unsuccessful first contribution while waiting for a second activation.
+
+Race selects the first **settled** producer identified by native `SchedulingActivityId`, persists that winner, and signals its explicit cancellation subscribers. Success uses the producer's independently typed projected port. Failure or Cancelled uses the explicit operational continuation and preserves the original case and provenance. A late successful loser does not replace the winner or retrospectively become cancelled. Tests cover first Failure, first Success, all Failure and first Cancelled, in addition to running and suspended participants. No implicit failure recovery or custom contribution scheduler is needed.
+
+### Presence, sessions and structured loops
+
+The authoritative run value store is one discriminated checkpoint in native Elsa workflow properties. Native memory declaration alone could not distinguish uninitialised from explicitly null; the small internal union serialization therefore records presence and case explicitly. There is no second mutable run-value database. Session values and committed native Agent Framework sessions remain cross-invocation Xin state.
+
+Structured Loop uses native While and a pinned child invocation per iteration. Each iteration receives fresh occurrence identity, value memory and cancellation sources, while admission preserves enclosing authority. Human/child restart, joined parallel iteration bodies and pinned body revisions are covered by real-host tests. Arbitrary cyclic data-flow is still rejected.
+
+Human bookmark recovery also covers a crash after a response claimed a ledger run but before suspension was recorded. Known suspended bookmarks without ambiguous side effects can be rearmed. Persisted questions remain authoritative, and stale responses remain invalid.
+
+### Remaining boundaries
+
+Cancellation is cooperative and best effort. An uncooperative operation can finish successfully; cancellation does not undo effects. Missing completion evidence, uncertain effects and native faults retain their distinct lifecycle. These experiments do not prove behaviour for every external provider or third-party module, arbitrary graph cycles, or every instruction-level crash boundary. Native ARM64 execution requires an ARM64 host; cross-published packages do not qualify it.

@@ -1,17 +1,53 @@
 {
   "id": "statistics",
-  "title": "Calculate statistics",
-  "start": "ask",
+  "title": "Statistics",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "statistics",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
   "rows": [
     {
-      "id": "ask",
-      "title": "Ask",
-      "kind": "Text input",
-      "text": "Enter a numeric values object",
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
+          "label": "done",
           "to": "calculate"
         }
       ]
@@ -20,7 +56,7 @@
       "id": "calculate",
       "title": "Calculate",
       "kind": "Xin.InvokeTool",
-      "text": "{{input}}",
+      "text": "",
       "routes": [
         {
           "id": "Done",
@@ -30,22 +66,46 @@
       ],
       "configuration": {
         "tool": "calculate_statistics"
+      },
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
       }
     },
     {
       "id": "report",
       "title": "Report",
-      "kind": "Set variable",
-      "text": "Mean {{calculate.mean}}, median {{calculate.median}}",
+      "kind": "Format text",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
+          "label": "done",
+          "to": "ret"
+        }
+      ],
+      "value": {
+        "kind": "template",
+        "value": "Mean {{ports.calculate.Done.mean}}, median {{ports.calculate.Done.median}}"
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
           "to": "$finish"
         }
       ],
-      "op": "set",
-      "variable": "summary"
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.report.done"
+      }
     }
   ]
 }

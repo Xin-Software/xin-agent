@@ -11,6 +11,8 @@ public sealed class ActivityEvidence(Catalog catalog) : IActivityExecutionPipeli
     public int Order => int.MaxValue;
     public void Configure(IActivityExecutionPipelineBuilder pipeline) => pipeline.Insert(0, next => async context =>
     {
+        if (context.Activity is AsyncOperationBlock && !context.GetIsBackgroundExecution() && context.WorkflowExecutionContext.ExecuteDelegate != null)
+            context.WorkflowExecutionContext.TransientProperties["Xin:OperationResumed"] = true;
         var run = context.ExecutionRunId();
         var store = context.GetRequiredService<IExecutionJournal>();
         var activity = context.Activity.Id;
@@ -28,6 +30,7 @@ public sealed class ActivityEvidence(Catalog catalog) : IActivityExecutionPipeli
             store.RecordActivity(run, activity, occurrence, status switch
             {
                 "Faulted" => "activity.failed",
+                "Completed" when context.GetProperty<string>("operationalCase") is { } operational => "activity.operational_" + operational,
                 "Completed" => "activity.completed",
                 "Canceled" or "Cancelled" => "activity.cancelled",
                 _ => "activity.waiting"

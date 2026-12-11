@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Xin.Agent.AI.Module" />
+    <InternalsVisibleTo Include="Xin.Agent.Tools" />
     <ProjectReference Include="../Xin.Agent.Core/Xin.Agent.Core.csproj" />
     <PackageReference Include="Elsa.Workflows.Runtime" Version="3.11.0" />
   </ItemGroup>

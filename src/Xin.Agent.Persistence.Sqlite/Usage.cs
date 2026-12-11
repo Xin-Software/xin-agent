@@ -50,10 +50,11 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         var root = writer.Scalar("SELECT root FROM invocations WHERE child=$0", run) as string ?? run;
         if (!policyCurrent(run)) throw new InvalidOperationException("invocation_authority_changed");
         var used = UsageForRun(root, true);
-        if (writer.Scalar("SELECT interaction FROM live_grants WHERE run=$0 AND consumed=0", run) != null ||
-            (string?)writer.Scalar("SELECT state FROM runs WHERE id=$0", run) != "running" || inputCap < 1 || outputCap < 1)
+        if (!OperationScope.CanAdmit(run, writer.Scalar("SELECT state FROM runs WHERE id=$0", run) as string) || inputCap < 1 || outputCap < 1)
             throw new InvalidOperationException("provider_budget_unavailable");
-        if (HasOpenAttempt(run) || writer.Scalar("SELECT 1 FROM attempts WHERE state='uncertain' AND run IN (SELECT child FROM run_tree WHERE ancestor=$0)", root) != null) throw new InvalidOperationException("usage_uncertain");
+        var unsettled = writer.Rows("SELECT a.state,p.visit FROM attempts a LEFT JOIN model_prompts p ON p.attempt=a.id WHERE a.run=$0 AND a.state<>'settled'",
+            r => (State: r.GetString(0), Visit: r.IsDBNull(1) ? null : r.GetString(1)), run);
+        if (unsettled.Any(a => a.State != "reserved" || !OperationScope.Allows(run) || !OperationScope.OtherActive(run, a.Visit)) || writer.Scalar("SELECT 1 FROM attempts WHERE state='uncertain' AND run IN (SELECT child FROM run_tree WHERE ancestor=$0)", root) != null) throw new InvalidOperationException("usage_uncertain");
         if (used.Calls >= Limits.Calls) throw new InvalidOperationException("provider_call_limit");
         var (chargedInput, chargedOutput) = (used.ReservedInput, used.ReservedOutput);
         if (Limits.ReuseSettledReservations)

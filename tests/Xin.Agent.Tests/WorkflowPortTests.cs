@@ -20,27 +20,47 @@ public sealed class WorkflowPortTests
         return catalog;
     }
 
-    private static WorkflowDesign Design() => new("ports-test", "Ports", "choose",
+    private static WorkflowDesign Design() => new("ports-test", "Ports", "entry",
     [
         new("choose", "Choose", "Choice", "Select a value", [
             new("count", "Count", "assign", Output: new(Json("""{"type":"integer"}"""), Json("42"))),
-            new("skip", "Skip", "$finish", Return: new("literal", Json("0")), Output: new(Json("""{"type":"null"}"""), Json("null")))
+            new("skip", "Skip", "skip-return", Output: new(Json("""{"type":"null"}"""), Json("null"))),
+            new("operational", "Propagate", "op-return")
         ]),
-        new("assign", "Assign", "Set variable", "", [new("done", "Done", "$finish")],
-            Variable: "count", Op: "set", Value: new("reference", Source: "ports.choose.count"))
-    ], Data: new(2, [new("count", "run", Json("""{"type":"integer"}"""))], Json("""{"type":"integer"}""")));
+        new("assign", "Assign", "Set variable", "", [new("done", "Done", "ret")],
+            Variable: "count", Op: "set", Value: new("reference", Source: "ports.choose.count")),
+        new("entry", "Input", "Workflow Input", "", [new("done", "Continue", "choose")]),
+        new("ret", "Return", "Return", "", [new("done", "Done", "$finish")], Value: new("reference", Source: "vars.count"), Outcome: "done"),
+        new("skip-return", "Skip", "Return", "", [new("done", "Done", "$finish")], Value: new("literal", Json("0")), Outcome: "done"),
+        new("op-return", "Propagate", "Return", "", [new("done", "Done", "$finish")])
+    ], Callable: new("Choice values", new("schema", Contract: Json("""{"type":"null"}""")), [],
+        [new("done", "Done", Json("""{"type":"integer"}"""))]),
+        Data: new(2, [new("count", "run", Json("""{"type":"integer"}"""))]), Scheduling: "explicit");
+
+    [Fact]
+    public void ObsoleteRepresentationsCannotBePublished()
+    {
+        var graph = Design();
+        foreach (var obsolete in new[] {
+            graph with { Data = null },
+            graph with { Scheduling = null },
+            graph with { Callable = null },
+            graph with { Callable = graph.Callable! with { Outcomes = null } }
+        })
+            Assert.Contains(obsolete.Check(Catalog()), error => error.Contains("Recreate obsolete development definitions"));
+    }
 
     [Fact]
     public void IndependentOptionContractsValidateAndLabelsDoNotIdentifyValues()
     {
         var graph = Design();
         Assert.Empty(graph.Check(Catalog()));
-        var renamed = graph with { Rows = [graph.Rows[0] with { Routes = graph.Rows[0].Routes.Select(r => r with { Label = "Renamed " + r.Id }).ToArray() }, graph.Rows[1]] };
+        var renamed = graph with { Rows = [graph.Rows[0] with { Routes = graph.Rows[0].Routes.Select(r => r with { Label = "Renamed " + r.Id }).ToArray() }, graph.Rows[1], .. graph.Rows.Skip(2)] };
         Assert.Empty(renamed.Check(Catalog()));
         var typed = new TypedWorkflow(renamed, Catalog());
         Assert.Equal("integer", typed.SourceSchema("ports.choose.count").Type);
         Assert.Equal("null", typed.SourceSchema("ports.choose.skip").Type);
-        var value = typed.Resolve(graph.Rows[1].Value!, new() { ["choose"] = "42" });
+        var value = typed.Resolve(graph.Rows[1].Value!, new() { ["ports.choose.count"] = "42" });
         Assert.Equal(42, value.GetInt32());
         Assert.Throws<InvalidDataException>(() => typed.SourceSchema("choose"));
     }
@@ -49,11 +69,11 @@ public sealed class WorkflowPortTests
     public void OtherOutcomeAndChangedContractCannotSatisfyAConsumer()
     {
         var graph = Design();
-        var wrongPath = graph with { Rows = [graph.Rows[0], graph.Rows[1] with { Value = new("reference", Source: "ports.choose.skip") }] };
+        var wrongPath = graph with { Rows = [graph.Rows[0], graph.Rows[1] with { Value = new("reference", Source: "ports.choose.skip") }, .. graph.Rows.Skip(2)] };
         Assert.Contains(wrongPath.Check(Catalog()), e => e.Contains("not available"));
-        var changed = graph with { Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = new(Json("""{"type":"string"}"""), Json("\"42\"")) }, graph.Rows[0].Routes[1]] }, graph.Rows[1]] };
+        var changed = graph with { Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = new(Json("""{"type":"string"}"""), Json("\"42\"")) }, graph.Rows[0].Routes[1], graph.Rows[0].Routes[2]] }, graph.Rows[1], .. graph.Rows.Skip(2)] };
         Assert.Contains(changed.Check(Catalog()), e => e.Contains("incompatible"));
-        var missing = graph with { Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = null }, graph.Rows[0].Routes[1]] }, graph.Rows[1]] };
+        var missing = graph with { Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = null }, graph.Rows[0].Routes[1], graph.Rows[0].Routes[2]] }, graph.Rows[1], .. graph.Rows.Skip(2)] };
         Assert.Contains(missing.Check(Catalog()), e => e.Contains("each Choice option"));
     }
 
@@ -61,12 +81,12 @@ public sealed class WorkflowPortTests
     public void LiteralTypesAndNamedContractsAreCheckedAtPublication()
     {
         var graph = Design();
-        var bad = graph with { Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = new(Json("""{"type":"integer"}"""), Json("\"42\"")) }, graph.Rows[0].Routes[1]] }, graph.Rows[1]] };
+        var bad = graph with { Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = new(Json("""{"type":"integer"}"""), Json("\"42\"")) }, graph.Rows[0].Routes[1], graph.Rows[0].Routes[2]] }, graph.Rows[1], .. graph.Rows.Skip(2)] };
         Assert.NotEmpty(bad.Check(Catalog()));
         var local = graph with
         {
             LocalTypes = new() { ["Count"] = Json("""{"type":"integer"}""") },
-            Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = new(Json("""{"$ref":"local:Count"}"""), Json("42")) }, graph.Rows[0].Routes[1]] }, graph.Rows[1]]
+            Rows = [graph.Rows[0] with { Routes = [graph.Rows[0].Routes[0] with { Output = new(Json("""{"$ref":"local:Count"}"""), Json("42")) }, graph.Rows[0].Routes[1], graph.Rows[0].Routes[2]] }, graph.Rows[1], .. graph.Rows.Skip(2)]
         };
         Assert.Empty(local.Check(Catalog()));
         Assert.Equal("integer", local.PinTypes(Catalog()).Rows[0].Routes[0].Output!.Schema.GetProperty("type").GetString());
@@ -84,17 +104,17 @@ public sealed class WorkflowPortTests
         {
             Rows = [graph.Rows[0] with { Routes = [
             graph.Rows[0].Routes[0] with { Output = new(JsonSerializer.SerializeToElement(new { type }), Json(value)) },
-            graph.Rows[0].Routes[1]] }, graph.Rows[1]]
+            graph.Rows[0].Routes[1], graph.Rows[0].Routes[2]] }, graph.Rows[1], ..graph.Rows.Skip(2)]
         };
-        var resolved = new TypedWorkflow(graph, Catalog()).Resolve(new("reference", Source: "ports.choose.count"), new() { ["choose"] = value });
+        var resolved = new TypedWorkflow(graph, Catalog()).Resolve(new("reference", Source: "ports.choose.count"), new() { ["ports.choose.count"] = value });
         Assert.True(JsonElement.DeepEquals(Json(value), resolved));
     }
 
     private static WorkflowDesign Boundary() => new("boundary", "Boundary", "entry", [
         new("entry", "Input", "Workflow Input", "", [new("done", "Continue", "ret")]),
-        new("ret", "Return", "Return", "", [new("done", "Done", "$finish")], Value: new("reference", Source: "ports.entry.done"))
-    ], Callable: new("Typed method", new("schema", Contract: Json("""{"type":"integer"}""")), new("schema", Contract: Json("""{"type":"integer"}""")), []),
-        Data: new(2, [], Json("""{"type":"integer"}""")));
+        new("ret", "Return", "Return", "", [new("done", "Done", "$finish")], Value: new("reference", Source: "ports.entry.done"), Outcome: "done")
+    ], Callable: new("Typed method", new("schema", Contract: Json("""{"type":"integer"}""")), [], [new("done", "Done", Json("""{"type":"integer"}"""))]),
+        Data: new(2, []), Scheduling: "explicit");
 
     [Fact]
     public void ExplicitBoundaryValidatesItsIndependentContract()
@@ -116,9 +136,10 @@ public sealed class WorkflowPortTests
         graph = graph with
         {
             Rows = [graph.Rows[0] with { Routes = [new("done", "Continue", "condition")] },
-            new("condition", "Condition", "Condition", "", [new("true", "Yes", "ret"), new("false", "No", "other")],
+            new("condition", "Condition", "Condition", "", [new("true", "Yes", "ret"), new("false", "No", "other"), new("operational", "Propagate", "op")],
                 Op: "greater", Value: new("reference", Source: "ports.entry.done"), Right: new("literal", Json("0"))),
-            graph.Rows[1], graph.Rows[1] with { Id = "other", Value = new("literal", Json("0")) }]
+            graph.Rows[1], graph.Rows[1] with { Id = "other", Value = new("literal", Json("0")) },
+            new("op", "Propagate", "Return", "", [new("done", "Done", "$finish")])]
         };
         Assert.Empty(graph.Check(Catalog()));
     }
@@ -140,7 +161,6 @@ public sealed class WorkflowPortTests
     {
         Callable = Boundary().Callable! with
         {
-            Output = null,
             Outcomes = [
             new("accepted", "Accepted", Json("""{"type":"integer"}""")),
             new("absent", "Not found", Json("""{"type":"null"}"""))]
@@ -154,13 +174,14 @@ public sealed class WorkflowPortTests
     {
         var graph = NamedBoundary();
         Assert.Empty(graph.Check(Catalog()));
-        Assert.NotEmpty((graph with { Data = Boundary().Data }).Check(Catalog()));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<WorkflowData>("""{"version":2,"variables":[],"result":{"type":"integer"}}""", new JsonSerializerOptions(JsonSerializerDefaults.Web) { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow }));
         Assert.NotEmpty((graph with { Rows = [graph.Rows[0], graph.Rows[1] with { Outcome = "absent" }] }).Check(Catalog()));
         Assert.NotEmpty((graph with { Rows = [graph.Rows[0], graph.Rows[1] with { Outcome = "unknown" }] }).Check(Catalog()));
         Assert.Empty((graph with { Rows = [graph.Rows[0], graph.Rows[1] with { Outcome = "absent", Value = new("literal", Json("null")) }] }).Check(Catalog()));
         var duplicate = graph with { Callable = graph.Callable! with { Outcomes = [graph.Callable.Outcomes![0], graph.Callable.Outcomes[0]] } };
         Assert.NotEmpty(duplicate.Check(Catalog()));
-        Assert.NotEmpty((graph with { Callable = graph.Callable! with { Output = Boundary().Callable!.Output } }).Check(Catalog()));
+        Assert.Throws<System.Text.Json.JsonException>(() => System.Text.Json.JsonSerializer.Deserialize<CallableContract>(
+            """{"description":"obsolete","input":{"type":"schema","contract":{"type":"integer"}},"output":{"type":"integer"},"grants":[],"outcomes":[]}""", WorkflowDesign.Json));
         var local = graph with
         {
             LocalTypes = new() { ["Count"] = Json("""{"type":"integer"}""") },
@@ -178,7 +199,7 @@ public sealed class WorkflowPortTests
     [InlineData("object", "{\"accepted\":true}")]
     public void NamedCallableResultsRetainLogicalValuesAndOutcomeIdentity(string type, string wire)
     {
-        var target = new CallableWorkflow("review", "review", "revision", "Review", new("schema", Contract: Json("""{"type":"string"}""")), null, [],
+        var target = new CallableWorkflow("review", "review", "revision", "Review", new("schema", Contract: Json("""{"type":"string"}""")), [],
             [new("result", "Result", JsonSerializer.SerializeToElement(new { type }))]);
         var decoded = Assert.IsType<JsonElement>(target.DecodeResult("result", wire));
         Assert.True(JsonElement.DeepEquals(Json(wire), decoded));
@@ -194,7 +215,7 @@ public sealed class WorkflowPortTests
     {
         var catalog = Catalog();
         var child = NamedBoundary().Callable!;
-        var target = new CallableWorkflow("child", "child", "revision", "Child", child.Input, null, [], child.Outcomes);
+        var target = new CallableWorkflow("child", "child", "revision", "Child", child.Input, [], child.Outcomes);
         catalog.RegisterCallable(target);
         var call = new WorkflowRow("call", "Call", "Call workflow", "", [], Tools: [target.Binding], Value: new("literal", Json("42")));
         call = call with { Routes = target.Outcomes!.Select(o => new WorkflowRoute(WorkflowOutcome.PortId("call", o.Id), o.Label, "$finish")).ToArray() };

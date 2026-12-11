@@ -167,109 +167,6 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
     protected override void Dispose(bool disposing) { if (disposing) Interlocked.Exchange(ref onRelease, null)?.Invoke(); }
 }
 
-public abstract class ModelActivity : CodeActivity
-{
-    [Input] public Input<string>? ModelAlias { get; set; }
-    [Input] public Input<string>? OutputName { get; set; }
-    protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
-    {
-        var store = context.GetRequiredService<ISessionStore>();
-        var output = context.WorkflowExecutionContext.Output;
-        var alias = ModelAlias?.Get(context) ?? (output.TryGetValue("model", out var selected) ? selected as string : null) ?? "default";
-        var run = context.ExecutionRunId();
-        var pinned = store.SessionModel(run);
-        alias = pinned?.Id ?? alias;
-        if (alias is not ("default" or "review") && pinned == null && !store.AllowsModel(run, alias))
-            throw new InvalidOperationException("model_profile_denied");
-        var model = context.GetRequiredService<Models>().Resolve(alias);
-        using var client = model.Open(run, context.GetRequiredService<IResourceUse>(), context.GetRequiredService<IResourceAccounting>());
-        var prompt = (output.TryGetValue("prompt", out var prepared) ? prepared as string : null)
-            ?? context.GetWorkflowInput<string>("prompt") ?? throw new InvalidOperationException("missing_prompt");
-        var text = await CompleteAsync(client, prompt, context, context.CancellationToken);
-        context.GetRequiredService<Catalog>().Secrets.Reject(text);
-        if (text.Length > 8192)
-        {
-            context.GetRequiredService<IResourceAccounting>().SetReason(run, "result_limit");
-            throw new InvalidOperationException("result_limit");
-        }
-        context.WorkflowExecutionContext.Output[OutputName?.Get(context) ?? "result"] = text;
-    }
-
-    protected abstract Task<string> CompleteAsync(IChatClient client, string prompt, ActivityExecutionContext context, CancellationToken ct);
-}
-
-[Activity("Xin")]
-public sealed class Inference : ModelActivity
-{
-    protected override async Task<string> CompleteAsync(IChatClient client, string prompt, ActivityExecutionContext context, CancellationToken ct) =>
-        (await client.GetResponseAsync(prompt, cancellationToken: ct)).Text;
-}
-
-[Activity("Xin")]
-public class Agent : ModelActivity
-{
-    [Input] public Input<string>? CommandName { get; set; }
-
-    [Input] public Input<string>? WorkspaceAccess { get; set; }
-
-    protected virtual AIFunction CreateTool(ActivityExecutionContext context)
-    {
-        var name = CommandName?.Get(context);
-        if (name == null) return ServiceNameTool.Function(context);
-        var tools = context.GetRequiredService<ILocalToolRunner>();
-        if (!tools.Contains(name)) throw new InvalidOperationException("command_unavailable");
-        var run = context.ExecutionRunId();
-        var store = context.GetRequiredService<IToolOperations>();
-        return AIFunctionFactory.Create((string stdin, CancellationToken ct) =>
-            tools.Invoke(JsonSerializer.Serialize(new { operation = "command", command = name, stdin }), run, store, ct), "configured_command");
-    }
-
-    protected override async Task<string> CompleteAsync(IChatClient client, string prompt, ActivityExecutionContext context, CancellationToken ct)
-    {
-        var functions = new List<AITool> { CreateTool(context) };
-        var access = WorkspaceAccess?.Get(context);
-        if (access is "read" or "write")
-        {
-            var local = context.GetRequiredService<ILocalToolRunner>();
-            Task<string> Invoke(object input, string tool, CancellationToken token) =>
-                local.Invoke(JsonSerializer.Serialize(input), context.ExecutionRunId(), context.GetRequiredService<IToolOperations>(), token, tool);
-            functions.Add(AIFunctionFactory.Create((CancellationToken token) => Invoke(new { operation = "list" }, "list_files", token),
-                "list_files", "List files in this session's workspace."));
-            functions.Add(AIFunctionFactory.Create((string name, CancellationToken token) => Invoke(new { operation = "read", name }, "read_file", token),
-                "read_file", "Read a UTF-8 file by name from this session's workspace."));
-            if (access == "write")
-                functions.Add(AIFunctionFactory.Create((string name, string text, CancellationToken token) => Invoke(new { operation = "write", name, text }, "write_file", token),
-                    "write_file", "Write a UTF-8 file in this session's workspace."));
-        }
-        var agent = new ChatClientAgent(client, tools: functions);
-        var store = context.GetRequiredService<ISessionStore>();
-        var run = context.ExecutionRunId();
-        var alias = ModelAlias?.Get(context) ?? (context.WorkflowExecutionContext.Output.TryGetValue("model", out var selected) ? selected as string : null) ?? "default";
-        alias = store.SessionModel(run)?.Id ?? alias;
-        var binding = "maf-1.29.0/" + GetType().Name + "/" + context.GetRequiredService<Models>().Resolve(alias).Resource.Revision + "/" + (CommandName?.Get(context) ?? "service_name") + "/" + context.GetRequiredService<Catalog>().PolicyRevision;
-        if (access != null) binding += "/" + access;
-        var checkpoint = store.Checkpoint(run, binding);
-        using var document = checkpoint == null ? null : JsonDocument.Parse(checkpoint);
-        var session = document == null ? await agent.CreateSessionAsync(ct) : await agent.DeserializeSessionAsync(document.RootElement, cancellationToken: ct);
-        var result = await agent.RunAsync(prompt, session, cancellationToken: ct);
-        try { store.StageCheckpoint(run, binding, (await agent.SerializeSessionAsync(session, cancellationToken: ct)).GetRawText()); }
-        catch (InvalidOperationException ex) when (ex.Message == "session_limit")
-        {
-            context.GetRequiredService<IResourceAccounting>().SetReason(run, "session_limit");
-            throw;
-        }
-        return result.Text;
-    }
-}
-
-[Activity("Xin")]
-public sealed class ApprovalAgent : Agent
-{
-    protected override AIFunction CreateTool(ActivityExecutionContext context) =>
-        AIFunctionFactory.Create((CancellationToken ct) => context.GetRequiredService<IToolOperations>()
-            .ApprovedServiceNameAsync(context.ExecutionRunId(), ct), "service_name");
-}
-
 internal sealed class FixtureClient : IChatClient
 {
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
@@ -279,20 +176,7 @@ internal sealed class FixtureClient : IChatClient
         var last = messages.Last();
         if (last.Text == "fixture.wait") return WaitForCancellation(cancellationToken);
         ChatMessage message;
-        if (messages.First().Text == ChooseBundle.Instructions)
-        {
-            using var input = JsonDocument.Parse(last.Text);
-            var prompt = input.RootElement.GetProperty("prompt").GetString()!;
-            var skill = input.RootElement.GetProperty("skills").EnumerateArray().FirstOrDefault();
-            var choice = new
-            {
-                model = prompt.Contains("review", StringComparison.OrdinalIgnoreCase) ? "review" : "default",
-                skill = skill.ValueKind == JsonValueKind.Object ? skill.GetProperty("id").GetString() : "",
-                tool = "service_name"
-            };
-            message = new(ChatRole.Assistant, prompt == "fixture.invalid_selection" ? "{}" : JsonSerializer.Serialize(choice));
-        }
-        else if (last.Role != ChatRole.Tool && options?.Tools?.OfType<AIFunctionDeclaration>().FirstOrDefault(t => t is not AIFunction) is { } callable)
+        if (last.Role != ChatRole.Tool && options?.Tools?.OfType<AIFunctionDeclaration>().FirstOrDefault(t => t is not AIFunction) is { } callable)
         {
             var fields = callable.JsonSchema.GetProperty("properties");
             var arguments = fields.TryGetProperty("input", out var input) && input.TryGetProperty("type", out var type) &&
@@ -308,11 +192,18 @@ internal sealed class FixtureClient : IChatClient
             message = new(ChatRole.Assistant, observed.Result?.ToString() ?? "");
         else if (options?.Tools?.Any(t => t.Name == "service_name") == true && last.Role != ChatRole.Tool)
             message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-name", "service_name")]);
-        else if (options?.Tools?.Any(t => t.Name == "configured_command") == true && last.Role != ChatRole.Tool)
-            message = new(ChatRole.Assistant, [new FunctionCallContent("fixture-command", "configured_command",
-                new Dictionary<string, object?> { ["stdin"] = "fixture" })]);
         else if (last.Contents.OfType<FunctionResultContent>().FirstOrDefault(t => t.CallId == "fixture-workflow") is { } receipt)
-            message = new(ChatRole.Assistant, receipt.Result?.ToString() ?? "");
+        {
+            // Simulate a model selecting the logical child value for a requested
+            // structured response. Text-mode fixtures retain the complete tool receipt.
+            var result = receipt.Result?.ToString() ?? "";
+            if ((options?.ResponseFormat is ChatResponseFormatJson || messages.Any(m => m.Role == ChatRole.System &&
+                    m.Text?.StartsWith("Return a JSON value matching this schema: ", StringComparison.Ordinal) == true)) &&
+                JsonSerializer.Deserialize<JsonElement>(result) is { ValueKind: JsonValueKind.Object } envelope &&
+                envelope.TryGetProperty("outcome", out _) && envelope.TryGetProperty("value", out var value))
+                result = value.GetRawText();
+            message = new(ChatRole.Assistant, result);
+        }
         else message = new(ChatRole.Assistant, last.Role == ChatRole.Tool ? "xin-agent" : "fixture: " + last.Text);
         return Task.FromResult(new ChatResponse(message)
         {

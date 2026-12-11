@@ -177,6 +177,10 @@ public sealed partial class RunStore
         {
             if (IsCancelling(run.RunId))
                 return 0;
+            // A native completion may commit after this dispatcher's state read.
+            // Preserve its durable wakeup; the next dispatch reconciles the fresh checkpoint.
+            if (run.State == "running" && writer.Scalar("SELECT state FROM runs WHERE id=$0", run.RunId) is string current && current == "resuming")
+                return 0;
             ArmCalls(run.RunId, visits);
             foreach (var v in visits)
                 if (
@@ -213,7 +217,7 @@ public sealed partial class RunStore
                 ResponseSchema = r.GetString(2) == "text" ? Catalog.DesignFor(r.GetString(11))?.Rows.SingleOrDefault(x => x.Id == r.GetString(10))?.ResponseSchema : null,
                 OptionDescriptors = r.GetString(2) == "choice" && Catalog.UsesTypedData(r.GetString(11))
                     ? Catalog.DesignFor(r.GetString(11))?.Rows.SingleOrDefault(x => x.Id == r.GetString(10))?.Routes
-                        .Where(e => e.Id != "failed").Select(e => new DecisionOption(e.Id, e.Label)).ToArray() : null,
+                        .Where(e => e.Id is not ("failed" or "operational")).Select(e => new DecisionOption(e.Id, e.Label)).ToArray() : null,
                 Question = r.GetString(3),
                 Choices = JsonSerializer.Deserialize<string[]>(r.GetString(5)),
             },

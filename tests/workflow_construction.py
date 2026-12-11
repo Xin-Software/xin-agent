@@ -38,7 +38,7 @@ def exercise(state):
         question=pending(api,rid,1)[0]
         with sqlite3.connect(state/"elsa.db") as db:
             snapshot=json.loads(db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(rid,)).fetchone()[0])
-            values=json.loads(snapshot["properties"]["Xin:Values"])
+            values={key:value["payload"] for key,value in json.loads(snapshot["properties"]["Xin:Values"])["values"].items()}
             assert values["vars.count"]==1 and values["array"]==[42,1,0],values
         with sqlite3.connect(state/"xin.db") as db:
             keys=[r[0] for r in db.execute("SELECT name FROM block_values WHERE run=?",(rid,))]

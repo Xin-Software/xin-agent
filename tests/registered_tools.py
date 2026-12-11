@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "clients"))
 from connections import open_service
 from xin import request
 
-HOST = ROOT / "src/Xin.Agent.AI/bin/Debug/net10.0/Xin.Agent.AI"
+HOST = ROOT / "src/Xin.Agent.AI/bin/Debug/net11.0/Xin.Agent.AI"
 
 
 class ContextFixture(BaseHTTPRequestHandler):
@@ -105,7 +105,7 @@ def exercise(directory, live_model=None, simulator=None):
                 "\n[limits]\nprovider_timeout_seconds=120\nmax_calls=16\nmax_tool_calls=32\nmax_input_tokens=262144\nmax_output_tokens=16384\nreuse_settled_reservations=true\n"
             )
         file.write(
-            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["workflow/collection-review","workflow/echo-string","workflow/echo-int","workflow/echo-bool","workflow/echo-array","workflow/echo-null","workflow/echo-object","workflow/echo-legacy","tool/optional_summary","tool/invalid_review","workflow/review-with-approval","tool/review_summary","tool/review_changes", "tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
+            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["workflow/collection-review","workflow/echo-string","workflow/echo-int","workflow/echo-bool","workflow/echo-array","workflow/echo-null","workflow/echo-object","workflow/echo-legacy","tool/optional_summary","tool/invalid_review","workflow/review-with-approval","tool/review_summary","tool/review_changes", "tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/reviewed-workspace-iteration", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
         )
     operator = secrets.token_hex(32)
     runner = secrets.token_hex(32)
@@ -312,13 +312,15 @@ def exercise(directory, live_model=None, simulator=None):
                 "run/submit",
                 dict(
                     sessionId=session,
-                    input={"prompt": json.dumps(payload)},
+                    input={"value": payload},
                     idempotencyKey=secrets.token_hex(12),
                 ),
             )["runId"]
             for _ in range(2400 if live_model else 200):
                 result = request(connection, "run/get", {"runId": run})
-                if result["state"] not in ("running", "queued"):
+                if result["state"] in ("completed", "failed", "cancelled", "uncertain", "interrupted"):
+                    return result
+                if result["state"]=="suspended" and any(q["state"]=="pending" for q in request(connection,"interaction/list",{"runId":run})):
                     return result
                 time.sleep(0.05)
             raise AssertionError("Run did not complete")
@@ -327,7 +329,7 @@ def exercise(directory, live_model=None, simulator=None):
         # A package keeps its resolved output when the active global alias changes.
         revised = rpc("type/register", id="ReviewResult", description="A later revision", schema={"type":"string"})
         assert revised["revision"] == 2
-        review["data"]["result"]["$ref"] = "global:ReviewResult@1"
+        review["callable"]["outcomes"][0]["schema"]["$ref"] = "global:ReviewResult@1"
         def publish_typed(graph):
             key = graph["id"]
             revision = rpc("workflow/manage/save", id=key, revision=0, design=graph)["revision"]
@@ -344,7 +346,7 @@ def exercise(directory, live_model=None, simulator=None):
             rid = rpc(
                 "run/submit",
                 workflow=optional_tool["id"],
-                input={"prompt": prompt},
+                input={"value": prompt},
                 idempotencyKey="optional-" + prompt,
             )["runId"]
             for _ in range(240):
@@ -392,23 +394,19 @@ def exercise(directory, live_model=None, simulator=None):
         assert any(item.startswith("tool-snapshot:") for item in consumers), consumers
 
         reviewed = execute(rpc("session/start", workflow=review["id"])["sessionId"], "sample")
-        assert reviewed["result"] == {"accepted": True, "summary": '"sample"', "findings": []}, reviewed
+        assert reviewed["result"] == {"accepted": True, "summary": "sample", "findings": []}, reviewed
         if not live_model:
-            legacy = json.loads((typed_examples / "legacy-review.json").read_text())
-            publish_typed(legacy)
-            sid = rpc("session/start",workflow=legacy["id"])["sessionId"]
-            assert json.loads(execute(sid,{"description":"legacy"})["result"])["summary"] == "legacy"
             review = json.loads((typed_examples / "agent-review.json").read_text())
             publish_typed(review)
-            reviewed = execute(rpc("session/start", workflow=review["id"])["sessionId"], {"description":"agent review"})
+            reviewed = execute(rpc("session/start", workflow=review["id"])["sessionId"], json.dumps({"description":"agent review"}))
             assert reviewed["result"] == {"accepted":True, "summary":"agent review", "findings":[]}, reviewed
 
         composition = json.loads((typed_examples / "compose-reviews.json").read_text())
         publish_typed(composition)
         summary = execute(rpc("session/start",workflow=composition["id"])["sessionId"], "composed")
-        assert summary["result"] == '"composed"', summary
+        assert summary["result"] == "composed", summary
         composition["id"] = "incompatible-composition"
-        composition["rows"][-1]["value"]["source"] = "review.summary"
+        next(r for r in composition["rows"] if r["id"]=="summary")["value"]["source"] = "ports.review.Done.summary"
         revision = rpc("workflow/manage/save",id=composition["id"],revision=0,design=composition)["revision"]
         assert any("incompatible" in e for e in rpc("workflow/manage/check",id=composition["id"],revision=revision)["errors"])
         if not live_model:
@@ -416,18 +414,21 @@ def exercise(directory, live_model=None, simulator=None):
             publish_typed(child)
             parent = json.loads((typed_examples / "approval-agent.json").read_text())
             pinned = rpc("workflow/manage/get", id=child["id"])["published"]
-            parent["rows"][-1]["tools"] = ["workflow:"+child["id"]+"@"+pinned]
+            parent_agent=next(r for r in parent["rows"] if r["kind"]=="Agent")
+            parent_binding="workflow:"+child["id"]+"@"+pinned
+            parent_agent["toolArguments"]={parent_binding:next(iter(parent_agent["toolArguments"].values()))}
+            parent_agent["tools"]=[parent_binding]
             publish_typed(parent)
             collection = json.loads((typed_examples / "collection-review.json").read_text())
             publish_typed(collection)
             multi = json.loads((typed_examples / "governed-reviews.json").read_text())
-            agent = multi["rows"][-1]
+            agent = next(r for r in multi["rows"] if r["kind"]=="Agent")
             pins = {key: key.split("@")[0] + "@" + rpc("workflow/manage/get", id=key.split(":")[1].split("@")[0])["published"] for key in agent["tools"]}
             agent["tools"] = list(pins.values())
             agent["toolArguments"] = {pins[key]: args for key, args in agent["toolArguments"].items()}
             invalid = json.loads(json.dumps(multi))
             invalid["id"] = "invalid-owned-argument"
-            invalid["rows"][-1]["toolArguments"][agent["tools"][1]]["collection"] = {"kind":"literal","value":42}
+            next(r for r in invalid["rows"] if r["kind"]=="Agent")["toolArguments"][agent["tools"][1]]["collection"] = {"kind":"literal","value":42}
             saved = rpc("workflow/manage/save", id=invalid["id"], revision=0, design=invalid)
             assert any("collection" in error for error in rpc("workflow/manage/check", id=invalid["id"], revision=saved["revision"])["errors"])
             both = json.loads(json.dumps(multi))
@@ -447,7 +448,7 @@ def exercise(directory, live_model=None, simulator=None):
             agent["inferenceSettings"] = {"tools": {"kind": "literal", "value": agent["tools"][1:]}}
             publish_typed(multi)
             session = rpc("session/start",workflow=multi["id"])["sessionId"]
-            rid = rpc("run/submit",sessionId=session,input={"prompt":"approval"},idempotencyKey="typed-agent-approval")["runId"]
+            rid = rpc("run/submit",sessionId=session,input={"value":"approval"},idempotencyKey="typed-agent-approval")["runId"]
             for _ in range(240):
                 pending = [q for q in rpc("interaction/list",runId=rid) if q["state"]=="pending"]
                 if pending: break
@@ -481,7 +482,7 @@ def exercise(directory, live_model=None, simulator=None):
             assert sum(e["type"] == "tool.completed" for e in effects) == 1
             spoof = json.loads(json.dumps(multi))
             spoof["id"] = "reject-collection-override"
-            spoof["rows"][-1]["value"] = {"kind":"literal","value":json.dumps({"description":"proposal","collection":"other"})}
+            next(r for r in spoof["rows"] if r["kind"]=="Agent")["value"] = {"kind":"literal","value":json.dumps({"description":"proposal","collection":"other"})}
             publish_typed(spoof)
             refused = execute(rpc("session/start", workflow=spoof["id"])["sessionId"], "override")
             assert refused["state"] == "failed" and not rpc("execution/children", runId=refused["runId"])
@@ -493,7 +494,7 @@ def exercise(directory, live_model=None, simulator=None):
             rid = rpc(
                 "run/submit",
                 sessionId=sid,
-                input={"prompt": "optional"},
+                input={"value": "optional"},
                 idempotencyKey="policy-off",
             )["runId"]
             for _ in range(240):
@@ -507,7 +508,7 @@ def exercise(directory, live_model=None, simulator=None):
             ), receipt
             # The fixture model attempts to supply a field owned by the workflow.
             parent["id"] = "reject-policy-override"
-            parent["rows"][-1]["value"] = {
+            next(r for r in parent["rows"] if r["kind"]=="Agent")["value"] = {
                 "kind": "literal",
                 "value": json.dumps({"description": "spoof", "requireApproval": False}),
             }
@@ -524,36 +525,23 @@ def exercise(directory, live_model=None, simulator=None):
             ("agent-calculation", "calculate_statistics", {"values": [2, 3, 10]}, True),
             ("word-count", "count_words", {"text": "one two three"}, False),
         ]:
-            activity = dict(
-                id="work",
-                title="Calculate",
-                text="{{input}}",
-                kind="Agent" if agent else kind,
-                routes=[dict(id="done" if agent else "Done", label="Done", to="$finish")],
-            )
+            from workflow_invocation import typed_graph, ret, ref
+            descriptor=next(t["capabilities"] for t in info["toolDescriptors"] if t["id"]==tool)
+            output=descriptor["outputSchema"]
+            input_schema={"type":"string"} if agent else descriptor["inputSchema"]
+            result_port = "done" if agent else "Done"
+            activity = dict(id="work",title="Calculate",text="", kind="Agent" if agent else kind,
+                value=ref("ports.entry.done"),routes=[dict(id=result_port,label="Done",to="ret")])
             if agent:
                 activity.update(tools=[tool], model="default")
                 if live_model:
-                    activity.update(
-                        provider="local",
-                        model=live_model,
-                        maxOutputTokens=512,
-                        text="Use calculate_statistics with the input below. Report the mean and median. {{input}}",
-                    )
-            else:
-                activity["configuration"] = {"tool": tool}
-            entry = dict(
-                id="ask",
-                title="Input",
-                kind="Text input",
-                text="Enter data",
-                routes=[dict(id="done", label="Done", to="work")],
-            )
-            design = dict(id=name, title=name, start="ask", rows=[entry, activity])
-            revision = rpc("workflow/manage/save", id=name, revision=0, design=design)["revision"]
-            assert not (errors := rpc("workflow/manage/check", id=name, revision=revision)["errors"]), errors
-            rpc("workflow/manage/publish", id=name, revision=revision)
-            result = execute(rpc("session/start", workflow=name)["sessionId"], payload)
+                    activity.update(provider="local",model=live_model,maxOutputTokens=512,
+                        value={"kind":"template","value":"Use calculate_statistics. Report the mean and median. {{input}}"})
+            else: activity["configuration"]={"tool":tool}
+            design=typed_graph(name,[activity,ret("ret","ports.work."+result_port)], {"type":"string"} if agent else output)
+            design["callable"]["input"]["contract"]=input_schema
+            publish_typed(design)
+            result=execute(rpc("session/start",workflow=name)["sessionId"],json.dumps(payload) if agent else payload)
             assert result["state"] == "completed", (result, rpc("execution/trace", runId=result["runId"]))
             if live_model and agent:
                 trace = rpc("execution/trace", runId=result["runId"])
@@ -571,7 +559,7 @@ def exercise(directory, live_model=None, simulator=None):
                     )
                 )
                 continue
-            value = json.loads(result["result"])
+            value = json.loads(result["result"]) if agent else result["result"]
             if tool == "count_words":
                 assert value["exitCode"] == 0 and value["stdout"].strip() == "3", value
             else:
@@ -594,50 +582,23 @@ def exercise(directory, live_model=None, simulator=None):
         if not live_model:
             failed = test_tool("invalid_review", {"description": "invalid result"})
             assert failed["state"] == "failed", failed
-            for caller in (
-                "typed-direct",
-                "historical-direct",
-                "typed-agent",
-                "historical-agent",
-            ):
-                graph = json.loads((typed_examples / "recover-review.json").read_text())
-                graph["id"] = caller
-                row = graph["rows"][1]
-                row["configuration"]["tool"] = "invalid_review"
+            for caller in ("typed-direct", "typed-agent"):
+                graph=json.loads((typed_examples / "recover-review.json").read_text())
+                graph["id"]=caller
+                activity=graph["rows"][1]
+                activity["configuration"]["tool"]="invalid_review"
                 if caller.endswith("agent"):
-                    row.update(
-                        kind="Agent",
-                        model="default",
-                        tools=["invalid_review"],
-                        value={"kind": "reference", "source": "request"},
-                    )
-                    row.pop("configuration")
-                    row["routes"] = [dict(id="done", label="Done", to="$finish")]
-                if caller.startswith("historical"):
-                    del graph["data"]
-                    row.pop("value")
-                    row["text"] = "{{input}}"
-                    row["routes"] = [
-                        dict(
-                            id="done" if caller.endswith("agent") else "Done",
-                            label="Done",
-                            to="$finish",
-                        )
-                    ]
+                    activity.update(kind="Agent",model="default",tools=["invalid_review"],
+                        value={"kind":"literal","value":json.dumps({"description":"invalid result"})})
+                    activity.pop("configuration")
+                    activity["routes"]=[dict(id="done",label="Done",to="ret")]
+                    graph["rows"]=[graph["rows"][0],activity,ret("ret","ports.review.done")]
                 publish_typed(graph)
-                failed = execute(
-                    rpc("session/start", workflow=caller)["sessionId"],
-                    {"description": "invalid result"},
-                )
-                trace = rpc("execution/trace", runId=failed["runId"])
-                assert any(e["type"] == "tool.failed" for e in trace) and not any(
-                    e["type"] == "tool.completed" for e in trace
-                ), (caller, trace)
-                if caller == "typed-direct":
-                    assert (
-                        failed["state"] == "completed"
-                        and failed["result"] == "Review failed (contract_invalid): The tool returned a value incompatible with its output contract."
-                    ), failed
+                failed=execute(rpc("session/start",workflow=caller)["sessionId"], "invalid result")
+                trace=rpc("execution/trace",runId=failed["runId"])
+                assert any(e["type"]=="tool.failed" for e in trace) and not any(e["type"]=="tool.completed" for e in trace),(caller,trace)
+                if caller=="typed-direct":
+                    assert failed["state"]=="completed" and failed["result"]=="Review failed (tool_output_invalid): The tool returned a value incompatible with its output contract.",failed
         if not live_model:
             cases = [
                 ("string", {"type": "string"}, '[1,"2"]'),
@@ -655,165 +616,49 @@ def exercise(directory, live_model=None, simulator=None):
                     },
                     {"input": "{json}"},
                 ),
-                ("legacy", {"type": "string"}, '["legacy"]'),
             ]
             for suffix, schema, value in cases:
-                logical = {"type": "schema", "contract": schema}
-                child = dict(
-                    id="echo-" + suffix,
-                    title="Echo " + suffix,
-                    start="echo",
-                    data={
-                        "version": 2,
-                        "variables": [dict(name="v", scope="run", schema=schema)],
-                        "result": schema,
-                    },
-                    callable=dict(
-                        description="Return the argument unchanged",
-                        grants=[],
-                        input=logical,
-                        output=logical,
-                    ),
-                    rows=[
-                        dict(
-                            id="echo",
-                            title="Echo",
-                            kind="Set variable",
-                            text="",
-                            variable="v",
-                            op="set",
-                            value={"kind": "reference", "source": "input"},
-                            routes=[dict(id="done", label="Done", to="$finish")],
-                        )
-                    ],
-                )
-                if suffix == "legacy":
-                    child.pop("data")
-                    child["callable"].update(input=schema, output=schema)
-                    child["rows"] = [
-                        dict(
-                            id="echo",
-                            title="Echo",
-                            kind="Text input",
-                            text="Input",
-                            routes=[dict(id="done", label="Done", to="$finish")],
-                        )
-                    ]
+                from workflow_invocation import caller, finish
+                child=typed_graph("echo-"+suffix,[ret("ret","ports.entry.done")],schema)
+                child["callable"]["input"]["contract"]=schema
                 publish_typed(child)
-                target = (
-                    "workflow:"
-                    + child["id"]
-                    + "@"
-                    + rpc("workflow/manage/get", id=child["id"])["published"]
-                )
-                envelope = value if suffix == "object" else {"input": value}
-                caller = dict(
-                    id="call-" + suffix,
-                    title="Invoke " + suffix,
-                    start="invoke",
-                    data=dict(version=2, variables=[], result=schema),
-                    rows=[
-                        dict(
-                            id="invoke",
-                            kind=kind,
-                            title="Invoke",
-                            configuration={"tool": target},
-                            text="",
-                            value={"kind": "literal", "value": envelope},
-                            routes=[dict(id="Done", label="Done", to="$finish")],
-                        )
-                    ],
-                )
-                publish_typed(caller)
-                rid = rpc(
-                    "run/submit",
-                    workflow=caller["id"],
-                    idempotencyKey="roundtrip-" + suffix,
-                )["runId"]
-                for _ in range(240):
-                    result = rpc("run/get", runId=rid)
-                    if result["state"] in ("completed", "failed", "uncertain"):
-                        break
-                    time.sleep(0.05)
-                assert (
-                    result["state"] == "completed"
-                    and type(result["result"]) is type(value)
-                    and result["result"] == value
-                ), (suffix, result)
-                infer = dict(id="infer-" + suffix, title="Single-turn callable", start="infer",
-                    data=dict(version=2, variables=[], result=schema), rows=[dict(id="infer",
-                    title="Infer", kind="Inference", text="", tools=[target], model="default",
-                    value={"kind":"literal", "value":value if suffix in ("string", "legacy") else value["input"] if suffix == "object" else json.dumps(envelope)},
-                    routes=[dict(id="done", label="Done", to="$finish")])])
-                if suffix != "string":
-                    infer["rows"][0]["responseSchema"] = schema
-                publish_typed(infer)
-                rid = rpc("run/submit", workflow=infer["id"], idempotencyKey="infer-roundtrip-" + suffix)["runId"]
-                result = finish(rpc, rid)
-                assert type(result["result"]) is type(value) and result["result"] == value, (suffix, result)
-                if suffix == "string" and simulator is not None:
-                    for model, expected in [("ordinary-text", "Recorded"), ("ordinary-json", "[1,2]"), ("multiple-calls", "failed"), ("unselected-call", "failed")]:
-                        probe = json.loads(json.dumps(infer))
-                        probe["id"] = model
-                        node = probe["rows"][0]
-                        node.update(provider="local", model=model)
-                        if model == "ordinary-json":
-                            node["responseSchema"] = {"type":"string"}
-                        node["routes"].append(dict(id="failed", label="Failed", to="$finish",
-                            **{"return":{"kind":"literal","value":"failed"}}))
-                        publish_typed(probe)
-                        rid = rpc("run/submit", workflow=model, idempotencyKey=model)["runId"]
-                        assert finish(rpc, rid)["result"] == expected
-                        assert not rpc("execution/children", runId=rid)
-                        assert simulator.models[-1] == model
-                if suffix == "object":
-                    invalid = json.loads(json.dumps(infer))
-                    invalid["id"] = "incompatible-inference"
-                    invalid["rows"][0]["responseSchema"] = invalid["data"]["result"] = {"type": "boolean"}
-                    revision = rpc("workflow/manage/save", id=invalid["id"], revision=0, design=invalid)["revision"]
-                    assert any("incompatible with the Inference" in issue for issue in rpc(
-                        "workflow/manage/check", id=invalid["id"], revision=revision)["errors"])
-                if suffix in ("string", "int"):
-                    old = dict(
-                        id="old-agent-" + suffix,
-                        title="Legacy Agent",
-                        start="ask",
-                        rows=[
-                            dict(
-                                id="ask",
-                                title="Input",
-                                kind="Text input",
-                                text="Input",
-                                routes=[dict(id="done", label="Done", to="work")],
-                            ),
-                            dict(
-                                id="work",
-                                title="Agent",
-                                kind="Agent",
-                                model="default",
-                                tools=[target],
-                                text="{{input}}",
-                                routes=[dict(id="done", label="Done", to="$finish")],
-                            ),
-                        ],
-                    )
-                    publish_typed(old)
-                    rid = rpc(
-                        "run/submit",
-                        workflow=old["id"],
-                        idempotencyKey="legacy-" + suffix,
-                        input={
-                            "prompt": value
-                            if suffix == "string"
-                            else json.dumps(envelope)
-                        },
-                    )["runId"]
-                    for _ in range(240):
-                        result = rpc("run/get", runId=rid)
-                        if result["state"] in ("completed", "failed", "uncertain"):
-                            break
-                        time.sleep(0.05)
-                    assert result["state"]=="completed" and result["result"]==str(value),(suffix,result)
+                target="workflow:"+child["id"]+"@"+rpc("workflow/manage/get",id=child["id"])["published"]
+                envelope=value if suffix=="object" else {"input":value}
+                for mechanism in ("Call workflow","Inference","Agent"):
+                    call,returns=caller(rpc,"invoke",mechanism,target)
+                    call["value"]={"kind":"literal","value":value if mechanism=="Call workflow" else
+                        value if suffix=="string" else value["input"] if suffix=="object" else json.dumps(envelope)}
+                    graph=typed_graph("roundtrip-"+mechanism.lower().replace(" ","-")+"-"+suffix,[call,*returns],schema)
+                    graph["callable"]["input"]["contract"]={"type":"null"}
+                    if mechanism=="Agent": graph["callable"]["outcomes"][0]["schema"]={"type":"string"}
+                    elif mechanism=="Inference":
+                        # Direct response and callable results have independent public contracts.
+                        graph["callable"]["outcomes"].append(dict(id="response",label="Response",schema={"type":"string"}))
+                        next(r for r in returns if r.get("value",{}).get("source")=="ports.invoke.response")["outcome"]="response"
+                    publish_typed(graph)
+                    rid=rpc("run/submit",workflow=graph["id"],input={"value":None},idempotencyKey=graph["id"])["runId"]
+                    result=finish(rpc,rid)
+                    logical=json.loads(result["result"])["value"] if mechanism=="Agent" else result["result"]
+                    assert type(logical) is type(value) and logical==value,(suffix,mechanism,result)
+                    if mechanism!="Inference": continue
+                    infer=graph
+                    if suffix=="string" and simulator is not None:
+                        for model,expected in [("ordinary-text","Recorded"),("ordinary-json","[1,2]"),("multiple-calls",None),("unselected-call",None)]:
+                            probe=json.loads(json.dumps(infer)); probe["id"]=model
+                            node=next(r for r in probe["rows"] if r["id"]=="invoke")
+                            node.update(provider="local",model=model)
+                            if model=="ordinary-json": node["responseSchema"]={"type":"string"}
+                            publish_typed(probe)
+                            rid=rpc("run/submit",workflow=model,input={"value":None},idempotencyKey=model)["runId"]
+                            result=finish(rpc,rid,"completed" if expected is not None else "failed")
+                            assert result["result"]==expected,result
+                            assert not rpc("execution/children",runId=rid)
+                            assert simulator.models[-1]==model
+                    if suffix=="object":
+                        invalid=json.loads(json.dumps(infer));invalid["id"]="incompatible-inference-port"
+                        invalid["callable"]["outcomes"][0]["schema"]={"type":"boolean"}
+                        revision=rpc("workflow/manage/save",id=invalid["id"],revision=0,design=invalid)["revision"]
+                        assert any("incompatible" in issue for issue in rpc("workflow/manage/check",id=invalid["id"],revision=revision)["errors"])
         if simulator is not None:
             selection = json.loads((typed_examples / "dynamic-model.json").read_text())
             selection["rows"][1]["responseSchema"] = {
@@ -834,7 +679,7 @@ def exercise(directory, live_model=None, simulator=None):
             only_agent.update(
                 id="dynamic-denied",
                 start="task",
-                rows=[only_agent["rows"][0], only_agent["rows"][-1]],
+                rows=[r for r in only_agent["rows"] if r["id"] in ("task", "answer", "return-answer-done")],
             )
             only_agent["rows"][0]["routes"][0]["to"] = "answer"
             only_agent["data"]["variables"][1]["initialValue"] = "fast-model"
@@ -865,7 +710,7 @@ def exercise(directory, live_model=None, simulator=None):
             ]:
                 rejected = json.loads(json.dumps(only_agent))
                 rejected["id"] = "dynamic-reject-" + setting
-                rejected["rows"][-1]["inferenceSettings"][setting] = {
+                next(r for r in rejected["rows"] if r["id"]=="answer")["inferenceSettings"][setting] = {
                     "kind": "literal",
                     "value": value,
                 }
@@ -886,7 +731,7 @@ def exercise(directory, live_model=None, simulator=None):
             ]:
                 broken = json.loads(json.dumps(only_agent))
                 broken["id"] = "invalid-setting-" + name
-                broken["rows"][-1]["inferenceSettings"][name] = {
+                next(r for r in broken["rows"] if r["id"]=="answer")["inferenceSettings"][name] = {
                     "kind": "literal",
                     "value": literal,
                 }
@@ -894,28 +739,13 @@ def exercise(directory, live_model=None, simulator=None):
                     "workflow/manage/save", id=broken["id"], revision=0, design=broken
                 )
                 assert rpc("workflow/manage/check",id=broken["id"],revision=saved["revision"])["errors"]
-            entry = dict(
-                id="entry",
-                title="Input",
-                kind="Text input",
-                text="Prompt",
-                routes=[dict(id="done", label="Done", to="stream")],
-            )
-            stream_row = dict(
-                id="stream",
-                title="Streaming reply",
-                kind="Inference",
-                provider="local",
-                model="fixture",
-                streamResponse=True,
-                text="{{input}}",
-                routes=[dict(id="done", label="Done", to="$finish")],
-            )
-            design = dict(id="stream-check", title="Live output", start="entry", rows=[entry, stream_row])
+            stream_row=dict(id="stream",title="Streaming reply",kind="Inference",provider="local",model="fixture",streamResponse=True,
+                text="",value=ref("ports.entry.done"),routes=[dict(id="response",label="Response",to="ret"),dict(id="operational",label="Propagate",to="op")])
+            design=typed_graph("stream-check",[stream_row,ret("ret","ports.stream.response"),ret("op")])
             saved = rpc("workflow/manage/save", id=design["id"], revision=0, design=design)
             rpc("workflow/manage/publish", id=design["id"], revision=saved["revision"])
             run = rpc(
-                "run/submit", workflow=design["id"], input={"prompt": "Hello"}, idempotencyKey="preview"
+                "run/submit", workflow=design["id"], input={"value": "Hello"}, idempotencyKey="preview"
             )["runId"]
             stream_request = urllib.request.Request(
                 f"http://127.0.0.1:{port}/v1/runs/{run}/stream",
@@ -932,31 +762,15 @@ def exercise(directory, live_model=None, simulator=None):
             usage = rpc("usage/get", runId=run)
             assert usage["calls"] == 1 and usage["reportedOutput"] == 2 and usage["unsettled"] == 0, usage
             assert all(e["type"] != "assistant.preview" for e in rpc("execution/trace", runId=run))
-            history_row = dict(
-                id="history",
-                title="History",
-                kind="Agent",
-                provider="local",
-                model="fixture",
-                history=True,
-                contextBytes=3200,
-                text="{{input}}",
-                routes=[dict(id="done", label="Done", to="$finish")],
-            )
-            entry = dict(
-                id="entry",
-                title="Input",
-                kind="Text input",
-                text="Input",
-                routes=[dict(id="done", label="Done", to="history")],
-            )
-            graph = dict(id="history-check", title="Context check", start="entry", rows=[entry, history_row])
+            history_row=dict(id="history",title="History",kind="Agent",provider="local",model="fixture",history=True,contextBytes=3200,
+                text="",value=ref("ports.entry.done"),routes=[dict(id="done",label="Done",to="ret")])
+            graph=typed_graph("history-check",[history_row,ret("ret","ports.history.done")])
             draft = rpc("workflow/manage/save", id=graph["id"], revision=0, design=graph)
             rpc("workflow/manage/publish", id=graph["id"], revision=draft["revision"])
             session = rpc("session/start", workflow=graph["id"])["sessionId"]
             compacted = False
             for i in range(5):
-                result = execute(session, {"message": f"turn-{i} " + "x" * 650})
+                result = execute(session, json.dumps({"message": f"turn-{i} " + "x" * 650}))
                 assert result["state"] == "completed", result
                 for event in rpc("execution/trace", runId=result["runId"]):
                     if event["type"] == "context.compacted":
@@ -970,10 +784,12 @@ def exercise(directory, live_model=None, simulator=None):
                 and "turn-1" not in final_messages
             )
 
-        for example in ("independent-review", "reviewed-workspace"):
+        for example in ("independent-review", "reviewed-workspace-iteration", "reviewed-workspace", "statistics"):
             graph = json.loads((ROOT / f"examples/tool-platform/workflows/{example}.json").read_text())
+            if example == "reviewed-workspace-iteration":
+                next(r for r in graph["rows"] if r["kind"]=="Call workflow")["tools"]=["workflow:independent-review@"+child_version]
             if example == "reviewed-workspace":
-                graph["rows"][3]["tools"] = ["workflow:independent-review@" + child_version]
+                next(r for r in graph["rows"] if r["kind"]=="Loop")["tools"]=["workflow:reviewed-workspace-iteration@"+iteration_version]
             saved = rpc("workflow/manage/save", id=example, revision=0, design=graph)
             assert not (
                 issues := rpc("workflow/manage/check", id=example, revision=saved["revision"])["errors"]
@@ -981,6 +797,7 @@ def exercise(directory, live_model=None, simulator=None):
             published = rpc("workflow/manage/publish", id=example, revision=saved["revision"])
             if example == "independent-review":
                 child_version = published["basis"]
+            if example == "reviewed-workspace-iteration": iteration_version=published["basis"]
 
         if live_model:
             graph = json.loads(
@@ -993,7 +810,7 @@ def exercise(directory, live_model=None, simulator=None):
             session = rpc("session/start", workflow=name, workspaceId="lab")["sessionId"]
             task = "Fix the incorrect average in src/report.py. Inspect the file, patch it, and run verify_workspace to confirm the fix."
             started = time.monotonic()
-            run = rpc("run/submit", sessionId=session, input={"prompt": task}, idempotencyKey=session)[
+            run = rpc("run/submit", sessionId=session, input={"value": task}, idempotencyKey=session)[
                 "runId"
             ]
             for _ in range(3600):
@@ -1008,7 +825,7 @@ def exercise(directory, live_model=None, simulator=None):
                 if len(page) < 64:
                     break
             verification = test_tool("verify_workspace", {})
-            command = json.loads(verification["result"])
+            command = verification["result"]
             assert (
                 command["exitCode"] == 0
                 and (workspace / "notes.txt").read_bytes()
@@ -1056,7 +873,7 @@ def exercise(directory, live_model=None, simulator=None):
                 rid = rpc(
                     "run/submit",
                     sessionId=inspection_session,
-                    input={"prompt": prompt},
+                    input={"value": prompt},
                     idempotencyKey=secrets.token_hex(12),
                 )["runId"]
                 for _ in range(1200):
@@ -1095,7 +912,7 @@ def exercise(directory, live_model=None, simulator=None):
         rpc("workflow/manage/publish", id=processing["id"], revision=saved["revision"])
         fs_session = rpc("session/start", workflow=processing["id"], workspaceId="lab")["sessionId"]
         file_run = rpc(
-            "run/submit", sessionId=fs_session, input={"prompt": "notes.txt"}, idempotencyKey=fs_session
+            "run/submit", sessionId=fs_session, input={"value": "notes.txt"}, idempotencyKey=fs_session
         )["runId"]
         for _ in range(200):
             observation = rpc("run/get", runId=file_run)
@@ -1105,7 +922,7 @@ def exercise(directory, live_model=None, simulator=None):
         expected_words = len((workspace / "notes.txt").read_text().split())
         assert (
             observation["state"] == "completed"
-            and int(json.loads(observation["result"])["stdout"]) == expected_words
+            and int(observation["result"]) == expected_words
         ), observation
         retained = rpc("execution/artifacts", runId=file_run)
         assert (
@@ -1158,7 +975,7 @@ def exercise(directory, live_model=None, simulator=None):
                 start = time.monotonic()
                 sample = execute(sample_session, {"text": "one two three"})
                 total.append((time.monotonic() - start) * 1000)
-                command = json.loads(sample["result"])
+                command = sample["result"]
                 assert command["stdout"].strip() == "3"
                 duration.append(command["durationMs"])
             print(
@@ -1174,12 +991,12 @@ def exercise(directory, live_model=None, simulator=None):
         }
         counted = test_tool("run_process", parameters)
         assert (
-            counted["state"] == "completed" and json.loads(counted["result"])["stdout"].split()[0] == "2"
+            counted["state"] == "completed" and counted["result"]["stdout"].split()[0] == "2"
         ), counted
         assert test_tool("run_process", dict(parameters, executable="sh"))["state"] == "failed"
         assert test_tool("run_process", dict(parameters, workingDirectory="../"))["state"] == "failed"
         ordinary = test_tool("package_echo", {"text": "safe input"})
-        assert json.loads(ordinary["result"])["stdout"] == "safe input", ordinary
+        assert ordinary["result"]["stdout"] == "safe input", ordinary
         for tool_name in ("slow_tool", "invalid_output"):
             failure = test_tool(tool_name, {"text": "input"})
             assert failure["state"] == "failed" and any(
@@ -1188,28 +1005,10 @@ def exercise(directory, live_model=None, simulator=None):
         # This principal can select the workspace and the patch tool but lacks its write capability.
         read_only = open_service(url, runner)
         try:
-            design = dict(
-                id="readonly-check",
-                title="Read-only workspace check",
-                start="ask",
-                rows=[
-                    dict(
-                        id="ask",
-                        title="Request",
-                        kind="Text input",
-                        text="Patch",
-                        routes=[dict(id="done", label="Done", to="patch")],
-                    ),
-                    dict(
-                        id="patch",
-                        title="Patch",
-                        kind=kind,
-                        text="{{input}}",
-                        configuration={"tool": "workspace_patch"},
-                        routes=[dict(id="Done", label="Done", to="$finish")],
-                    ),
-                ],
-            )
+            descriptor=next(t["capabilities"] for t in info["toolDescriptors"] if t["id"]=="workspace_patch")
+            patch=dict(id="patch",title="Patch",kind=kind,text="",value=ref("ports.entry.done"),configuration={"tool":"workspace_patch"},routes=[dict(id="Done",label="Done",to="ret")])
+            design=typed_graph("readonly-check",[patch,ret("ret","ports.patch.Done")],descriptor["outputSchema"])
+            design["callable"]["input"]["contract"]=descriptor["inputSchema"]
             saved = rpc("workflow/manage/save", id=design["id"], revision=0, design=design)
             rpc("workflow/manage/publish", id=design["id"], revision=saved["revision"])
             readonly_session = request(
@@ -1228,7 +1027,7 @@ def exercise(directory, live_model=None, simulator=None):
         cancel_id = rpc(
             "run/submit",
             sessionId=cancel_session,
-            input={"prompt": '{"text":""}'},
+            input={"value": {"text":""}},
             idempotencyKey=cancel_session,
         )["runId"]
         for _ in range(100):
@@ -1242,10 +1041,13 @@ def exercise(directory, live_model=None, simulator=None):
                 break
             time.sleep(0.03)
         assert cancelled["state"] == "cancelled", cancelled
-        rejected = test_tool("calculate_statistics", {"values": ["wrong type"]})
-        assert rejected["state"] == "failed", rejected
+        try:
+            test_tool("calculate_statistics", {"values": ["wrong type"]})
+            raise AssertionError("Invalid numeric argument was admitted")
+        except ValueError as error:
+            assert "Expected number" in str(error), error
         result = test_tool("verify_workspace", {})
-        assert result["state"] == "completed" and json.loads(result["result"])["exitCode"] != 0, result
+        assert result["state"] == "completed" and result["result"]["exitCode"] != 0, result
         result = test_tool(
             "workspace_patch",
             {
@@ -1255,7 +1057,7 @@ def exercise(directory, live_model=None, simulator=None):
             },
         )
         assert result["state"] == "completed", result
-        assert json.loads(test_tool("verify_workspace", {})["result"])["exitCode"] == 0
+        assert test_tool("verify_workspace", {})["result"]["exitCode"] == 0
         assert (workspace / "notes.txt").read_text() == (
             ROOT / "examples/tool-platform/fixture/notes.txt"
         ).read_text()
@@ -1275,7 +1077,7 @@ def exercise(directory, live_model=None, simulator=None):
             )
         assert test_tool("verify_workspace", {})["state"] == "failed"
         result = test_tool("log_output", {"text": "X" * 1500})
-        output = json.loads(result["result"])
+        output = result["result"]
         assert output["truncated"] and len(output["stdout"]) <= 512
         data = rpc("execution/artifact", runId=result["runId"], artifactId=output["artifact"], offset=0)
         assert "X" * 1500 in data["text"]
@@ -1284,58 +1086,19 @@ def exercise(directory, live_model=None, simulator=None):
             saved = rpc("workflow/manage/save", id=design["id"], revision=0, design=design)
             return rpc("workflow/manage/publish", id=design["id"], revision=saved["revision"])["basis"]
 
-        entry = dict(
-            id="ask",
-            title="Input",
-            kind="Text input",
-            text="Text",
-            routes=[dict(id="done", label="Done", to="work")],
-        )
-        wrapped = dict(
-            id="work",
-            title="Invoke",
-            kind=kind,
-            text='{"text":"{{input}}"}',
-            configuration={"tool": "approved_count"},
-            routes=[dict(id="Done", label="Done", to="$finish", value="{{work.stdout}}")],
-        )
-        child_version = publish(
-            dict(
-                id="approval-wrapper",
-                title="Approved word count",
-                start="ask",
-                rows=[entry, wrapped],
-                callable=dict(
-                    description="Count words with approval",
-                    input=dict(type="string"),
-                    output=dict(type="string"),
-                    grants=["tool/approved_count"],
-                ),
-            )
-        )
-        parent = dict(
-            id="work",
-            title="Request a count",
-            kind="Agent",
-            text="{{input}}",
-            model="default",
-            tools=["workflow:approval-wrapper@" + child_version],
-            routes=[dict(id="done", label="Done", to="$finish")],
-        )
+        wrapped=dict(id="work",title="Invoke",kind=kind,text="",configuration={"tool":"approved_count"},
+            value={"kind":"object","properties":{"text":ref("ports.entry.done")}},routes=[dict(id="Done",label="Done",to="ret")])
+        child_version=publish(typed_graph("approval-wrapper",[wrapped,ret("ret","ports.work.Done.stdout")],grants=["tool/approved_count"]))
+        parent=dict(id="work",title="Request a count",kind="Agent",text="",model="default",tools=["workflow:approval-wrapper@"+child_version],
+            value=ref("ports.entry.done"),routes=[dict(id="done",label="Done",to="ret")])
         if live_model:
-            parent.update(
-                provider="local",
-                model=live_model,
-                maxOutputTokens=512,
-                text="Call the approved word-count workflow with exactly this input, then report its numeric result: {{input}}",
-            )
-        publish(
-            dict(id="agent-approval", title="Ask for an approved count", start="ask", rows=[entry, parent])
-        )
+            parent.update(provider="local",model=live_model,maxOutputTokens=512,
+                value={"kind":"template","value":"Call the approved word-count workflow with exactly this input, then report its numeric result: {{input}}"})
+        publish(typed_graph("agent-approval",[parent,ret("ret","ports.work.done")]))
         rid = rpc(
             "run/submit",
             workflow="agent-approval",
-            input={"prompt": "one two"},
+            input={"value": "one two"},
             idempotencyKey="agent-approval",
         )["runId"]
         for _ in range(2400 if live_model else 200):
@@ -1361,7 +1124,7 @@ def exercise(directory, live_model=None, simulator=None):
             time.sleep(0.05)
         assert (
             approved["state"] == "completed"
-            and rpc("execution/children", runId=rid)[0]["output"].strip() == "2"
+            and json.loads(rpc("execution/children", runId=rid)[0]["output"]).strip() == "2"
         ), approved
         if live_model:
             print(
@@ -1375,7 +1138,7 @@ def exercise(directory, live_model=None, simulator=None):
                 flush=True,
             )
         else:
-            assert approved["result"].strip() == "2", approved
+            assert json.loads(approved["result"])["value"].strip() == "2", approved
 
         for answer in ("reject", "approve"):
             pending = test_tool("approved_count", {"text": "one two"})
@@ -1400,45 +1163,15 @@ def exercise(directory, live_model=None, simulator=None):
         # Stop between approval consumption and process completion. The side effect must never be dispatched twice.
         for typed_failure_edge in (False, True):
             if typed_failure_edge:
-                graph = dict(
-                    id="uncertain-with-handler",
-                    title="Uncertain tool",
-                    start="work",
-                    data=dict(version=2, variables=[], result={"type": "string"}),
-                    rows=[
-                        dict(
-                            id="work",
-                            title="Work",
-                            kind=kind,
-                            text="",
-                            configuration={"tool": "approved_wait"},
-                            value={"kind": "literal", "value": {"text": ""}},
-                            routes=[
-                                dict(
-                                    id="Done",
-                                    label="Done",
-                                    to="$finish",
-                                    **{"return": {"kind": "literal", "value": "done"}},
-                                ),
-                                dict(
-                                    id="failed",
-                                    label="Failed",
-                                    to="$finish",
-                                    **{
-                                        "return": {
-                                            "kind": "reference",
-                                            "source": "failure.work.code",
-                                        }
-                                    },
-                                ),
-                            ],
-                        )
-                    ],
-                )
+                work=dict(id="work",title="Work",kind=kind,text="",configuration={"tool":"approved_wait"},value={"kind":"literal","value":{"text":""}},
+                    routes=[dict(id="Done",label="Done",to="ret"),dict(id="operational",label="Recover",to="recover")])
+                success=ret("ret","ports.work.Done.stdout")
+                recovery=dict(id="recover",title="Recovery must not handle uncertainty",kind="Format text",text="",
+                    value={"kind":"template","value":"unused"},recoveryInput={"kind":"template","value":"{{error.code}}"},routes=[dict(id="done",label="Done",to="recovered")])
+                graph=typed_graph("uncertain-with-handler",[work,success,recovery,ret("recovered","ports.recover.done")])
+                graph["callable"]["input"]["contract"]={"type":"null"}
                 publish_typed(graph)
-                rid = rpc(
-                    "run/submit", workflow=graph["id"], idempotencyKey="uncertain-edge"
-                )["runId"]
+                rid=rpc("run/submit",workflow=graph["id"],input={"value":None},idempotencyKey="uncertain-edge")["runId"]
                 for _ in range(200):
                     if rpc("run/get", runId=rid)["state"] == "suspended":
                         break

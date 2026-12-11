@@ -5,58 +5,79 @@ using Xin.Agent.Core;
 
 namespace Xin.Agent.Workflows;
 
-// Elsa owns this checkpoint. Key presence, never a CLR default, determines initialization.
-// Session values remain in the transactional cross-run store and are overlaid only when read.
+// One authoritative run checkpoint. Admission/session values are read-only overlays.
 public static class WorkflowValues
 {
     private const string StateKey = "Xin:Values";
+    private sealed record Checkpoint(int Version, Dictionary<string, OperationalValue<JsonElement>> Values,
+        Dictionary<string, string[]> Outcomes, Dictionary<string, string[]> Continuations);
 
-    private static Dictionary<string, JsonElement> State(ActivityExecutionContext context, WorkflowDesign graph)
+    private static Checkpoint State(ActivityExecutionContext context, WorkflowDesign graph)
     {
         var serialized = context.WorkflowExecutionContext.GetProperty<string>(StateKey);
-        if (serialized != null) return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(serialized)!;
-        var state = graph.Data!.Variables.Where(v => v.Scope == "run" && v.InitialValue.ValueKind != JsonValueKind.Undefined)
-            .ToDictionary(v => v.Key, v => v.InitialValue);
+        if (serialized != null)
+        {
+            var restored = JsonSerializer.Deserialize<Checkpoint>(serialized, WorkflowDesign.Json)!;
+            if (restored.Version != 1 || restored.Values == null || restored.Outcomes == null || restored.Continuations == null)
+                throw new InvalidDataException("Unsupported development value checkpoint; reset development state.");
+            return restored;
+        }
+        var values = graph.Data!.Variables.Where(v => v.Scope == "run" && v.InitialValue.ValueKind != JsonValueKind.Undefined)
+            .ToDictionary(v => v.Key, v => (OperationalValue<JsonElement>)new Successful<JsonElement>(v.InitialValue));
+        var state = new Checkpoint(1, values, [], []);
         Save(context, state);
         return state;
     }
 
-    private static void Save(ActivityExecutionContext context, Dictionary<string, JsonElement> state) =>
-        context.WorkflowExecutionContext.SetProperty(StateKey, JsonSerializer.Serialize(state));
+    private static void Save(ActivityExecutionContext context, Checkpoint state) =>
+        context.WorkflowExecutionContext.SetProperty(StateKey, JsonSerializer.Serialize(state, WorkflowDesign.Json));
 
-    public static Dictionary<string, string> Read(ActivityExecutionContext context)
+    internal static Dictionary<string, OperationalValue<JsonElement>> ReadOperational(ActivityExecutionContext context)
     {
         var db = context.GetRequiredService<IBlockState>();
-        var run = context.ExecutionRunId();
-        var graph = context.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(run))!;
-        var persisted = db.BlockValues(run);
-        if (!graph.UsesExplicitScheduling) return persisted;
-        // Input is immutable admission data. Status markers and session state are not run values.
-        var view = persisted.Where(p => p.Key == "input" || p.Key.StartsWith("vars.session.", StringComparison.Ordinal) ||
-            p.Key.StartsWith("blocked.", StringComparison.Ordinal)).ToDictionary();
-        view["$native"] = "true";
+        var graph = context.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(context.ExecutionRunId()))!;
+        var view = db.BlockValues(context.ExecutionRunId()).Where(p => p.Key == "input" || p.Key.StartsWith("vars.session.", StringComparison.Ordinal))
+            .ToDictionary(p => p.Key, p => (OperationalValue<JsonElement>)new Successful<JsonElement>(JsonSerializer.Deserialize<JsonElement>(p.Value)));
         var state = State(context, graph);
-        foreach (var (key, value) in state)
+        foreach (var (key, value) in state.Values)
         {
-            if (key.StartsWith("$outcomes.", StringComparison.Ordinal)) continue;
-            view[key] = value.GetRawText();
-            if (state.TryGetValue("$outcomes." + key, out var outcomes))
-                foreach (var outcome in outcomes.EnumerateArray())
-                {
-                    view["ports." + key + "." + outcome.GetString()] = value.GetRawText();
-                    if (outcome.GetString() == "failed") { view.Remove(key); view["failure." + key] = value.GetRawText(); }
-                }
+            view[key] = value;
+            foreach (var outcome in state.Outcomes.GetValueOrDefault(key) ?? [])
+            {
+                view["ports." + key + "." + outcome] = value;
+                if (outcome == "failed") view["failure." + key] = value;
+            }
         }
         return view;
     }
 
-    internal static void Output(ActivityExecutionContext context, WorkflowDesign graph, WorkflowRow row, string[] outcomes, string value)
+    public static Dictionary<string, string> Read(ActivityExecutionContext context)
+    {
+        var view = new Dictionary<string, string> { ["$native"] = "true" };
+        foreach (var (key, value) in ReadOperational(context))
+            if (value is Successful<JsonElement> success) view[key] = success.Value.GetRawText();
+        return view;
+    }
+
+    internal static UnsuccessfulInput[] Continuations(ActivityExecutionContext context, WorkflowDesign graph, WorkflowRow row)
     {
         var state = State(context, graph);
-        state.Remove("failure." + row.Id);
-        var parsed = JsonSerializer.Deserialize<JsonElement>(value);
-        state[row.Id] = parsed;
-        state["$outcomes." + row.Id] = JsonSerializer.SerializeToElement(outcomes);
+        return (state.Continuations.GetValueOrDefault(row.Id) ?? []).Order(StringComparer.Ordinal)
+            .Select(source => new UnsuccessfulInput("execution." + source, state.Values[source])).ToArray();
+    }
+
+    internal static void Output(ActivityExecutionContext context, WorkflowDesign graph, WorkflowRow row, string[] outcomes, string value) =>
+        Output(context, graph, row, outcomes, new Successful<JsonElement>(JsonSerializer.Deserialize<JsonElement>(value)));
+
+    internal static void Output(ActivityExecutionContext context, WorkflowDesign graph, WorkflowRow row, string[] outcomes, OperationalValue<JsonElement> value)
+    {
+        var state = State(context, graph);
+        state.Values[row.Id] = value;
+        state.Outcomes[row.Id] = outcomes;
+        // Explicit operational continuations transport provenance, not ordinary application data.
+        if (value is not Successful<JsonElement>)
+            foreach (var route in graph.Rows.Single(r => r.Id == row.Id).Routes.Where(r => outcomes.Contains(r.Id) && r.To != "$finish"))
+                state.Continuations[route.To!] = (state.Continuations.GetValueOrDefault(route.To!) ?? []).Append(row.Id).Distinct().ToArray();
         Save(context, state);
     }
 
@@ -66,13 +87,14 @@ public static class WorkflowValues
         var schema = ValueSchema.Compile(variable.Schema);
         if (add)
         {
-            if (!state.TryGetValue(variable.Key, out var current)) throw new InvalidDataException("Uninitialised arithmetic operand.");
-            schema.Validate(current, variable.Key);
-            operand = TypedWorkflow.Add(current, operand, schema.Type);
+            if (!state.Values.TryGetValue(variable.Key, out var current) || current is not Successful<JsonElement> success)
+                throw new InvalidDataException("Uninitialised arithmetic operand.");
+            schema.Validate(success.Value, variable.Key);
+            operand = TypedWorkflow.Add(success.Value, operand, schema.Type);
         }
         schema.Validate(operand, variable.Key);
         context.GetRequiredService<Catalog>().Secrets.Reject(operand.GetRawText());
-        state[variable.Key] = operand;
+        state.Values[variable.Key] = new Successful<JsonElement>(operand);
         Save(context, state);
         return operand.GetRawText();
     }

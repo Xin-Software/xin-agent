@@ -17,7 +17,7 @@ public sealed class WorkflowLoopTests
             catalog.RegisterActivity(new(kind, [], ["done"], [], [], NativeType: "Test." + kind.Replace(" ", "")));
         catalog.RegisterActivity(new("Loop", ["tools"], [], [], [], DynamicExits: true, NativeType: "Xin.LoopBlock"));
         var integer = Json("""{"type":"integer"}""");
-        var target = new CallableWorkflow("body", "body", "revision", "Body", new("schema", Contract: integer), null, [],
+        var target = new CallableWorkflow("body", "body", "revision", "Body", new("schema", Contract: integer), [],
             [new("repeat", "Repeat", integer), new("done", "Done", integer)]);
         catalog.RegisterCallable(target);
         var outcome = WorkflowOutcome.PortId("loop", "done");
@@ -25,7 +25,7 @@ public sealed class WorkflowLoopTests
             new("entry", "Input", "Workflow Input", "", [new("done", "Continue", "loop")]),
             new("loop", "Loop", "Loop", "", [new(outcome, "Done", "ret")], Tools: [target.Binding], Value: new("reference", Source: "ports.entry.done"), RepeatOutcome: "repeat"),
             new("ret", "Return", "Return", "", [new("done", "Done", "$finish")], Value: new("reference", Source: "ports.loop." + outcome), Outcome: "done")
-        ], Callable: new("Loop", target.Input, null, [], [new("done", "Done", integer)]), Data: new(2, []), Scheduling: "explicit");
+        ], Callable: new("Loop", target.Input, [], [new("done", "Done", integer)]), Data: new(2, []), Scheduling: "explicit");
         Assert.Empty(graph.Check(catalog));
         var native = JsonNode.Parse(graph.Native(catalog))!;
         Assert.Empty(WorkflowDesign.Read(Json(native.ToJsonString()), catalog).Check(catalog));

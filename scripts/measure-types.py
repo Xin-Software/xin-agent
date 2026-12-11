@@ -1,4 +1,4 @@
-"""Measure cold startup and warm typed/legacy workflows with the same SQLite-backed host."""
+"""Measure cold startup and warm typed tool workflows with the SQLite-backed host."""
 
 import argparse
 import json
@@ -84,101 +84,47 @@ def measure(binary, directory, repetitions, startup_only=False):
         def record(metric, start):
             samples.setdefault(metric, []).append(1000 * (time.perf_counter() - start))
 
-        with sqlite3.connect(state / "xin.db") as db:
-            for i in range(repetitions + 1):
-                for typed in (True, False) if i % 2 else (False, True):
-                    label = "typed" if typed else "legacy"
-                    key = f"{label}-{i}"
-                    args = {"description": "measured input"}
-                    row = dict(
-                        id="tool",
-                        title="Review",
-                        kind="Xin.InvokeTool",
-                        configuration={"tool": "review_changes"},
-                        text="" if typed else json.dumps(args),
-                        routes=[dict(id="Done", label="Done", to="$finish")],
-                    )
-                    graph = dict(id=key, title=key, start="tool", rows=[row])
-                    if typed:
-                        row["value"] = {
-                            "kind": "object",
-                            "properties": {
-                                "description": {
-                                    "kind": "literal",
-                                    "value": args["description"],
-                                }
-                            },
-                        }
-                        graph["data"] = {
-                            "version": 2,
-                            "variables": [],
-                            "result": {"$ref": "global:ReviewResult"},
-                        }
-                    draft = rpc(
-                        "workflow/manage/save", id=key, revision=0, design=graph
-                    )
-                    if typed:
-                        start = time.perf_counter()
-                        check = rpc(
-                            "workflow/manage/check", id=key, revision=draft["revision"]
-                        )
-                        assert not check["errors"], check
-                        if i:
-                            record("typed validation ms", start)
-                        start = time.perf_counter()
-                        rpc(
-                            "workflow/manage/bindings",
-                            design=graph,
-                            activity="tool",
-                            schema={"type": "string"},
-                            after=True,
-                        )
-                        if i: record("typed binding discovery ms",start)
-                    start = time.perf_counter()
-                    rpc("workflow/manage/publish", id=key, revision=draft["revision"])
-                    if i:
-                        record(label + " publication ms", start)
-                    start = time.perf_counter()
-                    rid = rpc("run/submit", workflow=key, idempotencyKey=key)["runId"]
-                    for _ in range(1000):
-                        run = rpc("run/get", runId=rid)
-                        if run["state"] == "completed":
-                            break
-                        if run["state"] not in ("queued", "running"):
-                            raise RuntimeError(run)
-                        time.sleep(0.002)
-                    else:
-                        raise TimeoutError(rid)
-                    if not i:
-                        continue
-                    record(label + " tool workflow ms", start)
-                    times = dict(
-                        db.execute(
-                            "SELECT type,occurred FROM journal WHERE run=?", (rid,)
-                        )
-                    )
-                    from datetime import datetime
-
-                    def elapsed(a, b):
-                        return (
-                            1000
-                            * (
-                                datetime.fromisoformat(times[b])
-                                - datetime.fromisoformat(times[a])
-                            ).total_seconds()
-                        )
-
-                    samples.setdefault(
-                        label + " block start to tool start ms", []
-                    ).append(elapsed("block.started", "tool.started"))
-                    samples.setdefault(
-                        label + " tool start to completion ms", []
-                    ).append(elapsed("tool.started", "tool.completed"))
-                    size = db.execute(
-                        "SELECT SUM(length(CAST(value AS BLOB))) FROM block_values WHERE run=?",
-                        (rid,),
-                    ).fetchone()[0]
-                    samples.setdefault(label + " block value bytes", []).append(size)
+        sys.path.insert(0, str(ROOT / "tests"))
+        from workflow_invocation import typed_graph, row, route, ref, ret
+        for i in range(repetitions + 1):
+            key = f"typed-{i}"
+            work=dict(row("tool","Xin.InvokeTool","",[route("Done","Done","ret")]),
+                configuration={"tool":"review_changes"},
+                value={"kind":"object","properties":{"description":ref("ports.entry.done")}})
+            graph=typed_graph(key,[work,ret("ret","ports.tool.Done")],schema={"$ref":"global:ReviewResult"})
+            draft=rpc("workflow/manage/save",id=key,revision=0,design=graph,dataVersion=2)
+            start=time.perf_counter()
+            check=rpc("workflow/manage/check",id=key,revision=draft["revision"])
+            assert not check["errors"],check
+            if i:record("validation ms",start)
+            start=time.perf_counter()
+            rpc("workflow/manage/bindings",design=graph,activity="ret",schema={"$ref":"global:ReviewResult"})
+            if i:record("binding discovery ms",start)
+            start=time.perf_counter()
+            rpc("workflow/manage/publish",id=key,revision=draft["revision"])
+            if i:record("publication ms",start)
+            start=time.perf_counter()
+            rid=rpc("run/submit",workflow=key,input={"value":"measured input"},idempotencyKey=key)["runId"]
+            for _ in range(1000):
+                run=rpc("run/get",runId=rid)
+                if run["state"]=="completed":break
+                if run["state"] not in ("queued","running","suspended","resuming"):raise RuntimeError(run)
+                time.sleep(.002)
+            else:raise TimeoutError(rid)
+            assert run["result"]["accepted"] is True
+            if not i:continue
+            record("tool workflow ms",start)
+            trace=rpc("execution/trace",runId=rid)
+            from datetime import datetime
+            def elapsed(first,second):
+                a=next(e for e in trace if e["type"]==first and (first!="block.started" or e.get("activityId")=="tool"))
+                b=next(e for e in trace if e["type"]==second)
+                return 1000*(datetime.fromisoformat(b["occurredAt"])-datetime.fromisoformat(a["occurredAt"])).total_seconds()
+            samples.setdefault("block start to tool start ms",[]).append(elapsed("block.started","tool.started"))
+            samples.setdefault("tool start to completion ms",[]).append(elapsed("tool.started","tool.completed"))
+            with sqlite3.connect(state/"elsa.db") as native:
+                snapshot=json.loads(native.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(rid,)).fetchone()[0])
+                samples.setdefault("native value checkpoint bytes",[]).append(len(snapshot["properties"]["Xin:Values"].encode()))
         for metric, values in sorted(samples.items()):
             print(
                 f"{metric}: median {statistics.median(values):.2f}, range {min(values):.2f}–{max(values):.2f}"
@@ -186,7 +132,9 @@ def measure(binary, directory, repetitions, startup_only=False):
         connection.close()
     finally:
         host.terminate()
-        host.wait(timeout=20)
+        try: host.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            host.kill(); host.wait()
 
 
 if __name__ == "__main__":

@@ -3,13 +3,10 @@ namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {
-    public RunSession CreateSession(string owner, string workflow, string? modelProfile = null, string? draftVersion = null, string? workspaceId = null) => writer.Write(() =>
+    public RunSession CreateSession(string owner, string workflow, string? draftVersion = null, string? workspaceId = null) => writer.Write(() =>
     {
         var version = draftVersion ?? Catalog.Version(workflow);
         if (Convert.ToInt64(writer.Scalar("SELECT count(*) FROM sessions")) >= 10000) throw new ApiError(429, "session_capacity");
-        var allowed = Catalog.Choices(workflow, version);
-        var profile = modelProfile == null ? (allowed.FirstOrDefault(p => p.Id == "default") ?? allowed.FirstOrDefault()) :
-            allowed.SingleOrDefault(p => p.Id == modelProfile) ?? throw new ApiError(422, "model_profile_denied");
         var id = Guid.NewGuid().ToString("N");
         writer.Exec("INSERT INTO sessions(id,owner,workflow) VALUES($0,$1,$2)", id, owner, workflow);
         writer.Exec("INSERT INTO session_versions VALUES($0,$1)", id, version);
@@ -19,13 +16,12 @@ public sealed partial class RunStore
                 ?? throw new ApiError(403, "workspace_unavailable");
             writer.Exec("INSERT INTO session_workspaces VALUES($0,$1,$2)", id, workspaceId, environment.Revision);
         }
-        if (profile != null) writer.Exec("INSERT INTO session_models VALUES($0,$1)", id, System.Text.Json.JsonSerializer.Serialize(profile));
         return Session(owner, id);
     });
 
     private const string SessionColumns = """
-        SELECT s.id,s.workflow,s.revision,m.profile,v.version,l.title,coalesce(l.archived,0), w.workspace
-        FROM sessions s LEFT JOIN session_models m ON m.session=s.id
+        SELECT s.id,s.workflow,s.revision,v.version,l.title,coalesce(l.archived,0), w.workspace
+        FROM sessions s
         LEFT JOIN session_workspaces w ON w.session=s.id LEFT JOIN session_versions v ON v.session=s.id LEFT JOIN session_labels l ON l.session=s.id
         """;
 
@@ -55,36 +51,19 @@ public sealed partial class RunStore
         return Session(owner, id);
     });
 
-    private RunSession ReadSession(Microsoft.Data.Sqlite.SqliteDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt64(2), r.IsDBNull(3) ? null : System.Text.Json.JsonSerializer.Deserialize<ModelChoice>(r.GetString(3)), r.IsDBNull(4) ? null : r.GetString(4))
+    private RunSession ReadSession(Microsoft.Data.Sqlite.SqliteDataReader r) => new(r.GetString(0), r.GetString(1), r.GetInt64(2), r.IsDBNull(3) ? null : r.GetString(3))
     {
-        Title = r.IsDBNull(5) ? null : r.GetString(5),
-        Archived = r.GetBoolean(6),
-        Entry = Catalog.Entry(r.IsDBNull(4) ? null : r.GetString(4)),
-        WorkspaceId = r.IsDBNull(7) ? null : r.GetString(7),
-        Workspace = r.GetString(1) == "workspace-agent" || Catalog.DesignFor(r.IsDBNull(4) ? null : r.GetString(4))?.Rows.Any(row => row.Tools?.Any(t => t is "list_files" or "read_file" or "write_file") == true) == true
+        Title = r.IsDBNull(4) ? null : r.GetString(4),
+        Archived = r.GetBoolean(5),
+        Entry = Catalog.Entry(r.IsDBNull(3) ? null : r.GetString(3)),
+        WorkspaceId = r.IsDBNull(6) ? null : r.GetString(6),
+        Workspace = r.GetString(1) == "workspace-agent" || Catalog.DesignFor(r.IsDBNull(3) ? null : r.GetString(3))?.Rows.Any(row => row.Tools?.Any(t => t is "list_files" or "read_file" or "write_file") == true) == true
     };
 
     public bool AllowsModel(string run, string alias)
     {
         lock (writer.Sync) return writer.Scalar("SELECT workflow FROM runs WHERE id=$0", run) is string workflow &&
             Catalog.Models.Any(p => p.Id == alias && p.Workflows.Contains(workflow));
-    }
-
-    public ModelChoice? SessionModel(string run)
-    {
-        lock (writer.Sync)
-        {
-            var saved = writer.Rows("SELECT profile,workflow,version FROM session_models JOIN runs USING(session) WHERE runs.id=$0",
-                r => (Profile: r.GetString(0), Workflow: r.GetString(1), Version: r.GetString(2)), run).SingleOrDefault();
-            if (saved.Profile == null) return null;
-            var pinned = System.Text.Json.JsonSerializer.Deserialize<ModelChoice>(saved.Profile)!;
-            if (!Catalog.Choices(saved.Workflow, saved.Version).Any(p => p.Id == pinned.Id && p.Revision == pinned.Revision))
-            {
-                accounting.SetReason(run, "model_profile_changed");
-                throw new InvalidOperationException("model_profile_changed");
-            }
-            return pinned;
-        }
     }
 
     public List<(bool User, string Text)> ChatHistory(string run)
@@ -141,25 +120,38 @@ public sealed partial class RunStore
         return workflow;
     });
 
-    public string? Checkpoint(string run, string binding)
+    private sealed record AgentCheckpoint(string Binding, string Value);
+
+    private Dictionary<string, AgentCheckpoint> AgentCheckpoints(string run)
+    {
+        var serialized = writer.Scalar("""
+            SELECT coalesce((SELECT checkpoint FROM session_updates WHERE run=r.id),s.checkpoint)
+            FROM runs r JOIN sessions s ON s.id=r.session WHERE r.id=$0
+            """, run) as string;
+        return serialized == null ? [] : System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, AgentCheckpoint>>(serialized)!;
+    }
+
+    public string? Checkpoint(string run, string activity, string binding)
     {
         lock (writer.Sync)
         {
-            var checkpoint = writer.Rows("""
-                SELECT binding,checkpoint FROM sessions JOIN runs ON runs.session=sessions.id
-                WHERE runs.id=$0 AND binding IS NOT NULL
-                """, r => (Binding: r.GetString(0), Value: r.GetString(1)), run).SingleOrDefault();
-            if (checkpoint.Binding != null && checkpoint.Binding != binding) throw new InvalidOperationException("incompatible_session");
-            return checkpoint.Value;
+            var checkpoint = AgentCheckpoints(run).GetValueOrDefault(activity);
+            if (checkpoint != null && checkpoint.Binding != binding) throw new InvalidDataException("model_profile_changed");
+            return checkpoint?.Value;
         }
     }
 
-    public void StageCheckpoint(string run, string binding, string value) => writer.Write(() =>
+    public void StageCheckpoint(string run, string activity, string binding, string value) => writer.Write(() =>
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(value) > 65536) throw new InvalidOperationException("session_limit");
+        var checkpoints = AgentCheckpoints(run);
+        if (checkpoints.TryGetValue(activity, out var previous) && previous.Binding != binding)
+            throw new InvalidDataException("model_profile_changed");
+        checkpoints[activity] = new(binding, value);
+        var serialized = System.Text.Json.JsonSerializer.Serialize(checkpoints);
+        if (System.Text.Encoding.UTF8.GetByteCount(serialized) > 65536) throw new InvalidOperationException("session_limit");
         return writer.Exec("""
             INSERT OR REPLACE INTO session_updates(run,binding,checkpoint)
-            SELECT id,$1,$2 FROM runs WHERE id=$0 AND session IS NOT NULL AND state='running'
-            """, run, binding, value);
+            SELECT id,'agents-v1',$1 FROM runs WHERE id=$0 AND session IS NOT NULL AND state='running'
+            """, run, serialized);
     });
 }

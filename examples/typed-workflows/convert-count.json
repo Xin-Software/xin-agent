@@ -6,7 +6,7 @@
     {
       "id": "text",
       "title": "Text",
-      "kind": "Text input",
+      "kind": "Workflow Input",
       "text": "",
       "routes": [
         {
@@ -35,7 +35,7 @@
         "to": "integer",
         "from": {
           "kind": "reference",
-          "source": "text"
+          "source": "ports.text.done"
         }
       }
     },
@@ -48,7 +48,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish"
+          "to": "return-increment-done"
         }
       ],
       "op": "add",
@@ -56,6 +56,24 @@
       "value": {
         "kind": "literal",
         "value": 1
+      }
+    },
+    {
+      "id": "return-increment-done",
+      "title": "Return Increment Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.increment.done"
       }
     }
   ],
@@ -69,9 +87,26 @@
           "type": "integer"
         }
       }
-    ],
-    "result": {
-      "type": "integer"
-    }
-  }
+    ]
+  },
+  "callable": {
+    "description": "Convert Count",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ]
+  },
+  "scheduling": "explicit"
 }

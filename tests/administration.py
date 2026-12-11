@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 
 import websocket
 from workflow_authoring import ROOT, request, row, route
+from workflow_invocation import typed_graph, ret, ref
 
 
 class InferenceEndpoint(BaseHTTPRequestHandler):
@@ -46,7 +47,7 @@ class InferenceEndpoint(BaseHTTPRequestHandler):
 
 
 def exercise(root, endpoint):
-    binary = ROOT / "src/Xin.Agent.AI/bin/Release/net10.0/Xin.Agent.AI"
+    binary = ROOT / "src/Xin.Agent.AI/bin/Release/net11.0/Xin.Agent.AI"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("XIN_", "XDG_"))}
     env.update(HOME=str(root), XDG_CONFIG_HOME=str(root / "cfg"), XDG_DATA_HOME=str(root / "data"))
     command = [str(binary), "--admin"]
@@ -69,7 +70,7 @@ def exercise(root, endpoint):
     cli("setup", "--non-interactive")
     directory = root / "cfg/xin-agent"
     config, auth = directory / "config.toml", directory / "auth.json"
-    independent = ROOT / "tests/qualification/ModuleAuthoring/bin/Release/net10.0/ModuleAuthoring"
+    independent = ROOT / "tests/qualification/ModuleAuthoring/bin/Release/net11.0/ModuleAuthoring"
     config.write_text("schema_version=1\n[modules.manifest]\ngrant=true\n")
     subprocess.run([independent, "--admin", "config", "validate"], env=env, check=True, capture_output=True)
     cli("config", "validate", success=False)
@@ -178,15 +179,19 @@ def exercise(root, endpoint):
             assert rpc("models/list", provider="first")["models"][0]["id"] == "advertised"
         assert endpoint.lookups == 1
         def execute(name, allowed):
-            graph = dict(id=name, title=name, start="prompt", rows=[
-                row("prompt", "Text input", "Model?", [dict(route("done", "Done", "infer"), grants=allowed)]),
-                dict(row("infer", "Inference", "{{input}}", [route("done", "Done", "agent")]), provider="first", model="{{prompt.answer}}", maxOutputTokens=42),
-                dict(row("agent", "Agent", "{{input}}", [route("done", "Done", "$finish")]), provider="second", model="manual-other", maxOutputTokens=64)])
+            graph=typed_graph(name,[
+                dict(row("infer","Inference","",[route("response","Response","agent"),route("operational","Propagate","op")]),
+                    provider="first",model="manual-first",maxOutputTokens=42,value=ref("ports.entry.done"),
+                    inferenceSettings={"model":ref("ports.entry.done")}),
+                dict(row("agent","Agent","",[route("done","Done","ret")]),provider="second",model="manual-other",maxOutputTokens=64,value=ref("ports.infer.response")),
+                ret("ret","ports.agent.done"),ret("op")])
+            graph["rows"][0]["routes"][0]["grants"]=allowed
             draft = rpc("workflow/manage/save", id=name, revision=0, design=graph)
-            assert not rpc("workflow/manage/check", id=name, revision=draft["revision"])["errors"]
+            errors=rpc("workflow/manage/check",id=name,revision=draft["revision"])["errors"]
+            assert not errors, errors
             rpc("workflow/manage/publish", id=name, revision=draft["revision"])
             session = rpc("session/start", workflow=name)
-            run = rpc("run/submit", sessionId=session["sessionId"], input={"prompt": "manual-first"}, idempotencyKey=name)["runId"]
+            run = rpc("run/submit", sessionId=session["sessionId"], input={"value": "manual-first"}, idempotencyKey=name)["runId"]
             for _ in range(160):
                 state = rpc("run/get", runId=run)
                 if state["state"] in ("completed", "uncertain", "failed"):
@@ -203,7 +208,7 @@ def exercise(root, endpoint):
         # Cross the per-host client-cache bound, then re-open the first evicted model.
         session = rpc("session/start", workflow="two-models")["sessionId"]
         def turn(key, model):
-            rid = rpc("run/submit", sessionId=session, input={"prompt": model}, idempotencyKey=key)["runId"]
+            rid = rpc("run/submit", sessionId=session, input={"value": model}, idempotencyKey=key)["runId"]
             for _ in range(200):
                 state = rpc("run/get", runId=rid)
                 if state["state"] not in ("queued", "running"):

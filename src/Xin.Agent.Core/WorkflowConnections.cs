@@ -57,7 +57,7 @@ internal static class WorkflowConnections
         Dictionary<string, List<HashSet<string>>> concurrent = [];
         foreach (var fork in graph.Rows.Where(r => r.Kind == "Parallel"))
         {
-            var forkRoutes = fork.Routes.Where(r => r.Id != "failed").ToArray();
+            var forkRoutes = fork.Routes.Where(r => r.Id is not ("failed" or "operational")).ToArray();
             var branches = forkRoutes
                 .Select(r => r.To == "$finish" ? [] : Reach(r.To!, fork.Id))
                 .ToList();
@@ -128,17 +128,15 @@ internal static class WorkflowConnections
                     {
                         if (group.Length == 0)
                             continue;
-                        HashSet<string> Incoming(string id)
-                        {
-                            if (graph.Data == null) return after[id];
-                            var edges = rows[id].Routes.Where(e => e.To == row.Id).Select(e => TypedWorkflow.OnOutcome(rows[id], e.Id, before[id])).ToArray();
-                            var intersection = edges[0];
-                            foreach (var edge in edges.Skip(1)) intersection.IntersectWith(edge);
-                            return intersection;
-                        }
-                        var common = Incoming(group[0]).ToHashSet();
-                        foreach (var id in group.Skip(1))
-                            common.IntersectWith(Incoming(id));
+                        var edges = group.SelectMany(id => graph.Data == null ? new[] { after[id] } :
+                            rows[id].Routes.Where(e => e.To == row.Id).Select(e => TypedWorkflow.OnOutcome(rows[id], e.Id, before[id]))).ToArray();
+                        // Required data is checked for successful execution. A purely operational
+                        // alternative bypasses normal consumption and cannot weaken guarantees on
+                        // successful alternatives. A Join with an operational-only leg stays operational.
+                        var successful = edges.Where(edge => !edge.Contains("$operational")).ToArray();
+                        var applicable = successful.Length > 0 ? successful : edges;
+                        var common = applicable[0].ToHashSet();
+                        foreach (var edge in applicable.Skip(1)) common.IntersectWith(edge);
                         available.UnionWith(common);
                     }
                 }
@@ -168,7 +166,7 @@ internal static class WorkflowConnections
                     if (inputs.Length < 2 || inputs.Select(p => p.Row.Id).Distinct().Count() != inputs.Length)
                         errors.Add($"{row.Id} · Race requires at least two distinct producer activities, each with one connected outcome.");
                     var expected = inputs.Select(p => WorkflowOutcome.PortId(row.Id, p.Row.Id)).ToHashSet();
-                    if (!row.Routes.Where(r => r.Id != "failed").Select(r => r.Id).ToHashSet().SetEquals(expected))
+                    if (!row.Routes.Where(r => r.Id is not ("failed" or "operational")).Select(r => r.Id).ToHashSet().SetEquals(expected))
                         errors.Add($"{row.Id} · Add the independently typed Race outcome ports from contract discovery.");
                     var pending = new Stack<string>(forward[row.Id]);
                     var checkedPaths = new HashSet<string>();
@@ -179,8 +177,8 @@ internal static class WorkflowConnections
                         foreach (var target in forward[next]) pending.Push(target);
                     }
                 }
-                if (row.Kind == "Join" && graph.Rows.Any(candidate => candidate.CancellationSources is { Length: > 0 } && Reach(candidate.Id, "").Contains(row.Id)))
-                    errors.Add($"{row.Id} · A cancelled path cannot supply a strict Join token. Use Wait for settlement for cancellation-aware convergence.");
+                if (row.Kind == "Join" && graph.Rows.Any(source => source.Kind != "Parallel" && source.Routes.Count(route => route.To == row.Id) > 1))
+                    errors.Add($"{row.Id} · Mutually exclusive outcomes from one activity cannot each satisfy a strict Join token. Converge those outcomes with Merge before Join.");
                 if (row.Kind == "Join" && (!groups.TryGetValue(row.Id, out var incoming) || incoming.Count < 2 || incoming.Any(g => g.Length != 1)))
                     errors.Add($"{row.Id} · Join requires one guaranteed contribution from every parallel branch. Converge conditional alternatives with Merge before Join.");
                 if (row.Kind == "Merge" && concurrent.Any(fork => fork.Value.Count(arm => arm.Contains(row.Id)) > 1))
@@ -192,51 +190,8 @@ internal static class WorkflowConnections
         foreach (var row in graph.Rows)
         {
             inspect?.Invoke(row, before[row.Id]);
-            void Check(string? template, HashSet<string> available)
-            {
-                foreach (
-                    System.Text.RegularExpressions.Match m in WorkflowDesign.Binding.Matches(
-                        template ?? ""
-                    )
-                )
-                {
-                    var key = m.Groups[1].Value;
-                    var field = m.Groups[2].Value;
-                    if (key == "input")
-                    {
-                        if (row.Id == graph.Start || groups.ContainsKey(row.Id))
-                            errors.Add($"{row.Id} · Select a named upstream output for {m.Value}.");
-                        continue;
-                    }
-                    if (key == "vars")
-                        key += "." + field;
-                    if (!available.Contains(key))
-                        errors.Add(
-                            $"{row.Id} · {m.Value} is not available on every incoming route."
-                        );
-                    if (
-                        rows.TryGetValue(key, out var source)
-                        && field is not ("" or "answer" or "result")
-                        && !(source.Schema?.ContainsKey(field) == true)
-                        && catalog.SelectedTool(source)?.Exposes(field) != true
-                        && !(source.Kind == "Call workflow" && source.Tools is [var binding] && catalog.TryCallable(binding, out var target) && target.Output?.Exposes(field) == true)
-                    )
-                        errors.Add($"{row.Id} · {source.Title} has no declared field {field}.");
-                }
-            }
-            if (graph.Data != null)
-            {
-                try { new TypedWorkflow(graph, catalog).Check(row, before[row.Id]); }
-                catch (InvalidDataException e) { errors.Add($"{row.Id} · {e.Message}"); }
-                continue;
-            }
-            Check(row.Text, before[row.Id]);
-            Check(row.Provider, before[row.Id]);
-            Check(row.Model, before[row.Id]);
-            Check(row.ReasoningEffort, before[row.Id]);
-            Check(row.Operand, before[row.Id]);
-            foreach (var edge in row.Routes)
-                Check(edge.Value, after[row.Id]);
+            try { new TypedWorkflow(graph, catalog).Check(row, before[row.Id]); }
+            catch (InvalidDataException e) { errors.Add($"{row.Id} · {e.Message}"); }
         }
         foreach (var (forkId, branches) in arms)
         {
@@ -248,9 +203,8 @@ internal static class WorkflowConnections
                     var writes = parallelRows[i].Where(r => r.Kind == "Set variable").Select(r => r.VariableKey()).ToHashSet();
                     foreach (var other in parallelRows.Where((_, index) => index != i).SelectMany(r => r))
                     {
-                        var bindings = other.Routes.Select(e => e.Return).Append(other.Value).Append(other.Right)
+                        var bindings = new[] { other.Value, other.Right }.AsEnumerable()
                             .Concat(other.ToolArguments?.Values.OfType<Dictionary<string, ValueBinding>>().SelectMany(args => args.Values) ?? Enumerable.Empty<ValueBinding>())
-                            .Concat(other.BoundArguments?.Values ?? Enumerable.Empty<ValueBinding>())
                             .Concat(other.InferenceSettings?.Values ?? Enumerable.Empty<ValueBinding>());
                         if (WorkflowDesign.Human(other.Kind) && other.Value == null)
                             bindings = bindings.Append(new ValueBinding("template", System.Text.Json.JsonSerializer.SerializeToElement(other.Text)));
@@ -260,21 +214,10 @@ internal static class WorkflowConnections
                     }
                 }
             }
-            // A return reached after convergence belongs to the common continuation.
-            var owners = new HashSet<int>();
-            for (var i = 0; i < branches.Count; i++)
-                foreach (
-                    var id in branches[i].Where(id => branches.Count(b => b.Contains(id)) == 1)
-                )
-                    if (rows[id].Routes.Any(r => r.To == "$finish" && r.Value != ""))
-                        owners.Add(i);
             if (graph.HasExplicitBoundary && branches.SelectMany((branch, i) => branch
                 .Where(id => branches.Count(b => b.Contains(id)) == 1 && rows[id].Kind == "Return")).Any())
                 errors.Add($"{forkId} · Return may execute while another parallel branch remains active. Synchronise all branches before Return.");
-            if (owners.Count > 1)
-                errors.Add(
-                    "Parallel routes return competing replies. Combine their values or finish the other routes without a reply."
-                );
+
         }
         return errors.Distinct();
     }

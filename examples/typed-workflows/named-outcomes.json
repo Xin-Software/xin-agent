@@ -79,8 +79,7 @@
         {
           "id": "done",
           "label": "Continue",
-          "to": "choose",
-          "value": null
+          "to": "choose"
         }
       ]
     },
@@ -133,6 +132,11 @@
             },
             "value": null
           }
+        },
+        {
+          "id": "operational",
+          "label": "Failure or cancellation",
+          "to": "operation-return"
         }
       ]
     },
@@ -152,8 +156,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ]
     },
@@ -171,8 +174,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ]
     },
@@ -190,8 +192,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ]
     },
@@ -212,8 +213,20 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "operation-return",
+      "title": "Propagate",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
         }
       ]
     }

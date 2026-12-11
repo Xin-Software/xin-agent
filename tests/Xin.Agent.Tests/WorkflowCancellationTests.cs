@@ -21,7 +21,7 @@ public sealed class WorkflowCancellationTests
         new("entry", "Input", "Workflow Input", "", [new("done", "Continue", "cancel")]),
         new("cancel", "Cancel", "Cancel", "", [new("done", "Continue", "ret")]),
         new("ret", "Return", "Return", "", [new("done", "Done", "$finish")], Value: new("literal", Json("null")), Outcome: "done")
-    ], Callable: new("Cancellation", new("schema", Contract: Json("""{"type":"null"}""")), null, [], [new("done", "Done", Json("""{"type":"null"}"""))]), Data: new(2, []), Scheduling: "explicit");
+    ], Callable: new("Cancellation", new("schema", Contract: Json("""{"type":"null"}""")), [], [new("done", "Done", Json("""{"type":"null"}"""))]), Data: new(2, []), Scheduling: "explicit");
 
     [Theory]
     [InlineData("ret", "cancel")]

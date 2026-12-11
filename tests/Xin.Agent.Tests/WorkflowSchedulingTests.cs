@@ -26,7 +26,7 @@ public sealed class WorkflowSchedulingTests
         new("join", "Join", "Join", "", [new("done", "Done", "ret")]),
         new("ret", "Return", "Return", "", [new("done", "Done", "$finish")],
             Value: new("template", Json("\"{{ports.left.done}} / {{ports.right.done}}\"")), Outcome: "done")
-    ], Callable: new("Join two questions", new("schema", Contract: Json("""{"type":"boolean"}""")), null, [],
+    ], Callable: new("Join two questions", new("schema", Contract: Json("""{"type":"boolean"}""")), [],
         [new("done", "Done", Json("""{"type":"string"}"""))]), Data: new(2, []), Scheduling: "explicit");
 
     [Fact]
@@ -44,6 +44,25 @@ public sealed class WorkflowSchedulingTests
         Assert.Empty(restored.Check(catalog));
         nodes.Single(n => (string?)n!["id"] == "join")!["customProperties"]!["mergeMode"] = "Race";
         Assert.Throws<InvalidDataException>(() => WorkflowDesign.Read(Json(body.ToJsonString()), catalog));
+    }
+
+    [Fact]
+    public void ExclusiveOperationalAndSuccessfulEdgesRequireMergeBeforeStrictJoin()
+    {
+        var graph = Parallel();
+        var unsafeGraph = graph with
+        {
+            Rows = graph.Rows.Select(row => row.Id == "left"
+            ? row with { Routes = [.. row.Routes, new("operational", "Propagate", "join")] } : row).ToArray()
+        };
+        Assert.Contains(unsafeGraph.Check(Catalog()), error => error.Contains("Mutually exclusive outcomes"));
+        var merged = unsafeGraph with
+        {
+            Rows = [.. unsafeGraph.Rows.Select(row => row.Id == "left"
+            ? row with { Routes = row.Routes.Select(route => route with { To = "merge-left" }).ToArray() } : row),
+            new("merge-left", "Merge", "Merge", "", [new("done", "Done", "join")])]
+        };
+        Assert.Empty(merged.Check(Catalog()));
     }
 
     [Theory]
@@ -70,7 +89,7 @@ public sealed class WorkflowSchedulingTests
                 Op = "equals",
                 Value = new("reference", Source: "ports.entry.done"),
                 Right = new("literal", Json("true")),
-                Routes = [new("true", "Yes", "left"), new("false", "No", "right")]
+                Routes = [new("true", "Yes", "left"), new("false", "No", "right"), new("operational", "Propagate", "join")]
             },
             "join" => r with { Kind = "Merge" },
             "ret" => r with { Value = new("literal", Json("\"Merged\"")) },
@@ -85,6 +104,29 @@ public sealed class WorkflowSchedulingTests
     }
 
     [Fact]
+    public void AlternativesRequireAnOperationalContinuationWithoutAnApplicationPayload()
+    {
+        var graph = Parallel();
+        graph = graph with
+        {
+            Rows = [graph.Rows[0], graph.Rows[1] with
+        {
+            Kind = "Condition", Op = "equals", Value = new("reference", Source:"ports.entry.done"), Right = new("literal", Json("true")),
+            Routes = [new("true", "Yes", "left"), new("false", "No", "right"), new("operational", "Propagate", "op-return")]
+        }, graph.Rows[2], graph.Rows[3], graph.Rows[4] with { Kind = "Merge" }, graph.Rows[5] with { Value = new("literal", Json("{}")) },
+            new("op-return", "Propagate", "Return", "", [new("done", "Done", "$finish")])
+        ]
+        };
+        // A literal Return still has to satisfy its successful contract.
+        graph = graph with { Rows = graph.Rows.Select(r => r.Id == "ret" ? r with { Value = new("literal", Json("\"merged\"")) } : r).ToArray() };
+        Assert.Empty(graph.Check(Catalog()));
+        var missing = graph with { Rows = graph.Rows.Where(r => r.Id != "op-return").Select(r => r.Id == "fork" ? r with { Routes = r.Routes.Where(e => e.Id != "operational").ToArray() } : r).ToArray() };
+        Assert.Contains(missing.Check(Catalog()), e => e.Contains("explicit operational continuation"));
+        var unsafeReturn = graph with { Rows = graph.Rows.Select(r => r.Id == "left" ? r with { Routes = [new("done", "Continue", "op-return")] } : r).ToArray() };
+        Assert.Contains(unsafeReturn.Check(Catalog()), e => e.Contains("guaranteed operational continuation"));
+    }
+
+    [Fact]
     public void ExplicitSchedulingRejectsUnqualifiedCyclesAndPrematureReturns()
     {
         var graph = Parallel();
@@ -92,6 +134,6 @@ public sealed class WorkflowSchedulingTests
         Assert.Contains(WorkflowConnections.Validate(cyclic, Catalog()), e => e.Contains("acyclic"));
         var premature = graph with { Rows = graph.Rows.Where(r => r.Id != "join").Select(r => r.Id is "left" or "right" ? r with { Routes = [new("done", "Done", "ret")] } : r).ToArray() };
         Assert.Contains(premature.Check(Catalog()), e => e.Contains("explicit Merge"));
-        Assert.Contains((graph with { Scheduling = null }).Check(Catalog()), e => e.Contains("require explicit scheduling"));
+        Assert.Contains((graph with { Scheduling = null }).Check(Catalog()), e => e.Contains("explicit scheduling"));
     }
 }

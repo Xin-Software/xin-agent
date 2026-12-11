@@ -1,5 +1,5 @@
 {
-  "id": "iteration-body",
+  "id": "counter-iteration",
   "title": "Counter iteration",
   "start": "entry",
   "scheduling": "explicit",
@@ -52,8 +52,7 @@
         {
           "id": "done",
           "label": "Continue",
-          "to": "set",
-          "value": null
+          "to": "set"
         }
       ]
     },
@@ -72,8 +71,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "add",
-          "value": null
+          "to": "add"
         }
       ]
     },
@@ -92,22 +90,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "question",
-          "value": null
-        }
-      ]
-    },
-    {
-      "id": "question",
-      "title": "Question",
-      "kind": "Text input",
-      "text": "Iteration {{vars.counter}}",
-      "routes": [
-        {
-          "id": "done",
-          "label": "Continue",
-          "to": "check",
-          "value": null
+          "to": "check"
         }
       ]
     },
@@ -129,14 +112,17 @@
         {
           "id": "true",
           "label": "Done",
-          "to": "done",
-          "value": null
+          "to": "done"
         },
         {
           "id": "false",
           "label": "Repeat",
-          "to": "repeat",
-          "value": null
+          "to": "repeat"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "operation-return"
         }
       ]
     },
@@ -154,8 +140,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
         }
       ]
     },
@@ -173,8 +158,20 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "value": null
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
         }
       ]
     }

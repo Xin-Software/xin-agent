@@ -10,13 +10,13 @@ using Elsa.Workflows.Attributes;
 namespace Xin.Agent.Workflows;
 
 [Activity("Xin")]
-public sealed class ReadSkill : CodeActivity
+[Elsa.Workflows.Activities.Flowchart.Attributes.FlowNode("Done")]
+public sealed class ReadSkill : ModuleActivity<string, string>
 {
-    protected override void Execute(ActivityExecutionContext context)
+    protected override ValueTask<(string Result, string Outcome)> Evaluate(ActivityExecutionContext context, string id)
     {
-        var id = context.GetWorkflowInput<string>("prompt") ?? "";
         var (resource, content) = context.GetRequiredService<Skills>().Read(id);
         context.GetRequiredService<IResourceUse>().RecordResource(context.ExecutionRunId(), resource);
-        context.WorkflowExecutionContext.Output["result"] = content;
+        return ValueTask.FromResult((content, "Done"));
     }
 }

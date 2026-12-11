@@ -9,7 +9,7 @@ base=$(mktemp -d "$HOME/.xin-qual-XXXXXXXX")
 unit=xin-qual-$(basename "$base")
 trap 'systemctl --user stop "$unit" >/dev/null 2>&1 || true; rm -rf "$base"' EXIT
 port=$((22000 + RANDOM))
-binary=$PWD/src/Xin.Agent.AI/bin/Release/net10.0/$rid/publish/Xin.Agent.AI
+binary=$PWD/src/Xin.Agent.AI/bin/Release/net11.0/$rid/publish/Xin.Agent.AI
 export XDG_CONFIG_HOME=$base/config XDG_DATA_HOME=$base/data
 "$binary" --admin setup --non-interactive
 systemd-run --user --quiet --collect --unit="$unit" -p Type=exec -p ProtectSystem=strict -p ProtectHome=read-only -p NoNewPrivileges=yes -p PrivateTmp=yes -p UMask=0077 -p "ReadWritePaths=$base/data/xin-agent" -E "XDG_CONFIG_HOME=$XDG_CONFIG_HOME" -E "XDG_DATA_HOME=$XDG_DATA_HOME" "$binary" --admin run --port "$port"

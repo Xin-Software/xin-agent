@@ -30,6 +30,11 @@ public sealed class LoopBlock : WorkflowBlock
     {
         var context = completed.TargetContext;
         var row = Row(context);
+        if (context.GetProperty<string>("loopOperation") is { } operation)
+        {
+            await Propagate(context, row, JsonSerializer.Deserialize<OperationalValue<JsonElement>>(operation, WorkflowDesign.Json));
+            return;
+        }
         var outcome = context.GetProperty<string>("loopOutcome") ?? throw new InvalidDataException("Missing loop terminal outcome.");
         var value = context.GetProperty<string>("loopResult") ?? throw new InvalidDataException("Missing loop result.");
         if (outcome == "failed")
@@ -75,6 +80,14 @@ public sealed class LoopIterationBlock : WorkflowBlock
         var owner = Owner(context);
         var row = ((LoopBlock)owner.Activity).Configuration(owner);
         var receipt = context.GetRequiredService<IWorkflowInvocations>().Consume(context.ExecutionRunId(), context.Id).Single();
+        if (receipt.Operational is { } operation)
+        {
+            if (receipt.State is not ("failed" or "cancelled") || receipt.InvalidOutput) throw new InvalidDataException("Invalid operational receipt.");
+            owner.SetProperty("loopContinue", false);
+            owner.SetProperty("loopOperation", JsonSerializer.Serialize(operation, WorkflowDesign.Json));
+            await context.CompleteActivityAsync();
+            return;
+        }
         if (receipt.State is "cancelled" or "uncertain" or "interrupted") throw new InvalidOperationException("child_" + receipt.State);
         var catalog = context.GetRequiredService<Catalog>();
         if (!catalog.TryCallable(row.Tools![0], out var target)) throw new InvalidDataException("Pinned loop body unavailable.");

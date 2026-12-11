@@ -1,137 +1,112 @@
 {
   "id": "reviewed-workspace",
-  "title": "Implement, verify and review",
-  "start": "ask",
+  "title": "Reviewed Workspace",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "reviewed-workspace",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
   "rows": [
     {
-      "id": "ask",
-      "title": "Request",
-      "kind": "Text input",
-      "text": "What needs changing?",
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
-          "to": "work"
+          "label": "done",
+          "to": "loop"
         }
       ]
     },
     {
-      "id": "work",
-      "title": "Work",
-      "kind": "Agent",
-      "text": "Original request: {{ask.answer}}\nWork for this attempt: {{input}}",
+      "id": "loop",
+      "title": "Loop",
+      "kind": "Loop",
+      "text": "",
       "routes": [
         {
-          "id": "done",
-          "label": "Done",
-          "to": "verify"
+          "id": "6f568d23381dc2c4290f1abb7669a3a419c7901e4bced61d07feaf2eff9d12ce",
+          "label": "6f568d23381dc2c4290f1abb7669a3a419c7901e4bced61d07feaf2eff9d12ce",
+          "to": "ret"
+        },
+        {
+          "id": "operational",
+          "label": "operational",
+          "to": "op"
         }
       ],
       "tools": [
-        "workspace_list",
-        "workspace_read",
-        "workspace_search",
-        "workspace_patch",
-        "workspace_create",
-        "verify_workspace"
+        "workflow:reviewed-workspace-iteration@SELECT-PUBLISHED-REVISION"
       ],
-      "history": true,
-      "provider": "local",
-      "model": "qwen3.5:4b",
-      "contextBytes": 16128,
-      "maxOutputTokens": 1024,
-      "skills": [
-        "development"
-      ]
-    },
-    {
-      "id": "verify",
-      "title": "Run verification",
-      "kind": "Xin.InvokeTool",
-      "text": "{}",
-      "configuration": {
-        "tool": "verify_workspace"
-      },
-      "routes": [
-        {
-          "id": "Done",
-          "label": "Done",
-          "to": "review"
+      "repeatOutcome": "repeat",
+      "value": {
+        "kind": "object",
+        "properties": {
+          "task": {
+            "kind": "reference",
+            "source": "ports.entry.done"
+          },
+          "attempt": {
+            "kind": "literal",
+            "value": 0
+          },
+          "feedback": {
+            "kind": "literal",
+            "value": ""
+          }
         }
-      ]
+      }
     },
     {
-      "id": "review",
-      "title": "Request independent review",
-      "kind": "Call workflow",
-      "text": "Request: {{ask.answer}}\nImplementation: {{work.result}}\nVerification: {{verify.result}}",
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
-          "to": "accept"
+          "label": "done",
+          "to": "$finish"
         }
       ],
-      "tools": [
-        "workflow:independent-review@SELECT-PUBLISHED-REVISION"
-      ]
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.loop.6f568d23381dc2c4290f1abb7669a3a419c7901e4bced61d07feaf2eff9d12ce"
+      }
     },
     {
-      "id": "accept",
-      "title": "Review accepted and tests passed?",
-      "kind": "Condition",
-      "text": "{{review.accepted}}/{{verify.exitCode}}",
-      "op": "equals",
-      "operand": "True/0",
-      "routes": [
-        {
-          "id": "true",
-          "label": "True",
-          "to": "$finish",
-          "value": "{{review.findings}}"
-        },
-        {
-          "id": "false",
-          "label": "False",
-          "to": "retry"
-        }
-      ]
-    },
-    {
-      "id": "retry",
-      "title": "Count rejected attempts",
-      "kind": "Set variable",
-      "text": "1",
+      "id": "op",
+      "title": "Op",
+      "kind": "Return",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
-          "to": "limit"
-        }
-      ],
-      "op": "add",
-      "variable": "rejected"
-    },
-    {
-      "id": "limit",
-      "title": "Two attempts used?",
-      "kind": "Condition",
-      "text": "{{vars.rejected}}",
-      "op": "atLeast",
-      "operand": "2",
-      "routes": [
-        {
-          "id": "true",
-          "label": "True",
-          "to": "$finish",
-          "value": "Unresolved: {{review.findings}}"
-        },
-        {
-          "id": "false",
-          "label": "False",
-          "to": "work",
-          "value": "Review findings: {{review.findings}}\nVerification: {{verify.result}}"
+          "label": "done",
+          "to": "$finish"
         }
       ]
     }

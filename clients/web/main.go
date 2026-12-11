@@ -36,7 +36,7 @@ var version = "dev"
 const product = "Xin Web"
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
-var templates = template.Must(template.New("").Funcs(template.FuncMap{"pretty": func(v any) string { b, _ := json.MarshalIndent(v, "", "  "); return string(b) }, "markdown": func(s string) template.HTML {
+var templates = template.Must(template.New("").Funcs(template.FuncMap{"isString": func(v any) bool { _, ok := v.(string); return ok }, "pretty": func(v any) string { b, _ := json.MarshalIndent(v, "", "  "); return string(b) }, "markdown": func(s string) template.HTML {
 	var b bytes.Buffer
 	goldmark.Convert([]byte(s), &b)
 	return template.HTML(b.String())

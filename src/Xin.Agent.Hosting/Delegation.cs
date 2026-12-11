@@ -128,9 +128,19 @@ public sealed partial class Delegation : IDisposable
 }
 
 [Activity("Xin")]
-public sealed class StartDelegation : CodeActivity
+[Elsa.Workflows.Activities.Flowchart.Attributes.FlowNode("Done")]
+public sealed class StartDelegation : ModuleActivity<string, string>
 {
-    protected override async ValueTask ExecuteAsync(ActivityExecutionContext context) =>
+    protected override async ValueTask<(string Result, string Outcome)> Evaluate(ActivityExecutionContext context, string input)
+    {
         await context.GetRequiredService<Delegation>().StartAsync(context.GetRequiredService<RunStore>(),
-            context.ExecutionRunId(), context.GetWorkflowInput<string>("prompt")!, context.CancellationToken);
+            context.ExecutionRunId(), input, OperationTokens.Token(context));
+        return ("accepted", "Done");
+    }
+}
+
+[Activity("Xin")]
+public sealed class WaitForDelegation : ReceiptWait
+{
+    protected override string Source => "delegate";
 }
