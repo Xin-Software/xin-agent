@@ -87,12 +87,12 @@ public sealed class WorkflowConstructionTests
             [new("policy", "session", Json("""{"type":"boolean"}""")), new("workspace", "session", Json("""{"type":"string"}"""))]));
         var typed = new TypedWorkflow(graph, new Catalog());
         // Excluded tool's uninitialised workspace must not be read.
-        var configured = typed.Configure(row, new() { ["vars.session.policy"] = "true" });
+        var configured = typed.ConfigureOperational(row, key => key == "vars.session.policy" ? new Successful<JsonElement>(Json("true")) : throw new KeyNotFoundException(key));
         Assert.Equal(new[] { "first" }, configured.Tools);
         Assert.Null(configured.ArgumentsFor("second"));
-        Assert.True(typed.Resolve(configured.ArgumentsFor("first")!["policy"], new() { ["vars.session.policy"] = "false" }).GetBoolean());
+        Assert.True(typed.ResolveValue(configured.ArgumentsFor("first")!["policy"], _ => new Successful<JsonElement>(Json("false"))).GetBoolean());
         var restored = JsonSerializer.Deserialize<WorkflowRow>(JsonSerializer.Serialize(configured))!;
-        Assert.True(typed.Resolve(restored.ArgumentsFor("first")!["policy"], []).GetBoolean());
+        Assert.True(typed.ResolveValue(restored.ArgumentsFor("first")!["policy"], _ => throw new Exception("Frozen literals must not read memory")).GetBoolean());
         Assert.Equal("reference", row.ArgumentsFor("first")!["policy"].Kind);
     }
 

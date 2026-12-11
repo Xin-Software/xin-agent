@@ -7,15 +7,17 @@ namespace Xin.Agent.Workflows;
 
 public partial class WorkflowBlock
 {
-    private static BoundInputs Inputs(ActivityExecutionContext c, WorkflowDesign graph, WorkflowRow row)
+    private static BoundInputs Inputs(ActivityExecutionContext c, WorkflowDesign graph, WorkflowRow row, OperationalLookup? values = null)
     {
         var typed = new TypedWorkflow(graph, c.GetRequiredService<Catalog>());
-        var values = WorkflowValues.ReadOperational(c);
-        return Inputs(typed, row, values, WorkflowValues.Continuations(c, graph, row));
+        return Inputs(typed, row, values ?? WorkflowValues.ReadOperational(c), WorkflowValues.Continuations(c, graph, row));
     }
 
     internal static BoundInputs Inputs(TypedWorkflow typed, WorkflowRow row,
-        IReadOnlyDictionary<string, OperationalValue<JsonElement>> values, UnsuccessfulInput[] continuations)
+        IReadOnlyDictionary<string, OperationalValue<JsonElement>> values, UnsuccessfulInput[] continuations) =>
+        Inputs(typed, row, key => values.TryGetValue(key, out var value) ? value : (OperationalValue<JsonElement>?)null, continuations);
+
+    private static BoundInputs Inputs(TypedWorkflow typed, WorkflowRow row, OperationalLookup values, UnsuccessfulInput[] continuations)
     {
         var bindings = new List<KeyValuePair<string, ValueBinding>>();
         void Add(string id, ValueBinding? binding)
@@ -59,8 +61,7 @@ public partial class WorkflowBlock
 
     private static WorkflowRow Recover(ActivityExecutionContext c, WorkflowDesign graph, WorkflowRow row, OperationalFailure failure)
     {
-        var values = WorkflowValues.ReadOperational(c);
-        values["error"] = new Successful<JsonElement>(JsonSerializer.SerializeToElement(failure, WorkflowDesign.Json));
+        var values = WorkflowValues.ReadOperational(c, failure);
         var replacement = new TypedWorkflow(graph, c.GetRequiredService<Catalog>()).ResolveOperational(row.RecoveryInput!, values);
         if (replacement is not Successful<JsonElement> success) throw new InvalidOperationException("Recovery configuration did not produce an input.");
         var recovered = row with { Value = new("literal", success.Value), RecoveryInput = null, Text = "" };

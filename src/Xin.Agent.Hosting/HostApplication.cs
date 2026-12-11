@@ -159,6 +159,7 @@ public static class HostApplication
         builder.Services.AddSingleton<OperationTokens>();
         builder.Services.AddNotificationHandler<OperationResumed>();
         elsa.AddWorkflowActivities();
+        elsa.AddNativeMemoryTypes();
         if (ingress != null) elsa.AddWorkflowActivity<WaitForEvent>(new("Wait for event", [], ["done"], [], ["result"],
             InputSchema: JsonSerializer.SerializeToElement(new { type = "null" }), OutputSchema: JsonSerializer.SerializeToElement(new { type = "string" })));
         foreach (var module in modules) module.RegisterActivities(elsa);
@@ -169,7 +170,13 @@ public static class HostApplication
             store.UseMigrations(runner => runner.AddSQLite().WithGlobalConnectionString(connection)
                 .ScanIn(typeof(Elsa.Persistence.Dapper.Migrations.Management.Initial).Assembly, typeof(WorkflowParentIndex).Assembly).For.Migrations());
         });
-        elsa.UseWorkflowManagement(management => management.UseDapper());
+        elsa.UseWorkflowManagement(management =>
+        {
+            management.UseDapper();
+            // Xin records governed evidence separately. Native lifecycle records remain;
+            // operationResult is a mandatory context receipt, independent of log output capture.
+            management.SetDefaultLogPersistenceMode(Elsa.Workflows.LogPersistence.LogPersistenceMode.Exclude);
+        });
         elsa.UseWorkflowRuntime(runtime => runtime.UseDapper());
         elsa.Apply();
         var databaseMiB = int.Parse(config["XIN_DATABASE_MIB"] ?? "512");

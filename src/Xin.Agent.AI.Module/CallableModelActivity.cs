@@ -176,12 +176,12 @@ public abstract class CallableModelActivity : DynamicModuleActivity
                 {
                     var db = c.GetRequiredService<IBlockState>();
                     var typed = new TypedWorkflow(catalog.DesignFor(db.BlockVersion(run))!, catalog);
-                    var values = WorkflowValues.Read(c);
+                    var values = WorkflowValues.ReadOperational(c);
                     var fields = args.Deserialize<Dictionary<string, JsonElement>>() ?? throw new InvalidDataException("invalid_tool_arguments");
                     if (bound.Keys.Any(fields.ContainsKey))
                         throw new InvalidDataException("workflow_bound_argument");
                     foreach (var (key, binding) in bound)
-                        fields.Add(key, typed.Resolve(binding, values));
+                        fields.Add(key, typed.ResolveValue(binding, values));
                     args = JsonSerializer.SerializeToElement(fields);
                 }
                 return new WorkflowCall(

@@ -18,7 +18,7 @@ For mutually exclusive application outcomes, an unsuccessful value must use an e
 
 Author subscriptions request operation cancellation. They do not normally invoke Elsa CancelActivityAsync. A safely settled operation publishes Cancelled and completes normally. Native activity cancellation remains path termination; native workflow cancellation remains invocation termination. These mechanisms must have different tracing and authority checks.
 
-Durable source identities and latched requests are persisted in the native checkpoint. Runtime tokens are reconstructed and never serialized. A separate operation token links subscriptions to a running operation without cancelling its Elsa background job. Requesting cancellation, settlement and publication are distinct transitions. A completed side effect is never retrospectively relabelled Cancelled; ambiguous results retain existing uncertainty handling.
+Durable source identities and latched requests are persisted in native workflow state. Runtime tokens are reconstructed and never serialized. A separate operation token links subscriptions to a running operation without cancelling its Elsa background job. Requesting cancellation, settlement and publication are distinct transitions. A completed side effect is never retrospectively relabelled Cancelled; ambiguous results retain existing uncertainty handling.
 
 Suspended operations must invalidate stale submissions and resume through native bookmarks to publish Cancelled. Child settlement must retain pinned contracts, arguments, authority and receipts. Return still rejects outstanding work. Race keeps its durable winner and explicit membership; losing operations must settle independently.
 
@@ -26,7 +26,7 @@ Suspended operations must invalidate stale submissions and resume through native
 
 Elsa remains 3.11.0. Its BackgroundActivityInvoker creates a detached context from persisted workflow state, invokes through native infrastructure, captures activity outputs/properties/bookmarks and queues resumption. Both success and fault resumption stop if the background job cancellation token is cancelled. Thus that token cannot be the cooperative operation token. Its local scheduler delegates to IJobQueue; restart delivery and Xin's dispatcher integration require qualification rather than an assumption of durable local jobs.
 
-Captured state is activity-level. The current Xin:Values workflow property must not be mutated independently by detached jobs: that would risk losing concurrent updates. Background operations should return their captured result through native resumption; the foreground native workflow turn owns authoritative publication. No second authoritative mutable value store is permitted.
+Captured state is activity-level. Authoritative native invocation variables must not be mutated independently by detached jobs: that would risk losing concurrent updates. Background operations should return their captured result through native resumption; the foreground native workflow turn owns authoritative publication. No second authoritative mutable value store is permitted.
 
 ## Implementation gates
 
@@ -45,7 +45,7 @@ Captured state is activity-level. The current Xin:Values workflow property must 
 | global.json, Directory.Build.props, lock files, scripts and CI | .NET 11 baseline qualified; direct package versions retained. |
 | Core/OperationalValue.cs | Native generic union, explicit internal serializer, common bind/map, deterministic multiple-input selection implemented and unit-tested. |
 | Core/WorkflowData.cs | Shared operational binding evaluation implemented. Existing successful-only caller adapter delegates to it. |
-| Elsa/WorkflowValues.cs | The authoritative Xin:Values native checkpoint now stores discriminated operational values, selected outcomes and continuation references. Admission/session values remain read-only overlays. |
+| Elsa/WorkflowValues.cs | Individually addressed native operational variables replace the aggregate checkpoint. Small native properties retain selected outcome/source identities. Admission/session values use individual read-only lookups. |
 | Elsa/WorkflowBlock.cs | Common preflight propagates unsuccessful inputs, logs bypass/provenance and supports explicit recoveryInput. Known contract failures produce operational Failure; unexpected exceptions retain native faulting. Multi-outcome continuation publication enforcement and operational-only Return are implemented and qualified. |
 | Elsa/WorkflowCancellation.cs | Author subscriptions now invalidate suspended interactions or signal separate runtime operation tokens, publish Cancelled after settlement and complete normally. Human cancellation across restart and running native module cancellation through strict Join are qualified. Loop subtree cancellation across restart and through strict Join is also qualified; settlement includes every owned invocation occurrence. |
 | Elsa/Execution.cs and persistence invocation receipts | Terminal operational receipts preserve original evidence through child invocation delivery. Native background resumption wakes ledger reconciliation after WorkflowStateCommitted, avoiding a stale-state race. |
@@ -77,3 +77,5 @@ Local tool intents now record their owning visit. Operation settlement examines 
 Human Choice menus do not include operational continuations. Public successful port contracts never include the internal union. Recovery binding discovery accepts `recovery: true` to offer the standard `error` contract; ordinary bindings cannot access it. The server remains authoritative about which activities can recover and which input guarantees apply.
 
 The refinement review combines available operational data sources with execution continuations before evaluating successful expressions. It preserves lazy optional fallbacks and does not evaluate missing paths or conversions merely to propagate an existing unsuccessful result. See [the storage and functional-input review](functional-refinement-review.md) for qualification and measured optimisation limits.
+
+The [native memory implementation report](native-memory-implementation.md) records the current storage architecture, persistence configuration, development reset requirements and executed qualification.

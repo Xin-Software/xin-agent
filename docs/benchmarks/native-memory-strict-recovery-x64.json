@@ -1,0 +1,291 @@
+{
+  "runtime": "11.0.1",
+  "sdk": "11.0.101",
+  "elsa": "3.11.0",
+  "configuration": "Release",
+  "termination": "SIGKILL after persisted stage, before host shutdown",
+  "stages": [
+    {
+      "stage": 0,
+      "phase": "memory-start",
+      "wallMsIncludingStartupAndPolling": 3902.577286004089,
+      "peakRssBytes": 144826368,
+      "databaseBytes": 499712,
+      "workflowStateBytes": 40048,
+      "observations": [
+        {
+          "phase": "memory-start",
+          "kind": "null",
+          "status": "Suspended",
+          "output": {
+            "before": "null"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "zero",
+          "status": "Suspended",
+          "output": {
+            "before": "zero"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "false",
+          "status": "Suspended",
+          "output": {
+            "before": "false"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "empty",
+          "status": "Suspended",
+          "output": {
+            "before": "empty"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "object",
+          "status": "Suspended",
+          "output": {
+            "before": "object"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "array",
+          "status": "Suspended",
+          "output": {
+            "before": "array"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "failure",
+          "status": "Suspended",
+          "output": {
+            "before": "failure"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "cancelled",
+          "status": "Suspended",
+          "output": {
+            "before": "cancelled"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "missing",
+          "status": "Suspended",
+          "output": {
+            "before": "missing"
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "join",
+          "status": "Suspended",
+          "output": {}
+        },
+        {
+          "phase": "memory-start",
+          "kind": "loop",
+          "status": "Suspended",
+          "output": {
+            "freshIterations": 1
+          }
+        },
+        {
+          "phase": "memory-start",
+          "kind": "background",
+          "status": "Suspended",
+          "output": {}
+        },
+        {
+          "phase": "memory-start",
+          "kind": "background-join",
+          "status": "Suspended",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "stage": 1,
+      "phase": "memory-resume",
+      "wallMsIncludingStartupAndPolling": 2316.6399219771847,
+      "peakRssBytes": 132202496,
+      "databaseBytes": 589824,
+      "workflowStateBytes": 21343,
+      "observations": [
+        {
+          "phase": "memory-resume",
+          "kind": "null",
+          "status": "Finished",
+          "output": {
+            "before": "null",
+            "after": "null"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "zero",
+          "status": "Finished",
+          "output": {
+            "before": "zero",
+            "after": "zero"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "false",
+          "status": "Finished",
+          "output": {
+            "before": "false",
+            "after": "false"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "empty",
+          "status": "Finished",
+          "output": {
+            "before": "empty",
+            "after": "empty"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "object",
+          "status": "Finished",
+          "output": {
+            "before": "object",
+            "after": "object"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "array",
+          "status": "Finished",
+          "output": {
+            "before": "array",
+            "after": "array"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "failure",
+          "status": "Finished",
+          "output": {
+            "before": "failure",
+            "after": "failure"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "cancelled",
+          "status": "Finished",
+          "output": {
+            "before": "cancelled",
+            "after": "cancelled"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "missing",
+          "status": "Finished",
+          "output": {
+            "before": "missing",
+            "after": "missing"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "join",
+          "status": "Suspended",
+          "output": {}
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "loop",
+          "status": "Suspended",
+          "output": {
+            "freshIterations": 2,
+            "iteration-read": "object"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "background",
+          "status": "Finished",
+          "output": {
+            "after": "object"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "background-join",
+          "status": "Suspended",
+          "output": {}
+        }
+      ]
+    },
+    {
+      "stage": 2,
+      "phase": "memory-resume",
+      "wallMsIncludingStartupAndPolling": 2015.5848620343022,
+      "peakRssBytes": 125587456,
+      "databaseBytes": 598016,
+      "workflowStateBytes": 17620,
+      "observations": [
+        {
+          "phase": "memory-resume",
+          "kind": "join",
+          "status": "Finished",
+          "output": {
+            "join": "{\"Value\":{\"version\":1,\"case\":\"failure\",\"payload\":{\"Code\":\"original\",\"Message\":\"Safe\",\"Evidence\":{\"RunId\":\"run\",\"VisitId\":\"visit\"}}},\"Contributions\":[{\"Id\":\"left\",\"Value\":{\"version\":1,\"case\":\"failure\",\"payload\":{\"Code\":\"original\",\"Message\":\"Safe\",\"Evidence\":{\"RunId\":\"run\",\"VisitId\":\"visit\"}}}},{\"Id\":\"right\",\"Value\":{\"version\":1,\"case\":\"cancelled\",\"payload\":{\"SourceId\":\"source\",\"Evidence\":{\"RunId\":\"run\",\"VisitId\":\"visit\"}}}}]}"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "loop",
+          "status": "Suspended",
+          "output": {
+            "freshIterations": 3,
+            "iteration-read": "object"
+          }
+        },
+        {
+          "phase": "memory-resume",
+          "kind": "background-join",
+          "status": "Finished",
+          "output": {
+            "join": "{\"Value\":{\"version\":1,\"case\":\"failure\",\"payload\":{\"Code\":\"original\",\"Message\":\"Safe\",\"Evidence\":{\"RunId\":\"run\",\"VisitId\":\"visit\"}}},\"Contributions\":[{\"Id\":\"left\",\"Value\":{\"version\":1,\"case\":\"failure\",\"payload\":{\"Code\":\"original\",\"Message\":\"Safe\",\"Evidence\":{\"RunId\":\"run\",\"VisitId\":\"visit\"}}}},{\"Id\":\"right\",\"Value\":{\"version\":1,\"case\":\"cancelled\",\"payload\":{\"SourceId\":\"source\",\"Evidence\":{\"RunId\":\"run\",\"VisitId\":\"visit\"}}}}]}"
+          }
+        }
+      ]
+    },
+    {
+      "stage": 3,
+      "phase": "memory-resume",
+      "wallMsIncludingStartupAndPolling": 1794.989628950134,
+      "peakRssBytes": 115511296,
+      "databaseBytes": 598016,
+      "workflowStateBytes": 14926,
+      "observations": [
+        {
+          "phase": "memory-resume",
+          "kind": "loop",
+          "status": "Finished",
+          "output": {
+            "freshIterations": 3,
+            "iteration-read": "object"
+          }
+        }
+      ]
+    }
+  ]
+}

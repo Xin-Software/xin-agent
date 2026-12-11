@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace Xin.Agent.Core;
 
+internal delegate OperationalValue<JsonElement>? OperationalLookup(string identity);
+
 public sealed record WorkflowVariable(string Name, string Scope, JsonElement Schema,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] JsonElement InitialValue = default,
     string? Description = null, string? DisplayName = null)
@@ -257,7 +259,10 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         ["contextBytes"] = Range("integer", 256, ExecutionLimits.MaximumContextBytes)
     };
     private static ValueSchema ResourceList() => ValueSchema.Compile(JsonSerializer.SerializeToElement(new { type = "array", items = new { type = "string" }, maxItems = 16 }));
-    internal WorkflowRow Configure(WorkflowRow row, Dictionary<string, string> values)
+    internal WorkflowRow ConfigureOperational(WorkflowRow row, OperationalLookup values) => Configure(row, binding => ResolveValue(binding, values));
+    internal JsonElement ResolveValue(ValueBinding binding, OperationalLookup values) =>
+        ResolveOperational(binding, values) is Successful<JsonElement> success ? success.Value : throw new InvalidOperationException("An unsuccessful value bypassed functional preflight.");
+    private WorkflowRow Configure(WorkflowRow row, Func<ValueBinding, JsonElement> resolve)
     {
         static string[] SelectResources(JsonElement value, string[]? permitted)
         {
@@ -268,7 +273,7 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         }
         foreach (var (key, binding) in row.InferenceSettings ?? [])
         {
-            var value = Resolve(binding, values);
+            var value = resolve(binding);
             Settings[key].Validate(value, key);
             row = key switch
             {
@@ -285,7 +290,7 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         }
         // Resolve only effective assignments; persist this result once per activity occurrence.
         var trusted = (row.Tools ?? []).Where(key => row.ArgumentsFor(key) is { Count: > 0 }).ToDictionary(key => key,
-            key => row.ArgumentsFor(key)!.ToDictionary(p => p.Key, p => new ValueBinding("literal", Resolve(p.Value, values))));
+            key => row.ArgumentsFor(key)!.ToDictionary(p => p.Key, p => new ValueBinding("literal", resolve(p.Value))));
         return row with { ToolArguments = trusted.Count == 0 ? null : trusted };
     }
 
@@ -464,26 +469,18 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         return schema;
     }
 
-    internal JsonElement Resolve(ValueBinding binding, Dictionary<string, string> values) => binding.Resolve(source =>
-    {
-        var (key, schema, path) = Source(source);
-        if (!values.TryGetValue(key, out var serialized)) throw new InvalidDataException($"Uninitialised {key}.");
-        var value = JsonSerializer.Deserialize<JsonElement>(serialized);
-        schema.Validate(value, key);
-        foreach (var part in path) value = value.GetProperty(part);
-        return value;
-    });
-
     // Inspect only operational sources. Missing paths and successful expressions are not
     // evaluated: an operational continuation can legitimately bypass their producers.
     // Coalesce still inspects its fallback only when the present parent selects it.
     internal IEnumerable<UnsuccessfulInput> OperationalSources(ValueBinding binding,
-        IReadOnlyDictionary<string, OperationalValue<JsonElement>> values)
+        IReadOnlyDictionary<string, OperationalValue<JsonElement>> values) => OperationalSources(binding, key => values.TryGetValue(key, out var value) ? value : (OperationalValue<JsonElement>?)null);
+
+    internal IEnumerable<UnsuccessfulInput> OperationalSources(ValueBinding binding, OperationalLookup values)
     {
         OperationalValue<JsonElement>? Read(string source)
         {
             var (key, _, path) = Source(source);
-            if (!values.TryGetValue(key, out var value)) return null;
+            if (values(key) is not { } value) return null;
             if (value is not Successful<JsonElement> success) return value;
             var current = success.Value;
             foreach (var part in path)
@@ -523,10 +520,13 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
 
     internal OperationalValue<JsonElement> ResolveOperational(ValueBinding binding,
         IReadOnlyDictionary<string, OperationalValue<JsonElement>> values,
+        Action<string, OperationalValue<JsonElement>>? observe = null) => ResolveOperational(binding, key => values.TryGetValue(key, out var value) ? value : (OperationalValue<JsonElement>?)null, observe);
+
+    internal OperationalValue<JsonElement> ResolveOperational(ValueBinding binding, OperationalLookup values,
         Action<string, OperationalValue<JsonElement>>? observe = null) => binding.ResolveOperational(source =>
     {
         var (key, schema, path) = Source(source);
-        if (!values.TryGetValue(key, out var value)) throw new InvalidDataException($"Uninitialised {key}.");
+        if (values(key) is not { } value) throw new InvalidDataException($"Uninitialised {key}.");
         if (value is OperationalFailure or OperationalCancelled) observe?.Invoke(source, value);
         return FunctionalBinding.Map<JsonElement, JsonElement>(value, success =>
         {

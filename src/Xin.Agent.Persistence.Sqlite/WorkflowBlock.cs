@@ -87,6 +87,11 @@ public sealed partial class RunStore
             )
         );
 
+    public string? BlockValue(string run, string name)
+    {
+        lock (writer.Sync) return writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name=$1", run, name) as string;
+    }
+
     public Dictionary<string, string> BlockValues(string run)
     {
         lock (writer.Sync)

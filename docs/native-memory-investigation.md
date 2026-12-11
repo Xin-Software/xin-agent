@@ -1,5 +1,7 @@
 # Native Elsa run-value investigation
 
+The approved native-memory production cutover and current qualification are documented in [Native memory integration](native-memory-implementation.md). Earlier checkpoint findings below are historical investigation results.
+
 Status: prototype and recommendation, not a production cutover. Investigated on Linux x64 with Elsa **3.11.0**, SDK **11.0.101**, runtime **11.0.1**, C# 15. Production `WorkflowValues.cs` is unchanged.
 
 ## Recommendation

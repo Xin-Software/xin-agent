@@ -40,3 +40,5 @@ one JSON-text receipt per operation because the native object-typed receipt path
 cannot round-trip the strict generic union unchanged. See
 [the investigation report](../../../docs/native-memory-investigation.md) for
 negative findings, benchmark limitations and remaining qualification.
+
+Run `XIN_NATIVE_DRIVER=strict python3 tests/qualification/ElsaPorts/memory_run.py` from the repository to exercise the production operational-variable driver through SQLite and hard restarts. Omit the variable to retain the default Elsa comparison.

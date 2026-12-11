@@ -105,7 +105,7 @@ def exercise(directory, live_model=None, simulator=None):
                 "\n[limits]\nprovider_timeout_seconds=120\nmax_calls=16\nmax_tool_calls=32\nmax_input_tokens=262144\nmax_output_tokens=16384\nreuse_settled_reservations=true\n"
             )
         file.write(
-            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["workflow/collection-review","workflow/echo-string","workflow/echo-int","workflow/echo-bool","workflow/echo-array","workflow/echo-null","workflow/echo-object","workflow/echo-legacy","tool/optional_summary","tool/invalid_review","workflow/review-with-approval","tool/review_summary","tool/review_changes", "tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/reviewed-workspace-iteration", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
+            '\n[access]\nrunner_grants=["workspace/lab","tool/workspace_read","tool/workspace_patch"]\noperator_grants=["workflow/collection-review","workflow/echo-string","workflow/echo-int","workflow/echo-bool","workflow/echo-array","workflow/echo-null","workflow/echo-object","workflow/echo-legacy","tool/optional_summary","tool/invalid_review","workflow/review-with-approval","tool/review_summary","tool/review_changes", "tool/calculate_statistics", "tool/count_words", "model/default", "provider/local", "workflow/independent-review", "workflow/reviewed-workspace-iteration", "workflow/approval-wrapper", "tool/verify_workspace", "tool/workspace_read", "tool/workspace_list", "tool/workspace_search", "tool/workspace_create", "tool/workspace_patch", "workspace/lab", "workspace-write/lab", "tool/approved_wait", "tool/approved_count", "tool/log_output", "tool/package_echo", "tool/invalid_output", "tool/slow_tool", "tool/cancel_tool", "tool/read_artifact", "tool/store_artifact", "tool/run_process", "process/count", "skill/development"]\n'
         )
     operator = secrets.token_hex(32)
     runner = secrets.token_hex(32)
@@ -187,6 +187,7 @@ def exercise(directory, live_model=None, simulator=None):
         ("invalid_output", "#!/bin/sh\nprintf 'unexpected'\n"),
         ("approved_wait", "#!/bin/sh\nprintf 'Working\\n'\nsleep 6\n"),
         ("slow_tool", "#!/bin/sh\nexec /usr/bin/sleep 8\n"),
+        ("cancel_tool", "#!/bin/sh\nexec /usr/bin/sleep 8\n"),
     ]:
         folder = directory / name
         folder.mkdir()
@@ -196,6 +197,9 @@ def exercise(directory, live_model=None, simulator=None):
             .replace('executable = "wc"', 'executable = "./entry"')
             .replace('arguments = ["-w"]', "arguments = []\ntimeout_seconds = 1")
         )
+        if name == "cancel_tool":
+            # Keep cancellation independent of the one-second timeout qualification.
+            mag = mag.replace("timeout_seconds = 1", "timeout_seconds = 12")
         if name == "approved_wait":
             mag = mag.replace("timeout_seconds = 1", "timeout_seconds = 12").replace(
                 "[permissions]", "[permissions]\napproval=true"
@@ -1023,7 +1027,7 @@ def exercise(directory, live_model=None, simulator=None):
             assert denied["state"] == "failed" and (workspace / "notes.txt").read_bytes() == original_note
         finally:
             read_only.close()
-        cancel_session = rpc("workflow/manage/tool-test-session", tool="slow_tool")["sessionId"]
+        cancel_session = rpc("workflow/manage/tool-test-session", tool="cancel_tool")["sessionId"]
         cancel_id = rpc(
             "run/submit",
             sessionId=cancel_session,
@@ -1040,7 +1044,7 @@ def exercise(directory, live_model=None, simulator=None):
             if cancelled["state"] == "cancelled":
                 break
             time.sleep(0.03)
-        assert cancelled["state"] == "cancelled", cancelled
+        assert cancelled["state"] == "cancelled", (cancelled, rpc("execution/trace", runId=cancel_id))
         try:
             test_tool("calculate_statistics", {"values": ["wrong type"]})
             raise AssertionError("Invalid numeric argument was admitted")

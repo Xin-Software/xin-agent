@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Native memory investigation: real SQLite, SIGKILL after each durable stage.
 
-Does not qualify a production replacement. No inference, tools, browser or public
-limit changes. Run from any directory; optional output path retains raw results.
+Qualifies native storage and the strict production adapter when XIN_NATIVE_DRIVER=strict.
+Broader service, tool and browser qualification is separate; public limits are unchanged. Run from any directory; optional output path retains raw results.
 """
 import json
 import os

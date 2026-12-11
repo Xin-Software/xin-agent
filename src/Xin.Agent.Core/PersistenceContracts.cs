@@ -98,6 +98,7 @@ public interface IBlockState
     void CancelVisit(string run, string visit);
     int BeginVisit(string run, string visit, WorkflowRow row);
     Dictionary<string, string> BlockValues(string run);
+    string? BlockValue(string run, string name);
     void BlockEvent(string run, string block, string visit, string type, object data);
     void StageQuestion(string run, string visit, string block, string kind, string title, string description, string[] choices);
     string AssignSessionVariable(string run, string visit, string name, string value, bool add);

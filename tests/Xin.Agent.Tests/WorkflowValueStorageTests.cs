@@ -38,14 +38,14 @@ public sealed class WorkflowValueStorageTests
             new OperationalCancelled("cancel", new("run", "visit")) };
         foreach (var value in values)
         {
-            WorkflowValues.Output(context, graph, graph.Rows[0], ["done"], value);
+            CheckpointBaseline.Output(context, graph, graph.Rows[0], ["done"], value);
             var serialized = context.WorkflowExecutionContext.GetProperty<string>("Xin:Values")!;
             context.WorkflowExecutionContext.TransientProperties.Clear();
-            Assert.Equal(JsonSerializer.Serialize(value, WorkflowDesign.Json), JsonSerializer.Serialize(WorkflowValues.State(context, graph).Values["entry"], WorkflowDesign.Json));
+            Assert.Equal(JsonSerializer.Serialize(value, WorkflowDesign.Json), JsonSerializer.Serialize(CheckpointBaseline.State(context, graph).Values["entry"], WorkflowDesign.Json));
             context.WorkflowExecutionContext.SetProperty("Xin:Values", "{\"version\":1,\"values\":{},\"outcomes\":{},\"continuations\":{}}");
-            Assert.Empty(WorkflowValues.State(context, graph).Values);
+            Assert.Empty(CheckpointBaseline.State(context, graph).Values);
             context.WorkflowExecutionContext.SetProperty("Xin:Values", serialized);
-            Assert.Single(WorkflowValues.State(context, graph).Values);
+            Assert.Single(CheckpointBaseline.State(context, graph).Values);
         }
     }
 
@@ -55,13 +55,13 @@ public sealed class WorkflowValueStorageTests
         var (services, context) = await Context();
         await using var owned = services;
         WorkflowDesign graph = new("storage", "Storage", "entry", [new("entry", "Entry", "Workflow Input", "", [])], Data: new(2, []));
-        var before = WorkflowValues.State(context, graph);
-        WorkflowValues.Output(context, graph, graph.Rows[0], ["done"], new Successful<JsonElement>(JsonSerializer.SerializeToElement(0)));
+        var before = CheckpointBaseline.State(context, graph);
+        CheckpointBaseline.Output(context, graph, graph.Rows[0], ["done"], new Successful<JsonElement>(JsonSerializer.SerializeToElement(0)));
         Assert.Empty(before.Values);
         var serialized = context.WorkflowExecutionContext.GetProperty<string>("Xin:Values");
-        Assert.Throws<JsonException>(() => WorkflowValues.Output(context, graph, graph.Rows[0], ["done"], default(OperationalValue<JsonElement>)));
+        Assert.Throws<JsonException>(() => CheckpointBaseline.Output(context, graph, graph.Rows[0], ["done"], default(OperationalValue<JsonElement>)));
         Assert.Equal(serialized, context.WorkflowExecutionContext.GetProperty<string>("Xin:Values"));
-        Assert.Equal(0, Assert.IsType<Successful<JsonElement>>(WorkflowValues.State(context, graph).Values["entry"].Value).Value.GetInt32());
+        Assert.Equal(0, Assert.IsType<Successful<JsonElement>>(CheckpointBaseline.State(context, graph).Values["entry"].Value).Value.GetInt32());
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class WorkflowValueStorageTests
         var extractor = services.GetRequiredService<IWorkflowStateExtractor>();
         var values = Enumerable.Range(0, 128).ToDictionary(i => "node" + i,
             i => (OperationalValue<JsonElement>)new Successful<JsonElement>(JsonSerializer.SerializeToElement(new { content = new string('x', 8192), index = i })));
-        var checkpoint = JsonSerializer.Serialize(new WorkflowValues.Checkpoint(1, values, [], []), WorkflowDesign.Json);
+        var checkpoint = JsonSerializer.Serialize(new CheckpointBaseline.Checkpoint(1, values, [], []), WorkflowDesign.Json);
         var element = JsonSerializer.Deserialize<JsonElement>(checkpoint);
         var results = new List<object>();
         foreach (var representation in new[] { "string", "element" })
@@ -86,7 +86,7 @@ public sealed class WorkflowValueStorageTests
             var restored = serializer.Deserialize(serialized);
             var property = restored.Properties["Xin:Values"];
             var json = representation == "string" ? property.ToString()! : JsonSerializer.Serialize(property);
-            Assert.Equal(128, JsonSerializer.Deserialize<WorkflowValues.Checkpoint>(json, WorkflowDesign.Json)!.Values.Count);
+            Assert.Equal(128, JsonSerializer.Deserialize<CheckpointBaseline.Checkpoint>(json, WorkflowDesign.Json)!.Values.Count);
             var samples = new List<object>();
             for (var sample = 0; sample < 5; sample++)
             {
@@ -120,15 +120,15 @@ public sealed class WorkflowValueStorageTests
                 context.WorkflowExecutionContext.Properties.Clear();
                 context.WorkflowExecutionContext.TransientProperties.Clear();
                 var payload = JsonSerializer.SerializeToElement(new { messages = new[] { new { role = "user", content = new string('x', bytes) } } });
-                foreach (var row in rows) WorkflowValues.Output(context, graph, row, ["done"], new Successful<JsonElement>(payload));
+                foreach (var row in rows) CheckpointBaseline.Output(context, graph, row, ["done"], new Successful<JsonElement>(payload));
                 var checkpointBytes = System.Text.Encoding.UTF8.GetByteCount(context.WorkflowExecutionContext.GetProperty<string>("Xin:Values")!);
                 foreach (var mode in new[] { "read", "small-update", "restore" })
                 {
                     void Execute()
                     {
                         if (mode == "restore") context.WorkflowExecutionContext.TransientProperties.Clear();
-                        if (mode == "small-update") WorkflowValues.Output(context, graph, rows[0], ["done"], new Successful<JsonElement>(JsonSerializer.SerializeToElement(1)));
-                        else for (var read = 0; read < 5; read++) Assert.True(WorkflowValues.State(context, graph).Values.ContainsKey(rows[^1].Id));
+                        if (mode == "small-update") CheckpointBaseline.Output(context, graph, rows[0], ["done"], new Successful<JsonElement>(JsonSerializer.SerializeToElement(1)));
+                        else for (var read = 0; read < 5; read++) Assert.True(CheckpointBaseline.State(context, graph).Values.ContainsKey(rows[^1].Id));
                     }
                     Execute();
                     var samples = new List<object>();

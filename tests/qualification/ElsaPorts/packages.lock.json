@@ -815,6 +815,13 @@
       "xin.agent.core": {
         "type": "Project"
       },
+      "xin.agent.elsa": {
+        "type": "Project",
+        "dependencies": {
+          "Elsa.Workflows.Runtime": "[3.11.0, )",
+          "Xin.Agent.Core": "[0.8.1, )"
+        }
+      },
       "xin.agent.persistence.sqlite": {
         "type": "Project",
         "dependencies": {

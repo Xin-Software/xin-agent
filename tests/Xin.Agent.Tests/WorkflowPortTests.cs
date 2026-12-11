@@ -60,7 +60,7 @@ public sealed class WorkflowPortTests
         var typed = new TypedWorkflow(renamed, Catalog());
         Assert.Equal("integer", typed.SourceSchema("ports.choose.count").Type);
         Assert.Equal("null", typed.SourceSchema("ports.choose.skip").Type);
-        var value = typed.Resolve(graph.Rows[1].Value!, new() { ["ports.choose.count"] = "42" });
+        var value = typed.ResolveValue(graph.Rows[1].Value!, key => key == "ports.choose.count" ? new Successful<JsonElement>(Json("42")) : throw new KeyNotFoundException(key));
         Assert.Equal(42, value.GetInt32());
         Assert.Throws<InvalidDataException>(() => typed.SourceSchema("choose"));
     }
@@ -106,7 +106,7 @@ public sealed class WorkflowPortTests
             graph.Rows[0].Routes[0] with { Output = new(JsonSerializer.SerializeToElement(new { type }), Json(value)) },
             graph.Rows[0].Routes[1], graph.Rows[0].Routes[2]] }, graph.Rows[1], ..graph.Rows.Skip(2)]
         };
-        var resolved = new TypedWorkflow(graph, Catalog()).Resolve(new("reference", Source: "ports.choose.count"), new() { ["ports.choose.count"] = value });
+        var resolved = new TypedWorkflow(graph, Catalog()).ResolveValue(new("reference", Source: "ports.choose.count"), key => key == "ports.choose.count" ? new Successful<JsonElement>(Json(value)) : throw new KeyNotFoundException(key));
         Assert.True(JsonElement.DeepEquals(Json(value), resolved));
     }
 

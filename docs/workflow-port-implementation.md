@@ -1,5 +1,7 @@
 # Workflow port implementation progress
 
+The approved native-memory production cutover and current qualification are documented in [Native memory integration](native-memory-implementation.md). Earlier checkpoint findings below are historical investigation results.
+
 The approved architecture remains [workflow-port-design.md](workflow-port-design.md). This is a chronological engineering log. Earlier increment limitations and candidate measurements describe those increments only; they are not competing current architecture. The current implementation is documented in typed-workflows.md and functional-bindings.md; the final qualification section records the current tree.
 
 ## Outcome contracts and typed Choice

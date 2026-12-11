@@ -12,7 +12,7 @@ using Xunit;
 
 namespace Xin.Agent.Tests;
 
-// Investigation only: no production value store or execution path is changed.
+// Native persistence qualification and a frozen checkpoint comparison baseline.
 public sealed class NativeMemoryInvestigationTests
 {
     private static async Task<(ServiceProvider, ActivityExecutionContext)> Create(bool alias = false)
@@ -97,6 +97,58 @@ public sealed class NativeMemoryInvestigationTests
     }
 
     [Fact]
+    public async Task StrictDriverRejectsCorruptionAndManagerDoesNotSuppressIt()
+    {
+        var (services, context) = await Create();
+        await using var owned = services;
+        var driver = new OperationalStorageDriver();
+        var variable = new Variable<OperationalValue<JsonElement>?> { Id = "strict", Name = "strict", StorageDriverType = typeof(OperationalStorageDriver) };
+        context.DynamicVariables.Add(variable);
+        context.ExpressionExecutionContext.Memory.Declare(variable);
+        var storage = new StorageDriverContext(context, variable, default);
+        Assert.Throws<InvalidDataException>(() => driver.ReadAsync(variable.Id, storage));
+        await driver.DeleteAsync(variable.Id, storage);
+        Assert.Null(await driver.ReadAsync(variable.Id, storage));
+        OperationalValue<JsonElement> value = new Successful<JsonElement>(JsonSerializer.SerializeToElement(0));
+        await driver.WriteAsync(variable.Id, value, storage);
+        Assert.Throws<JsonException>(() => driver.WriteAsync(variable.Id, default(OperationalValue<JsonElement>), storage));
+        Assert.Equal(JsonSerializer.Serialize(value), JsonSerializer.Serialize((OperationalValue<JsonElement>)(await driver.ReadAsync(variable.Id, storage))!));
+        var entries = context.GetProperty<VariablesDictionary>(WorkflowInstanceStorageDriver.VariablesDictionaryStateKey)!;
+        entries[variable.Id] = System.Text.Json.Nodes.JsonNode.Parse("{\"version\":1,\"case\":\"unknown\",\"payload\":null}")!;
+        var drivers = new StorageDriverManager([driver]);
+        var manager = new OperationalVariablePersistence(drivers, Microsoft.Extensions.Logging.Abstractions.NullLogger<VariablePersistenceManager>.Instance);
+        await Assert.ThrowsAsync<JsonException>(() => manager.LoadVariablesAsync(context.WorkflowExecutionContext));
+        entries.Remove(variable.Id);
+        await Assert.ThrowsAsync<InvalidDataException>(() => manager.LoadVariablesAsync(context.WorkflowExecutionContext));
+        await Assert.ThrowsAsync<InvalidDataException>(() => manager.SaveVariablesAsync(context.WorkflowExecutionContext));
+    }
+
+    [Fact]
+    public async Task StrictDriverRoundTripsThroughNativeStateWithoutUntypedFallback()
+    {
+        var (services, context) = await Create();
+        await using var owned = services;
+        var driver = new OperationalStorageDriver();
+        var serializer = services.GetRequiredService<IWorkflowStateSerializer>();
+        var extractor = services.GetRequiredService<IWorkflowStateExtractor>();
+        var variable = new Variable<OperationalValue<JsonElement>?> { Id = "strict", Name = "strict", StorageDriverType = typeof(OperationalStorageDriver) };
+        foreach (OperationalValue<JsonElement> value in new OperationalValue<JsonElement>[] {
+            new Successful<JsonElement>(JsonSerializer.SerializeToElement<object?>(null)),
+            new Successful<JsonElement>(JsonSerializer.SerializeToElement(false)),
+            new Successful<JsonElement>(JsonSerializer.SerializeToElement(new { code = "application", message = "Success" })),
+            new OperationalFailure("original", "Safe", new("run", "visit")),
+            new OperationalCancelled("source", new("run", "visit")) })
+        {
+            await driver.WriteAsync(variable.Id, value, new(context, variable, default));
+            var state = serializer.Deserialize(serializer.Serialize(extractor.Extract(context.WorkflowExecutionContext)));
+            context.Properties.Clear();
+            foreach (var entry in state.ActivityExecutionContexts.Single().Properties) context.Properties[entry.Key] = entry.Value;
+            var restored = await driver.ReadAsync(variable.Id, new(context, variable, default));
+            Assert.Equal(JsonSerializer.Serialize(value), JsonSerializer.Serialize((OperationalValue<JsonElement>)restored!));
+        }
+    }
+
+    [Fact]
     public async Task NativeReferencesKeepTypedObjectIdentityWithoutPerReadSerialization()
     {
         var (services, context) = await Create();
@@ -122,14 +174,14 @@ public sealed class NativeMemoryInvestigationTests
         var results = new List<object>();
         foreach (var count in new[] { 16, 128, 512 })
             foreach (var size in new[] { 64, 8192 })
-                foreach (var representation in new[] { "parsed-checkpoint", "native-variable" })
+                foreach (var representation in new[] { "parsed-checkpoint", "native-variable", "native-structured" })
                 {
                     var (services, context) = await Create();
                     await using var owned = services;
                     var rows = Enumerable.Range(0, count).Select(i => new WorkflowRow("node" + i, "Node", "Convert", "", [])).ToArray();
                     WorkflowDesign graph = new("storage", "Storage", rows[0].Id, rows, Data: new(2, []));
                     var variables = rows.Select(row => new Variable<OperationalValue<JsonElement>?> { Id = row.Id, Name = row.Id, StorageDriverType = typeof(WorkflowInstanceStorageDriver) }).ToArray();
-                    var driver = services.GetRequiredService<IStorageDriverManager>().Get(typeof(WorkflowInstanceStorageDriver))!;
+                    IStorageDriver driver = representation == "native-structured" ? new OperationalStorageDriver() : services.GetRequiredService<IStorageDriverManager>().Get(typeof(WorkflowInstanceStorageDriver))!;
                     var serializer = services.GetRequiredService<IWorkflowStateSerializer>();
                     var extractor = services.GetRequiredService<IWorkflowStateExtractor>();
                     var payload = JsonSerializer.SerializeToElement(new { messages = new[] { new { role = "user", content = new string('x', size) } } });
@@ -137,16 +189,16 @@ public sealed class NativeMemoryInvestigationTests
                     OperationalValue<JsonElement> small = new Successful<JsonElement>(JsonSerializer.SerializeToElement(1));
                     foreach (var variable in variables) context.ExpressionExecutionContext.Memory.Declare(variable);
                     for (var i = 0; i < count; i++)
-                        if (representation == "parsed-checkpoint") WorkflowValues.Output(context, graph, rows[i], ["done"], large);
+                        if (representation == "parsed-checkpoint") CheckpointBaseline.Output(context, graph, rows[i], ["done"], large);
                         else variables[i].Set(context.ExpressionExecutionContext, large);
                     void Flush()
                     {
-                        if (representation == "native-variable")
+                        if (representation != "parsed-checkpoint")
                             foreach (var variable in variables)
                                 driver.WriteAsync(variable.Id, variable.Get(context)!, new(context, variable, default)).GetAwaiter().GetResult();
                     }
                     Flush();
-                    foreach (var mode in new[] { "five-reads", "small-update", "save-boundary", "restore-boundary" })
+                    foreach (var mode in new[] { "five-reads", "small-update", "large-replacement", "save-boundary", "restore-boundary" })
                     {
                         var persisted = serializer.Serialize(extractor.Extract(context.WorkflowExecutionContext));
                         void Execute()
@@ -154,13 +206,19 @@ public sealed class NativeMemoryInvestigationTests
                             if (mode == "five-reads")
                                 for (var i = 0; i < 5; i++)
                                 {
-                                    if (representation == "parsed-checkpoint") _ = WorkflowValues.State(context, graph).Values[rows[^1].Id];
+                                    if (representation == "parsed-checkpoint") _ = CheckpointBaseline.State(context, graph).Values[rows[^1].Id];
                                     else _ = variables[^1].Get(context);
                                 }
                             else if (mode == "small-update")
                             {
-                                if (representation == "parsed-checkpoint") WorkflowValues.Output(context, graph, rows[0], ["done"], small);
+                                if (representation == "parsed-checkpoint") CheckpointBaseline.Output(context, graph, rows[0], ["done"], small);
                                 else variables[0].Set(context.ExpressionExecutionContext, small);
+                            }
+                            else if (mode == "large-replacement")
+                            {
+                                OperationalValue<JsonElement> replacement = new Successful<JsonElement>(JsonSerializer.SerializeToElement(new { messages = new[] { new { role = "user", content = new string('y', size) } } }));
+                                if (representation == "parsed-checkpoint") CheckpointBaseline.Output(context, graph, rows[0], ["done"], replacement);
+                                else variables[0].Set(context.ExpressionExecutionContext, replacement);
                             }
                             else if (mode == "save-boundary") { Flush(); _ = serializer.Serialize(extractor.Extract(context.WorkflowExecutionContext)); }
                             else
@@ -170,7 +228,7 @@ public sealed class NativeMemoryInvestigationTests
                                 {
                                     context.WorkflowExecutionContext.Properties["Xin:Values"] = restored.Properties["Xin:Values"];
                                     context.WorkflowExecutionContext.TransientProperties.Clear();
-                                    _ = WorkflowValues.State(context, graph);
+                                    _ = CheckpointBaseline.State(context, graph);
                                 }
                                 else
                                 {

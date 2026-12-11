@@ -169,11 +169,11 @@ Within an optional object property or an array item, `{"kind":"optional","source
 
 [construct-values.json](../examples/typed-workflows/construct-values.json) is an editable reference with an integer counter, explicit conversion, ordered array construction, a durable human question, text formatting and object construction. The result retains false, zero and null and omits the undeclared optional contribution.
 
-## Native run-value checkpoint
+## Native run-value memory
 
-Explicit scheduling graphs store run variables and produced activity values through Elsa's persisted workflow properties. Presence is represented by an actual key, independently of zero, false, null or empty text. Outcome IDs are stored separately from the logical value; port aliases are derived read views, not additional authoritative mutable values. Bindings reject an outcome that was not produced.
+Explicit scheduling graphs store run variables and produced activity values in individually addressed native Elsa variables in the enclosing invocation flowchart. An empty internal slot means missing; a populated operational envelope distinguishes successful null, zero, false, empty text, Failure and Cancelled. Outcome IDs are stored separately from the logical value; binding lookup checks the selected outcome before reading its native slot. No complete run-value dictionary is constructed.
 
-Xin retains immutable invocation input, transactional session staging, execution evidence, resource scopes and invocation receipts. Explicit graphs no longer write run variables, activity values or routed input copies into `block_values`. Session initialisation and successful-run commit retain their existing transaction semantics. A transient serialization adapter still supplies the existing binding/configuration APIs; it does not change JSON value types or persist another mutable copy.
+Xin retains immutable invocation input, transactional session staging, execution evidence, resource scopes and invocation receipts. Explicit graphs no longer write run variables, activity values or routed input copies into `block_values`. Session initialisation and successful-run commit retain their existing transaction semantics. Binding/configuration APIs resolve individual native values directly. Session and admission lookups do not materialise the entire persistence dictionary.
 
 Trusted callable arguments are resolved once before an Agent/Inference occurrence's first model request and persisted in its native configured-row checkpoint. Dynamic selection is applied first; excluded callables receive no binding configuration. Child admission retains the resulting arguments in its existing durable receipt. Model attempts to supply workflow-owned fields remain errors.
 
@@ -212,9 +212,9 @@ A single-outcome activity propagates through its ordinary continuation. A multi-
 
 The inspector provides **Recover from upstream failure**, the type-aware **Recovery input** editor and **Add operational continuation**. Contract discovery exposes `recoveryInput` and `operationalContinuationRequired`. Binding discovery accepts `recovery: true` for the failure-mode editor. These are execution controls, not public union types.
 
-The native checkpoint is versioned and case-discriminated. A single native run store remains authoritative; background tasks return captured completions for foreground publication. Run/session values, original failure evidence, callable receipts and original model call IDs retain their identities. Process loss before a local background job has delivered a durable completion is reported as interrupted or uncertain, never automatically replayed.
+Native slot declarations and operational envelopes are validated on restoration. A single native run store remains authoritative; background tasks return captured completions for foreground publication. Run/session values, original failure evidence, callable receipts and original model call IDs retain their identities. Process loss before a local background job has delivered a durable completion is reported as interrupted or uncertain, never automatically replayed.
 
-Reset obsolete development state when switching to this checkpoint and occurrence-scoped tool evidence format. No deployed workflow migration is provided. See [functional binding architecture](functional-bindings.md) and [qualification progress](workflow-port-implementation.md) for executed checks and remaining implementation work.
+The aggregate `Xin:Values` development format is incompatible with native slots and is rejected. Stop the development server and explicitly choose a fresh private state directory, or archive and reset the old directory yourself; the server does not migrate or delete it automatically. No deployed workflow migration is provided. See [functional binding architecture](functional-bindings.md) and [qualification progress](workflow-port-implementation.md) for executed checks and remaining implementation work.
 
 
 ## Dynamic configuration and trusted tool arguments
@@ -229,3 +229,5 @@ The native module abstraction remains one structured `TInput` and one structured
 
 
 Agents with history enabled persist their native Agent Framework session, including model tool-call IDs and logical tool results, through the existing transactional cross-run checkpoint. Checkpoints are keyed by activity within the pinned workflow session. Concurrent Agents stage independent entries atomically; one Agent cannot read another's history. Checkpoints commit with successful workflow/session completion and are discarded on terminal failure or uncertainty. Model/provider binding changes are rejected before a provider request. Inference history remains an explicit conversational transcript. There is no separate conversation database.
+
+See [native memory integration](native-memory-implementation.md) for commit boundaries, payload logging, fail-closed persistence and qualification.

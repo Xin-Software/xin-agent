@@ -19,8 +19,11 @@ public sealed class FlowchartExecution(Catalog catalog) : IActivityExecutionPipe
             var run = context.ExecutionRunId();
             var version = context.GetRequiredService<IBlockState>().BlockVersion(run);
             if (catalog.DesignFor(version) is { } graph)
+            {
+                WorkflowValues.Initialize(context, graph);
                 context.WorkflowExecutionContext.Properties[Flowchart.ExecutionModePropertyKey] =
                     FlowchartExecutionMode.TokenBased;
+            }
         }
         await next(context);
     });

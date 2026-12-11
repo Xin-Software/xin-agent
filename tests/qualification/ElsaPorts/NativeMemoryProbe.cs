@@ -17,6 +17,7 @@ using Elsa.Workflows.Runtime.Messages;
 using FluentMigrator.Runner;
 using Microsoft.Data.Sqlite;
 using Xin.Agent.Core;
+using Xin.Agent.Workflows;
 
 namespace PortProbe;
 
@@ -32,9 +33,11 @@ internal static class NativeMemoryProbe
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services.Configure<Elsa.Common.Serialization.SerializationTypeOptions>(options => { options.AddTypeAlias<OperationalValue<JsonElement>?>("ProbeOperational"); options.AddTypeAlias<OperationalValue<JsonElement>>("ProbeOperationalValue"); });
         builder.Services.Configure<Elsa.Common.DistributedHosting.DistributedLockingOptions>(options => options.AllowLocalLockProviderInDistributedRuntime = true);
+        var strict = Environment.GetEnvironmentVariable("XIN_NATIVE_DRIVER") == "strict";
         builder.Services.AddElsa(elsa =>
         {
             elsa.Configure<Elsa.Workflows.Runtime.Distributed.Features.DistributedRuntimeFeature>();
+            if (strict) elsa.AddNativeMemoryTypes();
             elsa.AddTypeAlias<OperationalValue<JsonElement>?>("ProbeOperational");
             elsa.UseWorkflows(w => w.WithDefaultWorkflowExecutionPipeline().WithDefaultActivityExecutionPipeline());
             elsa.AddActivity<MemoryProduce>();
@@ -64,7 +67,7 @@ internal static class NativeMemoryProbe
                 var client = await runtime.CreateClientAsync("native-memory-" + kind);
                 if (phase == "memory-start")
                 {
-                    var variable = new Variable<OperationalValue<JsonElement>?> { Name = "value", Id = "value", StorageDriverType = typeof(WorkflowInstanceStorageDriver) };
+                    var variable = new Variable<OperationalValue<JsonElement>?> { Name = "value", Id = "value", StorageDriverType = strict ? typeof(OperationalStorageDriver) : typeof(WorkflowInstanceStorageDriver) };
                     var second = new Variable<int> { Name = "second", Id = "second", StorageDriverType = typeof(WorkflowInstanceStorageDriver) };
                     IActivity root = new Sequence
                     {
@@ -85,8 +88,8 @@ internal static class NativeMemoryProbe
                     }
                     if (kind is "join" or "background-join")
                     {
-                        var leftValue = new Variable<OperationalValue<JsonElement>?> { Name = "left", Id = "left", StorageDriverType = typeof(WorkflowInstanceStorageDriver) };
-                        var rightValue = new Variable<OperationalValue<JsonElement>?> { Name = "right", Id = "right", StorageDriverType = typeof(WorkflowInstanceStorageDriver) };
+                        var leftValue = new Variable<OperationalValue<JsonElement>?> { Name = "left", Id = "left", StorageDriverType = strict ? typeof(OperationalStorageDriver) : typeof(WorkflowInstanceStorageDriver) };
+                        var rightValue = new Variable<OperationalValue<JsonElement>?> { Name = "right", Id = "right", StorageDriverType = strict ? typeof(OperationalStorageDriver) : typeof(WorkflowInstanceStorageDriver) };
                         var fork = new MemoryProduce { Id = "fork", Kind = "zero" };
                         var left = new Sequence { Id = "left", Activities = [new MemoryProduce { Kind = "failure", Value = new(leftValue) }, new MemoryPause { Id = "left-pause" }] };
                         var right = new Sequence { Id = "right", Activities = [new MemoryProduce { Kind = "cancelled", Value = new(rightValue) }, new MemoryPause { Id = "right-pause" }] };

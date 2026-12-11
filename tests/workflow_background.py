@@ -1,15 +1,22 @@
 """Native background scheduling, safe completion and interrupted job recovery."""
 import copy
 import json
+import os
 import sqlite3
 import tempfile
 import time
 from pathlib import Path
 from workflow_authoring import ROOT
-from workflow_invocation import host, publish, finish, row, route
+from workflow_invocation import host as base_host, publish, finish, row, route
 from workflow_scheduling import parallel, pending, answer
 
-BINARY = ROOT / "tests/qualification/ModuleAuthoring/bin/Debug/net11.0/ModuleAuthoring"
+BINARY = Path(os.environ.get("XIN_QUALIFICATION_BINARY", ROOT / "tests/qualification/ModuleAuthoring/bin/Debug/net11.0/ModuleAuthoring"))
+
+
+def host(*args, **kwargs):
+    if os.environ.get("XIN_QUALIFICATION_LOGS") == "exclude":
+        kwargs["args"] = (*kwargs.get("args", ()), "--persistence-probe", "--logs-exclude")
+    return base_host(*args, **kwargs)
 
 
 def operation_graph(kind="Qualification.CooperativeDelay"):

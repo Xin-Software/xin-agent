@@ -35,12 +35,12 @@ public partial class WorkflowBlock : Activity
             await WorkflowCancellation.Request(c, graph, row);
             return;
         }
-        var values = WorkflowValues.Read(c);
+        var values = WorkflowValues.ReadOperational(c);
         try
         {
             if (graph.UsesExplicitScheduling && row.Kind is not ("Race" or "Wait for settlement"))
             {
-                var inputs = Inputs(c, graph, row);
+                var inputs = Inputs(c, graph, row, values);
                 if (inputs.Contributions.Length > 0)
                     db.BlockEvent(run, row.Id, c.Id, "operation.unsuccessful_inputs", new
                     {
@@ -63,7 +63,7 @@ public partial class WorkflowBlock : Activity
             if (c.GetProperty<string>("configuredRow") == null &&
                 (row.InferenceSettings is { Count: > 0 } || row.ToolArguments is { Count: > 0 }))
             {
-                row = typed.Configure(row, values);
+                row = typed.ConfigureOperational(row, values);
                 c.GetRequiredService<Catalog>().Secrets.Reject(JsonSerializer.Serialize(row, WorkflowDesign.Json));
                 c.SetProperty("configuredRow", JsonSerializer.Serialize(row, WorkflowDesign.Json));
             }
@@ -75,10 +75,10 @@ public partial class WorkflowBlock : Activity
                 string value;
                 string? evidence = null;
                 if (row.Value == null) value = WorkflowDesign.Human(row.Kind)
-                    ? typed.Resolve(new ValueBinding("template", JsonSerializer.SerializeToElement(text)), values).GetString()! : text;
+                    ? typed.ResolveValue(new ValueBinding("template", JsonSerializer.SerializeToElement(text)), values).GetString()! : text;
                 else
                 {
-                    var input = typed.Resolve(row.Value, values);
+                    var input = typed.ResolveValue(row.Value, values);
                     typed.Input(row)?.Validate(input, row.Id + ".input");
                     evidence = input.GetRawText();
                     if (row.Kind == "Call workflow" && c.GetRequiredService<Catalog>().TryCallable(row.Tools![0], out var callable))
@@ -98,7 +98,7 @@ public partial class WorkflowBlock : Activity
             if (await Defer(c, row, Input(row.Text))) return;
             if (this is LoopBlock loop)
             {
-                var input = typed!.Resolve(row.Value!, values);
+                var input = typed!.ResolveValue(row.Value!, values);
                 typed.Input(row)!.Validate(input, row.Id + ".input");
                 await loop.Start(c, input);
                 return;
@@ -120,7 +120,7 @@ public partial class WorkflowBlock : Activity
                 // scheduling producer is the first completion, including an
                 // operational case. Race never implicitly recovers a failure.
                 var contribution = typed!.RaceInputs(row).Single(p => p.Row.Id == c.SchedulingActivityId);
-                var operation = WorkflowValues.ReadOperational(c)[TypedWorkflow.PortKey(contribution.Row, contribution.Route.Id)];
+                var operation = WorkflowValues.ReadOperational(c)(TypedWorkflow.PortKey(contribution.Row, contribution.Route.Id)) ?? throw new InvalidDataException("Missing race contribution.");
                 var port = operation is Successful<JsonElement> ? WorkflowOutcome.PortId(row.Id, contribution.Row.Id) : "operational";
                 c.WorkflowExecutionContext.SetProperty("Xin:Race:" + row.Id,
                     JsonSerializer.Serialize(new { visit = c.Id, source = contribution.Row.Id, port }));
@@ -145,13 +145,13 @@ public partial class WorkflowBlock : Activity
             }
             if (row.Kind == "Workflow Input")
             {
-                var admitted = typed.Resolve(new ValueBinding("reference", Source: "input"), values);
+                var admitted = typed.ResolveValue(new ValueBinding("reference", Source: "input"), values);
                 await Follow(c, row, admitted.GetRawText(), ["done"]);
                 return;
             }
             if (row.Kind == "Return")
             {
-                var returned = typed.Resolve(row.Value!, values);
+                var returned = typed.ResolveValue(row.Value!, values);
                 typed.Input(row)!.Validate(returned, row.Id + ".input");
                 EnsureReturnSettled(c);
                 db.VisitInput(c.Id, "input", returned.GetRawText());
@@ -160,7 +160,7 @@ public partial class WorkflowBlock : Activity
             }
             if (row.Kind == "Set variable")
             {
-                var operand = typed.Resolve(row.Value!, values);
+                var operand = typed.ResolveValue(row.Value!, values);
                 db.VisitInput(c.Id, "input", operand.GetRawText());
                 var variable = typed.Variable(row);
                 var assigned = graph.UsesExplicitScheduling && variable.Scope == "run"
@@ -171,8 +171,8 @@ public partial class WorkflowBlock : Activity
             }
             if (row.Kind == "Condition")
             {
-                var left = typed.Resolve(row.Value!, values);
-                var right = row.Right == null ? default : typed.Resolve(row.Right, values);
+                var left = typed.ResolveValue(row.Value!, values);
+                var right = row.Right == null ? default : typed.ResolveValue(row.Right, values);
                 if (row.Right != null) TypedWorkflow.Comparison(typed.SourceSchema(row.Value!.Source!)).Validate(right, row.Id + ".right");
                 db.VisitInput(c.Id, "input", left.GetRawText());
                 if (row.Right != null) db.VisitInput(c.Id, "operand", right.GetRawText());
@@ -191,7 +191,7 @@ public partial class WorkflowBlock : Activity
             }
             if (row.Kind is "Construct Object" or "Construct Array" or "Convert" or "Fallback" or "Format text")
             {
-                var result = typed.Resolve(row.Value!, values);
+                var result = typed.ResolveValue(row.Value!, values);
                 typed.Output(row).Validate(result, row.Id + ".result");
                 await Follow(c, row, result.GetRawText(), ["done"]);
                 return;
@@ -203,7 +203,7 @@ public partial class WorkflowBlock : Activity
             }
             if (this is ITypedModuleActivity native)
             {
-                var input = typed.Resolve(row.Value!, values);
+                var input = typed.ResolveValue(row.Value!, values);
                 typed.Input(row)!.Validate(input, row.Id + ".input");
                 db.VisitInput(c.Id, "input", input.GetRawText());
                 var (value, outcome) = await native.InvokeValue(c, input);
@@ -221,7 +221,7 @@ public partial class WorkflowBlock : Activity
             }
             if (WorkflowDesign.Human(row.Kind))
             {
-                var initial = graph.Start == row.Id && !values.ContainsKey(row.Id);
+                var initial = graph.Start == row.Id && values(row.Id) == null;
                 if (initial && !(row.Kind == "Confirmation" && c.GetRequiredService<IWorkflowInvocations>().IsChild(run)))
                 {
                     await HumanAnswer(c, row, c.GetWorkflowInput<string>("prompt") ?? "");
@@ -358,6 +358,7 @@ public partial class WorkflowBlock : Activity
                 ? !exits.ToHashSet().SetEquals(row.Routes.Where(r => r.Id is not ("failed" or "operational")).Select(r => r.Id))
                 : exits.Length != 1)))
             throw new InvalidDataException("Only Parallel may activate multiple execution outcomes.");
+        JsonElement element;
         {
             if (row.Kind == "Parallel") output = "null";
             else if (row.Kind == "Confirmation") output = exits.Single() == "approve" ? "true" : "false";
@@ -365,12 +366,12 @@ public partial class WorkflowBlock : Activity
                 ?? throw new InvalidDataException("Missing Choice output value.");
             else if ((row.Kind is "Text input" or "Agent" || row.Kind == "Inference" && exits is ["response"]) && row.ResponseSchema == null)
                 output = JsonSerializer.Serialize(output);
-            var element = JsonSerializer.Deserialize<JsonElement>(output);
+            element = JsonSerializer.Deserialize<JsonElement>(output);
             foreach (var exit in exits) typed.Output(row, exit).Validate(element, row.Id + "." + exit);
             catalog.Secrets.Reject(output);
         }
         db.VisitOutput(c.Id, output);
-        WorkflowValues.Output(c, graph, row, exits, output);
+        WorkflowValues.Output(c, graph, row, exits, new Successful<JsonElement>(element));
 
         foreach (
             var route in graph

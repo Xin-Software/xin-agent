@@ -63,7 +63,7 @@ def run(binary):
                                 fields={line.split(':')[0]:line.split(':')[1].strip() for line in Path(f"/proc/{pid}/status").read_text().splitlines() if ':' in line}
                                 memory.append({k:fields.get(k) for k in ("VmRSS","VmHWM")})
                             samples.append(dict(warmup=iteration==0,wallMs=wall,traceSpanMs=(max(stamps)-min(stamps)).total_seconds()*1000,
-                                workflowStateBytes=len(raw.encode()),checkpointBytes=len(snapshot["properties"]["Xin:Values"].encode()),
+                                workflowStateBytes=len(raw.encode()),nativeVariableBytes=sum(len(json.dumps(c["properties"].get("Variables",{})).encode()) for c in snapshot.get("activityExecutionContexts",{}).get("$values",[])),
                                 databaseBytes=sum(p.stat().st_size for p in state.glob("*.db*")),memory=memory))
                         results.append(dict(parallel=parallel,count=count,payloadBytes=size,samples=samples))
     return results
