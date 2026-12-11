@@ -1,12 +1,26 @@
 """Native slot corruption must stop restoration before downstream execution."""
-import copy
 import json
 import sqlite3
 import tempfile
 from pathlib import Path
 from workflow_construction import graph
-from workflow_invocation import host, publish, finish
+from workflow_authoring import ROOT
+from workflow_invocation import host, publish
 from workflow_scheduling import pending, answer
+
+
+def working_state(state, run):
+    """Compare authoritative values/declarations, allowing lifecycle diagnostics to change."""
+    with sqlite3.connect(state/"elsa.db") as db:
+        snapshot=json.loads(db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(run,)).fetchone()[0])
+    return {
+        "legacy": snapshot["properties"].get("Xin:Values"),
+        "owners": [{"id": c["id"], "variables": c["properties"].get("Variables"),
+                    "format": c["properties"].get("Xin:NativeValues"),
+                    "declarations": c.get("dynamicVariables")}
+                   for c in snapshot["activityExecutionContexts"]["$values"]
+                   if "Variables" in c["properties"]]
+    }
 
 
 def corrupt(state, run, mode):
@@ -31,6 +45,7 @@ def exercise(state):
             run=api("run/submit",workflow=design["id"],input={"value":"42"},idempotencyKey=mode)["runId"]
             pending(api,run,1)
         corrupt(state,run,mode)
+        original=working_state(state,run)
         with host(state,False) as api:
             # Admission of an existing interaction must not make malformed state usable.
             questions=api("interaction/list",runId=run)
@@ -45,8 +60,34 @@ def exercise(state):
             else: raise AssertionError((mode,result))
             trace=api("execution/trace",runId=run)
             assert not any(e["type"]=="block.started" and e.get("activityId") in ("format","object","ret") for e in trace),(mode,trace)
+        assert working_state(state,run)==original, (mode,"failed restore overwrote authoritative working state")
     print("Native slot corruption, declaration integrity and incompatible-state rejection passed")
+
+
+def serialization_failure(state):
+    binary=ROOT/"tests/qualification/ModuleAuthoring/bin/Debug/net11.0/ModuleAuthoring"
+    with host(state,False,binary=binary,args=("--fail-native-save",)) as api:
+        design=graph();design["id"]="save-integrity"
+        # Keep the invocation memory alive at a second suspension boundary.
+        design["rows"][5].update(kind="Text input",text="Second question")
+        design["rows"][5].pop("value")
+        publish(api,design)
+        run=api("run/submit",workflow=design["id"],input={"value":"42"},idempotencyKey="save")["runId"]
+        question=pending(api,run,1)[0]
+        original=working_state(state,run)
+        (state/"fail-save").touch()
+        answer(api,question)
+        import time
+        for _ in range(200):
+            result=api("run/get",runId=run)
+            if result["state"] in ("failed","interrupted","uncertain"): break
+            time.sleep(.05)
+        else: raise AssertionError(result)
+        assert (state/"fail-save.observed").exists(), "serialization fault was not exercised"
+    assert working_state(state,run)==original, "failed save overwrote durable values"
+    print("Native serialization failure preserves authoritative persisted state")
 
 
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as state: exercise(Path(state))
+    with tempfile.TemporaryDirectory() as state: serialization_failure(Path(state))
