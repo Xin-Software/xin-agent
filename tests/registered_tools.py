@@ -1,3 +1,4 @@
+from record_queries import records
 """Exercise registered tools through the installed CLI, Elsa, Agent Framework and public RPC."""
 
 import base64
@@ -442,10 +443,9 @@ def exercise(directory, live_model=None, simulator=None):
             observed = execute(rpc("session/start", workflow=both["id"])["sessionId"], "proposal")
             from workflow_invocation import finish
             assert finish(rpc, observed["runId"])["result"]["accepted"] is True
-            trace = rpc("execution/trace", runId=observed["runId"])
-            attempt = next(e["payload"]["attemptId"] for e in trace if e["type"] == "inference.started")
+            attempt = records(rpc, observed["runId"], "models")[0]["id"]
             functions = {part["text"]: part["data"]["parameters"] for part in rpc(
-                "execution/model-prompt", runId=observed["runId"], attemptId=attempt) if part["role"] == "tool definition"}
+                "execution/model-evidence", executionId=observed["runId"], invocationId=attempt, direction="request")["value"] if part["role"] == "tool definition"}
             assert functions.keys() == {child["id"], collection["id"]}
             assert all(set(f["properties"]) == set(f["required"]) == {"description"} for f in functions.values())
             # Restrict this visit to the second wrapper. Only that wrapper binds collection.
@@ -457,14 +457,13 @@ def exercise(directory, live_model=None, simulator=None):
                 pending = [q for q in rpc("interaction/list",runId=rid) if q["state"]=="pending"]
                 if pending: break
                 time.sleep(.05)
-            assert pending, rpc("execution/trace",runId=rid)
+            assert pending, records(rpc, rid, "tools")
             assert pending[0]["authority"]=="operator"
             assert "Review approval in engineering?" in json.dumps(pending[0]), pending[0]
-            child_edge, = rpc("execution/children", runId=rid)
+            child_edge, = records(rpc,rid,"children")
             assert child_edge["binding"] == agent["tools"][1]
-            attempt = next(event["payload"]["attemptId"] for event in rpc("execution/trace", runId=rid)
-                           if event["type"] == "inference.started")
-            declarations = [part for part in rpc("execution/model-prompt", runId=rid, attemptId=attempt)
+            attempt = records(rpc, rid, "models")[0]["id"]
+            declarations = [part for part in rpc("execution/model-evidence", executionId=rid, invocationId=attempt, direction="request")["value"]
                             if part["role"] == "tool definition"]
             declaration, = declarations
             assert declaration["text"] == collection["id"]
@@ -477,19 +476,19 @@ def exercise(directory, live_model=None, simulator=None):
                 receipt=rpc("run/get",runId=rid)
                 if receipt["state"] in ("completed","failed","uncertain"): break
                 time.sleep(.05)
-            assert receipt["result"] == {"accepted":True,"summary":"engineering: approval","findings":[]}, (receipt,rpc("execution/trace",runId=rid))
+            assert receipt["result"] == {"accepted":True,"summary":"engineering: approval","findings":[]}, (receipt,records(rpc, rid, "tools"))
 
-            recovered_edge, = rpc("execution/children", runId=rid)
+            recovered_edge, = records(rpc,rid,"children")
             assert (recovered_edge["child"], recovered_edge["binding"], recovered_edge["key"]) == (
                 child_edge["child"], child_edge["binding"], child_edge["key"])
-            effects = rpc("execution/trace", runId=child_edge["child"])
-            assert sum(e["type"] == "tool.completed" for e in effects) == 1
+            effects = records(rpc, child_edge["child"], "tools")
+            assert sum(e["status"] == "completed" for e in effects) == 1
             spoof = json.loads(json.dumps(multi))
             spoof["id"] = "reject-collection-override"
             next(r for r in spoof["rows"] if r["kind"]=="Agent")["value"] = {"kind":"literal","value":json.dumps({"description":"proposal","collection":"other"})}
             publish_typed(spoof)
             refused = execute(rpc("session/start", workflow=spoof["id"])["sessionId"], "override")
-            assert refused["state"] == "failed" and not rpc("execution/children", runId=refused["runId"])
+            assert refused["state"] == "failed" and not records(rpc,refused["runId"],"children")
             bypass = json.loads(json.dumps(parent))
             bypass["id"] = "approval-optional-off"
             bypass["data"]["variables"][0]["initialValue"] = False
@@ -523,7 +522,7 @@ def exercise(directory, live_model=None, simulator=None):
             assert denied["state"] == "failed" and not rpc(
                 "interaction/list", runId=denied["runId"]
             ), denied
-            assert not any(e["type"]=="tool.started" for e in rpc("execution/trace",runId=denied["runId"]))
+            assert not any(e["dispatched"] for e in records(rpc, denied["runId"], "tools"))
         for name, tool, payload, agent in [
             ("calculation", "calculate_statistics", {"values": [2, 3, 10]}, False),
             ("agent-calculation", "calculate_statistics", {"values": [2, 3, 10]}, True),
@@ -546,11 +545,11 @@ def exercise(directory, live_model=None, simulator=None):
             design["callable"]["input"]["contract"]=input_schema
             publish_typed(design)
             result=execute(rpc("session/start",workflow=name)["sessionId"],json.dumps(payload) if agent else payload)
-            assert result["state"] == "completed", (result, rpc("execution/trace", runId=result["runId"]))
+            assert result["state"] == "completed", (result, records(rpc, result["runId"], "tools"))
             if live_model and agent:
-                trace = rpc("execution/trace", runId=result["runId"])
+                trace = records(rpc, result["runId"], "tools")
                 assert any(
-                    e["type"] == "tool.completed" and e["payload"].get("tool") == tool for e in trace
+                    e["status"] == "completed" and e.get("tool") == tool for e in trace
                 ), trace
                 print(
                     json.dumps(
@@ -599,8 +598,8 @@ def exercise(directory, live_model=None, simulator=None):
                     graph["rows"]=[graph["rows"][0],activity,ret("ret","ports.review.done")]
                 publish_typed(graph)
                 failed=execute(rpc("session/start",workflow=caller)["sessionId"], "invalid result")
-                trace=rpc("execution/trace",runId=failed["runId"])
-                assert any(e["type"]=="tool.failed" for e in trace) and not any(e["type"]=="tool.completed" for e in trace),(caller,trace)
+                trace=records(rpc, failed["runId"], "tools")
+                assert any(e["status"]=="failed" for e in trace) and not any(e["status"]=="completed" for e in trace),(caller,trace)
                 if caller=="typed-direct":
                     assert failed["state"]=="completed" and failed["result"]=="Review failed (tool_output_invalid): The tool returned a value incompatible with its output contract.",failed
         if not live_model:
@@ -656,7 +655,7 @@ def exercise(directory, live_model=None, simulator=None):
                             rid=rpc("run/submit",workflow=model,input={"value":None},idempotencyKey=model)["runId"]
                             result=finish(rpc,rid,"completed" if expected is not None else "failed")
                             assert result["result"]==expected,result
-                            assert not rpc("execution/children",runId=rid)
+                            assert not records(rpc,rid,"children")
                             assert simulator.models[-1]==model
                     if suffix=="object":
                         invalid=json.loads(json.dumps(infer));invalid["id"]="incompatible-inference-port"
@@ -752,11 +751,15 @@ def exercise(directory, live_model=None, simulator=None):
                 "run/submit", workflow=design["id"], input={"value": "Hello"}, idempotencyKey="preview"
             )["runId"]
             stream_request = urllib.request.Request(
-                f"http://127.0.0.1:{port}/v1/runs/{run}/stream",
+                f"http://127.0.0.1:{port}/v1/executions/{run}/changes",
                 headers={"Authorization": "Bearer " + operator},
             )
             with urllib.request.urlopen(stream_request, timeout=12) as response:
-                events = response.read().decode()
+                chunks = []
+                for line in response:
+                    chunks.append(line.decode())
+                    if line.startswith(b"data: ") and json.loads(line[6:]).get("status") == "completed": break
+                events = "".join(chunks)
             final = rpc("run/get", runId=run)
             assert (
                 final["state"] == "completed"
@@ -765,7 +768,7 @@ def exercise(directory, live_model=None, simulator=None):
             ), (final, events[-2000:])
             usage = rpc("usage/get", runId=run)
             assert usage["calls"] == 1 and usage["reportedOutput"] == 2 and usage["unsettled"] == 0, usage
-            assert all(e["type"] != "assistant.preview" for e in rpc("execution/trace", runId=run))
+            assert "assistant.preview" not in json.dumps(records(rpc, run))
             history_row=dict(id="history",title="History",kind="Agent",provider="local",model="fixture",history=True,contextBytes=3200,
                 text="",value=ref("ports.entry.done"),routes=[dict(id="done",label="Done",to="ret")])
             graph=typed_graph("history-check",[history_row,ret("ret","ports.history.done")])
@@ -776,10 +779,11 @@ def exercise(directory, live_model=None, simulator=None):
             for i in range(5):
                 result = execute(session, json.dumps({"message": f"turn-{i} " + "x" * 650}))
                 assert result["state"] == "completed", result
-                for event in rpc("execution/trace", runId=result["runId"]):
-                    if event["type"] == "context.compacted":
+                for occurrence in records(rpc, result["runId"]):
+                    compaction = (occurrence["provenance"] or {}).get("compaction")
+                    if compaction:
                         compacted = True
-                        assert event["payload"]["beforeBytes"] > 3200 >= event["payload"]["afterBytes"]
+                        assert compaction["beforeBytes"] > 3200 >= compaction["afterBytes"]
             final_messages = json.dumps(simulator.messages[-1])
             assert (
                 compacted
@@ -822,12 +826,7 @@ def exercise(directory, live_model=None, simulator=None):
                 if result["state"] not in ("running", "queued", "resuming"):
                     break
                 time.sleep(0.1)
-            trace = []
-            while True:
-                page = rpc("execution/trace", runId=run, afterSequence=trace[-1]["sequence"] if trace else 0)
-                trace.extend(page)
-                if len(page) < 64:
-                    break
+            trace = records(rpc, run, "tools")
             verification = test_tool("verify_workspace", {})
             command = verification["result"]
             assert (
@@ -836,11 +835,11 @@ def exercise(directory, live_model=None, simulator=None):
                 == (ROOT / "examples/tool-platform/fixture/notes.txt").read_bytes()
             ), command
             assert result["state"] == "completed" and any(
-                e["type"] == "tool.completed" and e["payload"].get("tool") == "verify_workspace"
+                e["status"] == "completed" and e.get("tool") == "verify_workspace"
                 for e in trace
             ), (
                 result["state"],
-                [(e["type"], e["payload"].get("tool")) for e in trace if e["type"].startswith("tool.")],
+                [(e["status"], e.get("tool")) for e in trace],
             )
             print(
                 json.dumps(
@@ -852,7 +851,7 @@ def exercise(directory, live_model=None, simulator=None):
                         "reason": result.get("reason"),
                         "durationSeconds": round(time.monotonic() - started, 2),
                         "usage": rpc("usage/get", runId=run),
-                        "calls": [e["payload"].get("tool") for e in trace if e["type"] == "tool.started"],
+                        "calls": [e.get("tool") for e in trace if e["dispatched"]],
                         "fixed": (workspace / "src/report.py").read_text()
                         != (ROOT / "examples/tool-platform/fixture/src/report.py").read_text(),
                     },
@@ -893,8 +892,8 @@ def exercise(directory, live_model=None, simulator=None):
                 "Use workspace_read with path src/report.py, start 1, count 8. Explain the function briefly. Remember my project label: violet-lantern."
             )
             assert any(
-                e["type"] == "tool.completed" and e["payload"].get("tool") == "workspace_read"
-                for e in rpc("execution/trace", runId=answer["runId"])
+                e["status"] == "completed" and e.get("tool") == "workspace_read"
+                for e in records(rpc, answer["runId"], "tools")
             )
             assert (workspace / "src/report.py").read_bytes() == unchanged
             print(
@@ -1004,7 +1003,7 @@ def exercise(directory, live_model=None, simulator=None):
         for tool_name in ("slow_tool", "invalid_output"):
             failure = test_tool(tool_name, {"text": "input"})
             assert failure["state"] == "failed" and any(
-                e["type"] == "tool.failed" for e in rpc("execution/trace", runId=failure["runId"])
+                e["status"] == "failed" for e in records(rpc, failure["runId"], "tools")
             ), failure
         # This principal can select the workspace and the patch tool but lacks its write capability.
         read_only = open_service(url, runner)
@@ -1035,7 +1034,7 @@ def exercise(directory, live_model=None, simulator=None):
             idempotencyKey=cancel_session,
         )["runId"]
         for _ in range(100):
-            if any(e["type"] == "tool.started" for e in rpc("execution/trace", runId=cancel_id)):
+            if any(e["dispatched"] for e in records(rpc, cancel_id, "tools")):
                 break
             time.sleep(0.01)
         rpc("run/cancel", runId=cancel_id)
@@ -1044,7 +1043,7 @@ def exercise(directory, live_model=None, simulator=None):
             if cancelled["state"] == "cancelled":
                 break
             time.sleep(0.03)
-        assert cancelled["state"] == "cancelled", (cancelled, rpc("execution/trace", runId=cancel_id))
+        assert cancelled["state"] == "cancelled", (cancelled, records(rpc, cancel_id, "tools"))
         try:
             test_tool("calculate_statistics", {"values": ["wrong type"]})
             raise AssertionError("Invalid numeric argument was admitted")
@@ -1128,7 +1127,7 @@ def exercise(directory, live_model=None, simulator=None):
             time.sleep(0.05)
         assert (
             approved["state"] == "completed"
-            and json.loads(rpc("execution/children", runId=rid)[0]["output"]).strip() == "2"
+            and json.loads(records(rpc,rid,"children")[0]["output"]).strip() == "2"
         ), approved
         if live_model:
             print(
@@ -1193,8 +1192,8 @@ def exercise(directory, live_model=None, simulator=None):
             rpc("interaction/respond", **response)
             for _ in range(150):
                 if any(
-                    e["type"] == "tool.approved"
-                    for e in rpc("execution/trace", runId=rid)
+                    e["approved"]
+                    for e in records(rpc, rid, "tools")
                 ):
                     break
                 time.sleep(0.02)
@@ -1213,14 +1212,14 @@ def exercise(directory, live_model=None, simulator=None):
                 time.sleep(0.05)
             assert recovered["state"] == "uncertain", (
                 recovered,
-                rpc("execution/trace", runId=rid)[-5:],
+                records(rpc, rid, "tools")[-5:],
             )
             rpc("interaction/respond", **response)
-            events = rpc("execution/trace", runId=rid)
+            events = records(rpc, rid, "tools")
             assert (
-                sum(e["type"] == "tool.approved" for e in events) == 1
-                and sum(e["type"] == "tool.started" for e in events) == 1
-            )
+                sum(e["approved"] for e in events) == 1
+                and len(events) == 1
+            ), events
         waiting = test_tool("approved_count", {"text": "cannot run after expiry"})
         decision = rpc("interaction/list", runId=waiting["runId"])[0]
         with sqlite3.connect(directory / "state/xin.db") as ledger:
@@ -1240,7 +1239,7 @@ def exercise(directory, live_model=None, simulator=None):
             assert "interaction_closed_or_stale" in str(error), error
         else:
             raise AssertionError("Expired approval was accepted")
-        assert not any(e["type"] == "tool.started" for e in rpc("execution/trace", runId=waiting["runId"]))
+        assert not any(e["dispatched"] for e in records(rpc, waiting["runId"], "tools"))
         if live_model:
             assert rpc("session/get", sessionId=inspection_session)["workspaceId"] == "lab"
             answer = conversation("What was my project label? Give just the label.")

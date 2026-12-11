@@ -79,9 +79,9 @@ public partial class WorkflowBlock
         if (c.GetRequiredService<IRunDispatch>().OperationUncertain(run, c.Id)) throw new InvalidOperationException("Uncertain operations cannot propagate normally.");
         var kind = value is OperationalFailure ? "failure" : "cancelled";
         var envelope = JsonSerializer.Serialize(value, WorkflowDesign.Json);
-        db.BlockEvent(run, row.Id, c.Id, "operation." + (produced ? "produced_" : "propagated_") + kind, new { value = JsonSerializer.Deserialize<JsonElement>(envelope) });
+        db.BlockEvent(run, row.Id, c.Id, "operation." + (produced ? "produced_" : "propagated_") + kind, new { value = JsonSerializer.Deserialize<JsonElement>(envelope).GetProperty("payload") });
         c.SetProperty("operationalCase", kind);
-        db.VisitOutput(c.Id, envelope);
+        db.VisitOutput(c.Id, JsonSerializer.Deserialize<JsonElement>(envelope).GetProperty("payload").GetRawText(), "operational", kind);
         if (row.Kind == "Return")
         {
             EnsureReturnSettled(c);

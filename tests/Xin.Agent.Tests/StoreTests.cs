@@ -63,14 +63,14 @@ public sealed class StoreTests : IDisposable
         const string prompt = "\nRead <example> & respond.\n  Keep whitespace.";
         var attempt = store.Accounting.Reserve(run, 50, 15, 100, [new("system", "Use private-key"), new("user", prompt),
             new("tool", "Tool result", JsonSerializer.SerializeToElement(new { result = "key-with-\"-quote" }))]);
-        var parts = JsonSerializer.SerializeToElement(store.ModelPrompt("owner", run, attempt));
+        var parts = JsonSerializer.SerializeToElement(store.ModelEvidence("owner", run, attempt, "request").Value);
         Assert.Equal("Use [redacted]", parts[0].GetProperty("text").GetString());
         Assert.Equal(prompt, parts[1].GetProperty("text").GetString());
         Assert.Equal("[redacted]", parts[2].GetProperty("data").GetProperty("result").GetString());
-        Assert.Throws<ApiError>(() => store.ModelPrompt("other", run, attempt));
-        Assert.Throws<ApiError>(() => store.ModelCalls("other", run));
-        Assert.Throws<ApiError>(() => store.ModelPrompt("owner", Admit("other").RunId, attempt));
-        Assert.DoesNotContain("example", JsonSerializer.Serialize(store.Events("owner", run, 0)));
+        Assert.Throws<ApiError>(() => store.ModelEvidence("other", run, attempt, "request"));
+        Assert.Throws<ApiError>(() => store.ModelInvocations("other", run));
+        Assert.Throws<ApiError>(() => store.ModelEvidence("owner", Admit("other").RunId, attempt, "request"));
+        Assert.DoesNotContain("example", JsonSerializer.Serialize(store.ModelInvocations("owner", run)));
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class StoreTests : IDisposable
         Assert.True(store.Settle(run.RunId, attempt, 12, 3));
         Assert.True(store.Settle(run.RunId, attempt, 12, 3));
         Assert.Throws<InvalidOperationException>(() => store.Settle(run.RunId, attempt, 11, 3));
-        Assert.Single(store.Events("owner", run.RunId, 0), e => e.Type == "inference.completed");
+        Assert.Equal("settled", Assert.Single(store.ModelInvocations("owner", run.RunId).Items).Status);
         Assert.Equal(12, store.GetUsage("owner", run.RunId).ReportedInput);
     }
 
@@ -163,14 +163,14 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
-    public void JournalReportsAnExplicitReplayGapAndPreservesFullTrace()
+    public void RecordPaginationPreservesOccurrencesWithoutEventReplay()
     {
         var id = Admit().RunId;
-        for (var i = 0; i < 140; i++)
-            store.RecordActivity(id, "activity", i.ToString(), "activity.completed");
-        Assert.Equal(14, Assert.Throws<ReplayGap>(() => store.Events("owner", id, 0)).EarliestSequence);
-        Assert.Equal(14, store.Events("owner", id, 13)[0].Sequence);
-        Assert.Equal(1, store.Events("owner", id, 0, replay: false)[0].Sequence);
+        for (var i = 0; i < 140; i++) store.RecordActivity(id, "activity", i.ToString(), "activity.completed");
+        var first = store.Occurrences("owner", id, limit: 100);
+        Assert.Equal(100, first.Items.Count);
+        Assert.Equal(40, store.Occurrences("owner", id, first.NextCursor, 100).Items.Count);
+        Assert.True(store.RecordChange("owner", id).Revision >= 140);
     }
 
     [Fact]
@@ -187,16 +187,16 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
-    public void FailingJournalWriteRollsBackAdmission()
+    public void FailingRecordUpdateRollsBackAdmission()
     {
         using var connection = new SqliteConnection("Data Source=" + Path.Combine(dir.FullName, "store.db"));
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "CREATE TRIGGER journal_fault BEFORE INSERT ON journal BEGIN SELECT RAISE(ABORT,'fault'); END;";
+        command.CommandText = "CREATE TRIGGER record_fault BEFORE UPDATE OF record_revision ON runs BEGIN SELECT RAISE(ABORT,'fault'); END;";
         command.ExecuteNonQuery();
         Assert.Throws<SqliteException>(() => Admit());
         Assert.Empty(store.List("owner"));
-        command.CommandText = "DROP TRIGGER journal_fault";
+        command.CommandText = "DROP TRIGGER record_fault";
         command.ExecuteNonQuery();
         Assert.Equal("queued", Admit().State);
     }
@@ -225,7 +225,7 @@ public sealed class StoreTests : IDisposable
         }
         Assert.InRange(admitted, 1, 255);
         Assert.Equal(first!.RunId, bounded.Prior("owner", "request-0", "request-0")!.RunId);
-        Assert.Single(bounded.Events("owner", first.RunId, 0));
+        Assert.Equal("queued", bounded.Execution("owner", first.RunId).Status);
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public sealed class StoreTests : IDisposable
     }
 
     [Fact]
-    public void TerminalJournalFaultRollsBackCheckpointAndRevision()
+    public void TerminalRecordFaultRollsBackCheckpointAndRevision()
     {
         var session = store.CreateSession("owner", "echo");
         var admitted = store.Admit("owner", new("echo", session.WorkflowVersion!, "hello", "key", session.SessionId, "fp"));
@@ -315,7 +315,7 @@ public sealed class StoreTests : IDisposable
         using var connection = new SqliteConnection("Data Source=" + Path.Combine(dir.FullName, "store.db"));
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "CREATE TRIGGER terminal_fault BEFORE INSERT ON journal WHEN NEW.type='execution.completed' BEGIN SELECT RAISE(ABORT,'fault'); END;";
+        command.CommandText = "CREATE TRIGGER terminal_fault BEFORE UPDATE OF record_revision ON runs WHEN NEW.state='completed' BEGIN SELECT RAISE(ABORT,'fault'); END;";
         command.ExecuteNonQuery();
         Assert.Throws<SqliteException>(() => store.Observe(run, "completed", "hello"));
         Assert.Equal(0, store.Session("owner", session.SessionId).Revision);

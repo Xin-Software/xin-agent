@@ -13,7 +13,7 @@ public sealed partial class RunStore : IWorkflowInvocations
             CREATE TABLE IF NOT EXISTS invocations(
                 child TEXT PRIMARY KEY REFERENCES runs(id), parent TEXT NOT NULL REFERENCES runs(id),
                 root TEXT NOT NULL REFERENCES runs(id),depth INTEGER NOT NULL,visit TEXT NOT NULL,
-                trace_span TEXT,tool INTEGER NOT NULL,bookmark TEXT NOT NULL,call_key TEXT NOT NULL,binding TEXT NOT NULL,contract TEXT NOT NULL,armed INTEGER NOT NULL DEFAULT 0,consumed INTEGER NOT NULL DEFAULT 0,
+                trace_span TEXT,tool INTEGER NOT NULL,bookmark TEXT NOT NULL,call_key TEXT NOT NULL,binding TEXT NOT NULL,contract TEXT NOT NULL,armed INTEGER NOT NULL DEFAULT 0,consumed INTEGER NOT NULL DEFAULT 0,model_attempt TEXT REFERENCES attempts(id),
                 UNIQUE(parent,visit,call_key));
             CREATE INDEX IF NOT EXISTS invocation_root ON invocations(root);
             CREATE TEMP VIEW run_tree AS WITH RECURSIVE tree(ancestor,child) AS (
@@ -168,7 +168,7 @@ public sealed partial class RunStore : IWorkflowInvocations
                     )
                 );
                 writer.Exec(
-                    "INSERT INTO invocations(child,parent,root,depth,visit,call_key,binding,contract,bookmark,tool,trace_span) VALUES($0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+                    "INSERT INTO invocations(child,parent,root,depth,visit,call_key,binding,contract,bookmark,tool,trace_span,model_attempt) VALUES($0,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $9 THEN (SELECT id FROM attempts WHERE run=$1 AND visit=$4 ORDER BY rowid DESC LIMIT 1) END)",
                     child.RunId,
                     parent,
                     root,
@@ -208,9 +208,9 @@ public sealed partial class RunStore : IWorkflowInvocations
                     depth,
                 };
                 if (tools)
-                    journal.Append(parent, "tool.started", edge);
-                journal.Append(parent, "invocation.admitted", edge);
-                journal.Append(child.RunId, "invocation.parent", edge);
+                    writer.Changed(parent);
+                writer.Changed(parent);
+                writer.Changed(child.RunId);
             }
             return ReadInvocations("parent=$0 AND visit=$1 AND bookmark=$2", parent, visit, bookmark);
         });
@@ -235,11 +235,12 @@ public sealed partial class RunStore : IWorkflowInvocations
             (SELECT value FROM block_values WHERE run=child AND name='reply.operation') FROM invocations JOIN runs ON id=child
         """;
 
-    private List<Invocation> ReadInvocations(string where, params object?[] args)
+    private List<Invocation> ReadInvocations(string where, params object?[] args) => ReadInvocationsPage(where, null, args);
+    private List<Invocation> ReadInvocationsPage(string where, int? limit, params object?[] args)
     {
         lock (writer.Sync)
             return writer.Rows(
-                InvocationQuery + " WHERE " + where + " ORDER BY invocations.rowid",
+                InvocationQuery + " WHERE " + where + " ORDER BY invocations.rowid" + (limit.HasValue ? " LIMIT " + limit.Value : ""),
                 r => new Invocation(
                     r.GetString(0),
                     r.GetString(1),
@@ -255,10 +256,17 @@ public sealed partial class RunStore : IWorkflowInvocations
             );
     }
 
-    public List<Invocation> Children(string owner, string parent)
+    public RecordPage<Invocation> ChildInvocations(string owner, string parent, string? after = null, int limit = 50)
     {
-        Get(owner, parent);
-        return ReadInvocations("parent=$0", parent);
+        lock (writer.Sync)
+        {
+            Get(owner, parent);
+            if (limit is < 1 or > 100 || after?.Length > 128) throw new ApiError(422, "invalid_record_page");
+            var cursor = after == null ? 0 : Convert.ToInt64(writer.Scalar("SELECT rowid FROM invocations WHERE parent=$0 AND child=$1", parent, after)
+                ?? throw new ApiError(422, "invalid_record_cursor"));
+            var rows = ReadInvocationsPage("parent=$0 AND invocations.rowid>$1", limit + 1, parent, cursor);
+            return new(rows.Take(limit).ToArray(), rows.Count > limit ? rows[limit - 1].Child : null);
+        }
     }
 
     public bool Waiting(string parent, string visit)
@@ -305,16 +313,7 @@ public sealed partial class RunStore : IWorkflowInvocations
             {
                 if (receipt.State is ("completed" or "failed") && !InvocationPolicyCurrent(receipt.Child))
                     throw new InvalidOperationException("call_authority_changed");
-                journal.Append(
-                    parent,
-                    "invocation.delivered",
-                    new
-                    {
-                        receipt.Child,
-                        receipt.Key,
-                        receipt.State,
-                    }
-                );
+                writer.Changed(parent);
             }
             writer.Exec(
                 "UPDATE invocations SET consumed=1 WHERE parent=$0 AND visit=$1 AND consumed=0",

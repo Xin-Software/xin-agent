@@ -27,19 +27,13 @@ public interface ISessionStore
     void PinOlderSessions();
 }
 
-public interface IExecutionJournal
-{
-    object Inspect(string run, string section);
-    List<JournalEvent> Events(string owner, string id, long after, bool replay = true, string? eventType = null, string? activity = null, TraceFilter? filter = null);
-    Evidence Snapshot(string run);
-}
-
 public sealed record PromptPart(string Role, string Text, System.Text.Json.JsonElement? Data = null);
 
 public interface IResourceAccounting
 {
     ExecutionLimits Limits { get; }
     void SetReason(string run, string reason);
+    void RecordModelResponse(string run, string attempt, IReadOnlyList<PromptPart> response);
     void RecordCompaction(string run, int omittedMessages, int beforeBytes, int afterBytes);
     Usage GetUsage(string owner, string run, bool inclusive = true);
     string Reserve(string run, int inputCap, int outputCap, int? estimatedBytes = null, IReadOnlyList<PromptPart>? prompt = null);
@@ -102,7 +96,7 @@ public interface IBlockState
     string AssignTypedVariable(string run, string visit, WorkflowVariable variable, JsonElement operand, bool add);
     void PutBlockValue(string run, string key, string value);
     void VisitInput(string visit, string field, string value);
-    void VisitOutput(string visit, string output);
+    void VisitOutput(string visit, string output, string port = "result", string resultCase = "success");
     void SetReply(string run, string visit, string? outcome = null);
     void RouteInput(string run, string source, string target, string value, string[]? grants, bool persistValue = true);
     string QuestionAnswer(string visit);

@@ -17,7 +17,7 @@ public sealed partial class RunStore
             throw new InvalidOperationException("artifact_quota");
         if (writer.Exec("INSERT INTO tool_artifacts SELECT id,run,$2,$3,$4,$5 FROM local_calls WHERE id=$0 AND run=$1 AND done=0",
                 call, run, root, now + 86400, text, size) != 1) throw new InvalidOperationException("unknown_tool_call");
-        journal.Append(run, "artifact.created", new { artifact = call, bytes = size });
+        writer.Changed(run);
         return call;
     });
 

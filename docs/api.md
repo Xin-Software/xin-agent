@@ -1,6 +1,6 @@
 # API v1
 
-REST, JSON-RPC and SSE share the same run records, authorization decisions and journal. See [OpenAPI](openapi.json) and the [JSON-RPC envelope schema](rpc.schema.json). Local examples and setup are in [operations](operations.md).
+REST, JSON-RPC and SSE project the same owner-authorized execution records. See [OpenAPI](openapi.json) and the [JSON-RPC envelope schema](rpc.schema.json). Local examples and setup are in [operations](operations.md).
 
 ### JSON-RPC
 
@@ -10,9 +10,15 @@ Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native
 |---|---|---|
 | initialize | {} | Version, feature and capacity information |
 | workflow/manage/{action} | Operator-only management request, described below | Draft, catalog, validation or publication result |
-| execution/model-calls | runId | Ordered attempts for this owned run with block, visit number and prompt availability |
-| execution/model-prompt | runId, attemptId | Ordered request instructions, message parts and tool definitions for one recorded attempt |
-| execution/blocks | runId | Per-visit titles, resolved input and comparison operand where evaluated, and recorded output for an owned run |
+| execution/list | Optional after, limit, workflow, status | Execution page, newest first |
+| execution/detail | executionId | Execution, pinned revision, terminal application outcome, operational case and checkpoint observation |
+| execution/occurrences | executionId, optional after, limit | Occurrence page, oldest first |
+| execution/occurrence | executionId, occurrenceId | Lifecycle, operational behavior, provenance and owner/background phases |
+| execution/value-evidence | executionId, occurrenceId, direction, portId | Availability, logical value, successful contract where defined, operational case |
+| execution/models, execution/tools | executionId, optional after, limit | Model attempts or tool admissions, including callable tools |
+| execution/model-evidence | executionId, invocationId, direction (request/response) | Bounded optional structured messages and evidence availability |
+| execution/tool-evidence | executionId, invocationId | Bounded optional registered-tool result evidence |
+| execution/expire-evidence | executionId | Expire optional evidence for a settled owned execution; rejects active/uncertain state |
 | workflow/list, run/list | {} | Bounded collection |
 | workflow/default | workflow or {} to clear | Saved preference |
 | session/start | Optional workflow | New session or selectionRequired with choices |
@@ -22,22 +28,25 @@ Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native
 | session/get | sessionId | Session workflow and revision |
 | run/submit | input.prompt, idempotencyKey, optional workflow, workflowVersion and sessionId | Persisted run or selectionRequired |
 | run/get, run/cancel | runId | Current run |
-| execution/replay | runId, optional afterSequence | Up to 64 events, oldest first |
-| execution/subscribe | runId, optional afterSequence | Acknowledgment followed by execution/event notifications |
-| execution/unsubscribe | runId | Whether a subscription was removed |
+| execution/subscribe | executionId, optional previews | Acknowledgment followed by current and changed record invalidations |
+| execution/unsubscribe | executionId | Whether a subscription was removed |
 | interaction/list | Optional runId | Current requests, pending first |
 | interaction/get | interactionId | Current decision and revision |
 | interaction/respond | interactionId, expectedRevision, response, idempotencyKey | Persisted decision |
 | resource/list | {} | Available resource metadata |
-| execution/trace, execution/metrics | runId, optional afterSequence on trace | Evidence page or current counters |
+| execution/metrics | runId | Current user-defined metrics |
 | execution/history | workflow, optional limit (1–32) | Owned historical outcomes |
 | execution/annotate | runId, note | Attributed append-only note |
 | usage/get | runId | Calls, reservations, reported tokens and unsettled count |
 | run/input | runId | Unsupported checkpoint error. Use interaction/respond for an offered input gate |
 
-Replay retains a 128-event live window per run. The full journal remains queryable in bounded pages at GET /v1/runs/{id}/trace. Trace queries accept eventType, activityId, workflow, workflowVersion, from, until, resourceId and outcome filters. Use UTC timestamps for the inclusive time range. Outcome matches the event type suffix, such as completed. Resource ID matches resource.resolved events. RPC returns -32009 with earliestSequence when a cursor precedes the window. A live subscriber that falls behind receives execution/gap. A client must fetch status, trace and pending interactions before resubscribing. afterSequence means the last applied durable event. Polling committed rows with the same cursor for replay and live delivery avoids a separate handoff queue. IDs are stable across reconnect. Per-run sequences start at one. There is no inter-run ordering.
+Record pages use opaque keyset cursors: `items` and `nextCursor`. Default limit is 50, maximum 100. Cursors are scoped to the execution and record category. REST equivalents are `/v1/executions`, `/v1/executions/{id}`, and its `/occurrences`, `/occurrences/{occurrence}`, `/models`, `/tools` resources. Evidence is retrieved separately at `/occurrences/{occurrence}/evidence/{direction}/{port}`, `/models/{invocation}/evidence/{direction}`, and `/tools/{invocation}/evidence`. POST `/expire-evidence` is a command, not an inspection query.
 
-A REST caller can use GET /v1/runs/{id}/stream?afterSequence=N for server-sent events. After a disconnect, supply the last applied sequence. The stream closes on a terminal event. User prompts, model reasoning, file contents and credentials are excluded from journal payloads. A run's authorized result endpoint can contain user or model content.
+`execution/changed` carries `{executionId, revision, status}`. Revision advances in the record transaction; it is an invalidation token, not a durable event sequence or a native checkpoint assertion. Every subscription receives current state, including reconnects with no intervening changes. Fetch authoritative records on invalidation. For reconciliation, subscribe first, fetch the current records, then refresh on further invalidations; periodic refresh is safe. No global ordering or exact transient replay is promised.
+
+REST SSE uses GET `/v1/executions/{id}/changes` with `records` and optional `preview` events. It remains open until disconnected. `execution/preview` carries `{executionId, kind, text, provisional:true}`; previews are bounded, non-durable and not used for correctness. The old journal, trace, replay and sequence-cursor endpoints are removed.
+
+Evidence availability is one of available, notCaptured, redacted, truncated, expired or unavailable. Missing evidence does not imply missing execution. Requests and responses are independently bounded to 64 KiB; oversized evidence is marked truncated without malformed partial JSON. Working values and mandatory receipts are unaffected. An evidence reference confers no authority. Record completion, native checkpoint observation and settled side effects are distinct facts.
 
 ### Workflows and authorities
 
@@ -121,13 +130,13 @@ Servers advertising `per-tool-workflow-bindings` support per-revision argument o
 
 ## Callable workflow runs
 
-RPC `execution/children` takes `runId`. REST provides `GET /v1/runs/{id}/children`. Both return immediate invocation edges in admission order, including parent, root, child, visit, key, binding, state and output. Use the child run ID with the existing inspection and cancellation operations. The run-scoped interaction list includes descendant requests. Usage includes the subtree by default. Set RPC `inclusive` or the REST usage query parameter `inclusive` to false for direct usage. See the [callable workflow guide](workflow-invocation.md).
+RPC `execution/children` takes `executionId` and optional `after`/`limit`. REST provides `GET /v1/executions/{id}/children`. Both return bounded `items`/`nextCursor` pages of immediate invocation edges in admission order, including parent, root, child, visit, key, binding, state and output. Use the child run ID with the existing inspection and cancellation operations. The run-scoped interaction list includes descendant requests. Usage includes the subtree by default. Set RPC `inclusive` or the REST usage query parameter `inclusive` to false for direct usage. See the [callable workflow guide](workflow-invocation.md).
 
 Named connections appear as granted `provider` resources. `models/list` takes a `provider` connection name. REST provides `GET /v1/models/{provider}?refresh=true` for explicit refresh. Both return the connection name, status and model list. A successful empty list or incomplete capability metadata permits manual model entry.
 
 When `initialize.features` contains `execution-topology`, call `execution/topology` with an owned `runId` to inspect the pinned revision's entry, activities and named route destinations. The result contains `workflowVersion` and `design`. Native definitions without an authoring projection return a null design. This read operation omits activity configuration, prompts, route values and resource grants.
 
-Servers advertising `model-prompts` persist model request content atomically with the attempt reservation. Each part has a role, text, and optional structured data. Known credentials are redacted. Transport headers, opaque provider metadata and hidden reasoning are excluded. Old attempts have no prompt snapshot. Content is available through owner-scoped inspection, separate from replay, streaming and telemetry.
+Servers advertising `model-evidence` expose separate bounded request and response evidence associated with mandatory attempts. Known credentials are redacted before storage. Transport headers, opaque provider metadata and hidden reasoning are excluded. Disabling or expiring evidence does not affect attempt correlation, accounting or conversation state.
 
 
 ### Registered tools and workspaces
@@ -136,10 +145,10 @@ Negotiate registered-tools, session-workspaces and tool-artifacts independently.
 
 session/start accepts optional workspaceId, an authorised resource identifier. The session records that selection and its revision. The operator-only workflow/manage/tool-test-session takes tool and optional workspaceId and returns a pinned session. Submit the tool argument object as the JSON text of input.prompt using ordinary run/submit with a fresh idempotency key. The same action is available at POST /v1/workflows/manage/tool-test-session. Tool tests can produce real side effects.
 
-execution/artifacts takes runId. execution/artifact takes runId, artifactId and an optional zero-based character offset; each page contains up to 4,096 characters. Both enforce run ownership. Use execution/subscribe and execution/replay to observe tool proposals, starts, approvals, evidence, failures, artefact creation and context compaction.
+execution/artifacts takes runId. execution/artifact takes runId, artifactId and an optional zero-based character offset; each page contains up to 4,096 characters. Both enforce run ownership. Use execution/subscribe to invalidate inspection views; query occurrences, tools, model invocations, interactions and artefacts directly.
 
 
-With assistant-previews negotiated, execution/subscribe accepts previews=true. Transient execution/preview notifications carry runId, type (assistant.preview or process.preview) and text. The HTTP execution stream emits the same payload as a preview event without an SSE id. Replace the preceding preview and keep the journal cursor unchanged. Consumers must use the terminal snapshot for the authoritative result.
+With assistant-previews negotiated, execution/subscribe accepts previews=true. Transient execution/preview notifications carry executionId, kind (assistant.preview or process.preview), text and provisional=true. The HTTP execution stream emits the same payload as a preview event without an SSE id. Replace the preceding preview and do not treat previews as record revisions. Consumers must use the terminal snapshot for the authoritative result.
 
 ### Operator tool registration
 

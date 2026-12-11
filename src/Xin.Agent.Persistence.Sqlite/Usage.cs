@@ -2,23 +2,49 @@ using System.Text.Json;
 using Xin.Agent.Core;
 namespace Xin.Agent.Persistence.Sqlite;
 
-internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal journal, ExecutionLimits limits, Func<string, bool> policyCurrent, Catalog catalog, bool captureEvidence) : IResourceAccounting
+internal sealed class SqliteAccounting(SqliteWriteContext writer, ExecutionLimits limits, Func<string, bool> policyCurrent, Catalog catalog, bool captureEvidence) : IResourceAccounting
 {
     public ExecutionLimits Limits { get; } = limits;
     public void SetReason(string run, string reason) => writer.Write(() => writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,$1)", run, reason));
 
     public void RecordCompaction(string run, int omittedMessages, int beforeBytes, int afterBytes) => writer.Write(() =>
     {
-        journal.Append(run, "context.compacted", new { omittedMessages, beforeBytes, afterBytes });
+        var occurrence = catalog.CurrentBlock.Value;
+        if (occurrence?.Run == run)
+            writer.Exec("""
+                UPDATE activity_occurrences SET provenance=json_set(COALESCE(provenance,'{}'),'$.compaction',json($2))
+                WHERE run=$0 AND visit=$1
+                """, run, occurrence.Value.Visit, JsonSerializer.Serialize(new { omittedMessages, beforeBytes, afterBytes }));
+        writer.Changed(run);
         return 0;
     });
+
+    public void RecordModelResponse(string run, string attempt, IReadOnlyList<PromptPart> response) => writer.Write(() =>
+    {
+        if (writer.Scalar("SELECT 1 FROM attempts WHERE run=$0 AND id=$1", run, attempt) == null)
+            throw new InvalidOperationException("unknown_attempt");
+        CaptureModelEvidence(attempt, "response", response);
+        writer.Changed(run);
+        return 0;
+    });
+
+    private void CaptureModelEvidence(string attempt, string direction, IReadOnlyList<PromptPart>? parts)
+    {
+        var original = captureEvidence && parts != null ? JsonSerializer.SerializeToElement(parts, JsonSerializerOptions.Web) : (JsonElement?)null;
+        var body = original is { } value ? JsonSerializer.Serialize(catalog.Secrets.Redact(value), JsonSerializerOptions.Web) : null;
+        var availability = !captureEvidence ? "notCaptured" : body == null ? "unavailable"
+            : System.Text.Encoding.UTF8.GetByteCount(body) > 65536 ? "truncated"
+            : body == original!.Value.GetRawText() ? "available" : "redacted";
+        if (availability == "truncated") body = null;
+        writer.Exec("INSERT INTO model_evidence VALUES($0,$1,$2,$3) ON CONFLICT(attempt,direction) DO NOTHING", attempt, direction, availability, body);
+    }
 
     internal void InitializeUsage() => writer.Write(() => writer.Exec("""
         CREATE TABLE IF NOT EXISTS usage_detail(attempt TEXT PRIMARY KEY,cached INTEGER,reasoning INTEGER);
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id),
           input_cap INTEGER NOT NULL, output_cap INTEGER NOT NULL, input INTEGER, output INTEGER, state TEXT NOT NULL,block TEXT,visit TEXT,started TEXT NOT NULL,settled TEXT,
           provider TEXT,model TEXT,duration REAL,finish TEXT);
-        CREATE TABLE IF NOT EXISTS model_prompts(attempt TEXT PRIMARY KEY REFERENCES attempts(id),block TEXT,visit TEXT,parts TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS model_evidence(attempt TEXT NOT NULL REFERENCES attempts(id),direction TEXT NOT NULL,availability TEXT NOT NULL,parts TEXT,PRIMARY KEY(attempt,direction));
         CREATE INDEX IF NOT EXISTS run_attempts ON attempts(run);
         """));
 
@@ -76,18 +102,8 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         string? Setting(string key) => configuration is { } value && value.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
         writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved',$4,$5,$6,NULL,$7,$8,NULL,NULL)", id, run, inputCap, outputCap,
             block?.Run == run ? block?.Block : null, visit, DateTimeOffset.UtcNow.ToString("O"), Setting("provider"), Setting("model"));
-        if (captureEvidence && prompt != null)
-        {
-            var parts = prompt.Select(p => new
-            {
-                role = catalog.Secrets.Redact(p.Role),
-                text = catalog.Secrets.Redact(p.Text),
-                data = p.Data is { } data ? catalog.Secrets.Redact(data) : null
-            });
-            writer.Exec("INSERT INTO model_prompts VALUES($0,$1,$2,$3)", id, block?.Run == run ? block?.Block : null,
-                block?.Run == run ? block?.Visit : null, JsonSerializer.Serialize(parts, JsonSerializerOptions.Web));
-        }
-        journal.Append(run, "inference.started", new { attemptId = id, inputCap, outputCap, estimatedBytes });
+        CaptureModelEvidence(id, "request", prompt);
+        writer.Changed(run);
         return id;
     });
 
@@ -114,40 +130,24 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
             writer.Exec("UPDATE attempts SET state='uncertain',input=$2,output=$3 WHERE run=$0 AND id=$1 AND state='reserved'", run, attempt, input, output);
         writer.Exec("UPDATE attempts SET settled=$2,duration=$3,finish=$4 WHERE run=$0 AND id=$1", run, attempt,
             settled ? DateTimeOffset.UtcNow.ToString("O") : null, elapsedMs, finish == null ? null : catalog.Secrets.Redact(finish));
-        journal.Append(run, settled ? "inference.completed" : "inference.uncertain", new { attemptId = attempt, input, output, cached, reasoning, elapsedMs, finish });
+        writer.Changed(run);
         return settled;
     });
 }
 
 public sealed partial class RunStore
 {
-    public object ModelCalls(string owner, string run)
+    public ModelValueEvidence ModelEvidence(string owner, string run, string attempt, string direction)
     {
+        if (direction is not ("request" or "response")) throw new ApiError(422, "invalid_evidence_reference");
         lock (writer.Sync)
         {
             Get(owner, run);
-            return writer.Rows("""
-                SELECT a.id,a.block,v.title,v.number,p.attempt FROM attempts a
-                LEFT JOIN model_prompts p ON p.attempt=a.id LEFT JOIN activity_occurrences v ON v.visit=a.visit
-                WHERE a.run=$0 ORDER BY a.rowid
-                """, r => new
-            {
-                attempt = r.GetString(0),
-                block = r.IsDBNull(2) ? (r.IsDBNull(1) ? null : r.GetString(1)) : r.GetString(2),
-                visit = r.IsDBNull(3) ? (int?)null : r.GetInt32(3),
-                recorded = !r.IsDBNull(4)
-            }, run);
-        }
-    }
-
-    public object ModelPrompt(string owner, string run, string attempt)
-    {
-        lock (writer.Sync)
-        {
-            Get(owner, run);
-            var parts = writer.Scalar("SELECT parts FROM model_prompts JOIN attempts ON id=attempt WHERE run=$0 AND attempt=$1", run, attempt) as string
-                ?? throw new ApiError(404, "prompt_unavailable");
-            return JsonSerializer.Deserialize<JsonElement>(parts);
+            if (writer.Scalar("SELECT 1 FROM attempts WHERE run=$0 AND id=$1", run, attempt) == null)
+                throw new ApiError(404, "unknown_model_invocation");
+            return writer.Rows("SELECT availability,parts FROM model_evidence WHERE attempt=$0 AND direction=$1",
+                r => new ModelValueEvidence(attempt, direction, r.GetString(0), r.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(r.GetString(1))),
+                attempt, direction).SingleOrDefault() ?? new(attempt, direction, "unavailable", null);
         }
     }
 

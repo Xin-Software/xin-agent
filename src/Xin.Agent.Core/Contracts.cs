@@ -34,12 +34,7 @@ public sealed record Decision(string InteractionId, string RunId, long Revision,
     public DecisionOption[]? OptionDescriptors { get; init; }
     public string[] Options => Choices ?? Kind switch { "confirm" or "live-agent" => ["approve", "reject"], "choice" => ["draft", "review"], _ => [] };
 }
-public sealed record JournalEvent(string EventId, string RunId, long Sequence, string OccurredAt, string Type, string? ActivityId, string? OccurrenceId, JsonElement Payload)
-{
-    public int SchemaVersion => 1;
-    public string TraceId { get; init; } = RunId;
-    public string Durability => "durable";
-}
+
 
 public static class Fields
 {

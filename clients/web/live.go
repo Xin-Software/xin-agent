@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -23,12 +22,12 @@ func (a *app) editorRPC(w http.ResponseWriter, r *http.Request) {
 	op := r.PathValue("action")
 	m := "workflow/manage/" + op
 	switch op {
-	case "trace":
-		m = "execution/trace"
+	case "occurrences":
+		m = "execution/occurrences"
 	case "topology":
 		m = "execution/topology"
 		if !slices.Contains(s.Caps.Features, "execution-topology") {
-			http.Error(w, "This server provides the journal and visits but does not advertise pinned topology.", 409)
+			http.Error(w, "This server does not advertise pinned execution topology.", 409)
 			return
 		}
 	case "models":
@@ -82,8 +81,7 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Close an unused execution tab", 429)
 		return
 	}
-	cursor, _ := strconv.ParseInt(r.Header.Get("Last-Event-ID"), 10, 64)
-	cursor = max(0, cursor)
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	ctl := http.NewResponseController(w)
 	send := func(event string, seq int64) error {
@@ -93,11 +91,11 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 		}
 		return ctl.Flush()
 	}
-	// EventSource reconnects using the last delivered cursor. Only invalidations
+	// Reconnection always reconciles current records. Only invalidations
 	// and explicitly public response previews cross this boundary.
-	err := c.Follow(ctx, id, cursor, func(event protocol.Event) error {
-		if event.Type == "assistant.preview" || event.Type == "process.preview" {
-			data, err := json.Marshal(map[string]string{"text": event.Text, "kind": event.Type})
+	err := c.Follow(ctx, id, func(event protocol.Event) error {
+		if event.Kind == "assistant.preview" || event.Kind == "process.preview" {
+			data, err := json.Marshal(map[string]string{"text": event.Text, "kind": event.Kind})
 			if err != nil {
 				return err
 			}
@@ -107,13 +105,13 @@ func (a *app) events(w http.ResponseWriter, r *http.Request) {
 			}
 			return ctl.Flush()
 		}
-		cursor = event.Sequence
+		revision := event.Revision
 		if event.Terminal() {
-			return send("terminal", cursor)
+			return send("terminal", revision)
 		}
-		return send("snapshot", cursor)
+		return send("snapshot", revision)
 	})
 	if err != nil && ctx.Err() == nil {
-		send("reconnect", cursor)
+		send("reconnect", 0)
 	}
 }

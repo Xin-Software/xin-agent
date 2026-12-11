@@ -1098,253 +1098,6 @@
         }
       }
     },
-    "/v1/runs/{id}/events": {
-      "get": {
-        "summary": "events",
-        "responses": {
-          "200": {
-            "description": "events",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Event"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Authorization, validation, conflict or capacity error"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          },
-          {
-            "name": "afterSequence",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "in": "query"
-          },
-          {
-            "name": "eventType",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "activityId",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "workflow",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "workflowVersion",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "until",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "resourceId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "outcome",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          }
-        ]
-      }
-    },
-    "/v1/runs/{id}/trace": {
-      "get": {
-        "summary": "trace",
-        "responses": {
-          "200": {
-            "description": "trace",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Event"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Authorization, validation, conflict or capacity error"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          },
-          {
-            "name": "afterSequence",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "in": "query"
-          },
-          {
-            "name": "eventType",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "activityId",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "workflow",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "workflowVersion",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "until",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "resourceId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "outcome",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          }
-        ]
-      }
-    },
-    "/v1/runs/{id}/stream": {
-      "get": {
-        "summary": "stream",
-        "responses": {
-          "200": {
-            "description": "stream",
-            "content": {
-              "text/event-stream": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Authorization, validation, conflict or capacity error"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          },
-          {
-            "name": "afterSequence",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "in": "query"
-          }
-        ]
-      }
-    },
     "/v1/runs/{id}/usage": {
       "get": {
         "summary": "Read usage",
@@ -2126,6 +1879,422 @@
             }
           }
         ]
+      }
+    },
+    "/v1/executions": {
+      "get": {
+        "summary": "List owned executions",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}": {
+      "get": {
+        "summary": "Execution detail",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/occurrences": {
+      "get": {
+        "summary": "List activity occurrences",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/occurrences/{occurrence}": {
+      "get": {
+        "summary": "Activity occurrence detail",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "occurrence",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/models": {
+      "get": {
+        "summary": "List model invocations",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/tools": {
+      "get": {
+        "summary": "List tool invocations",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/occurrences/{occurrence}/evidence/{direction}/{port}": {
+      "get": {
+        "summary": "Logical value evidence",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "occurrence",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "port",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/models/{invocation}/evidence/{direction}": {
+      "get": {
+        "summary": "Model request or response evidence",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invocation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/tools/{invocation}/evidence": {
+      "get": {
+        "summary": "Tool result evidence",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invocation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/changes": {
+      "get": {
+        "summary": "Current and changed execution-record SSE invalidations",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/expire-evidence": {
+      "post": {
+        "summary": "Expire optional evidence for a settled owned execution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evidence expired"
+          },
+          "409": {
+            "description": "Active, recoverable or uncertain execution protected"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/children": {
+      "get": {
+        "summary": "Page immediate child invocation records",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-authorized invocation items and nextCursor"
+          }
+        }
       }
     }
   }

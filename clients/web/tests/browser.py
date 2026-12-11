@@ -410,7 +410,7 @@ def main():
             )
         else:
             expect(page.locator(".drawflow-node")).to_have_count(6)
-            expect(page.locator(".activity-state").first).to_contain_text("Completed")
+            expect(page.locator(".activity-state").first).to_contain_text("completed")
         if args.screenshots:
             page.evaluate("window.scrollTo(0, 0)")
             page.screenshot(path=args.screenshots / "execution.png", animations="disabled")
@@ -886,10 +886,12 @@ def main():
         expect(page.locator(".markdown")).to_contain_text("Recorded reply", timeout=15000)
         page.get_by_role("link", name="Execution details", exact=False).last.click()
         if not (args.without_topology or args.without_model_prompts):
-            page.get_by_role("link", name="View prompt").last.click()
-            expect(page.locator("#model-prompt pre").last).to_have_text("Hello")
+            page.get_by_role("link", name="Inspect messages").last.click()
+            expect(page.locator("#model-prompt")).to_contain_text("Hello")
+            expect(page.locator("#model-prompt")).to_contain_text("Recorded reply")
             page.locator("details[data-block]").last.locator("summary").click()
-            expect(page.locator("details[data-block]").last).to_contain_text("Resolved input")
+            page.locator("details[data-block]").last.get_by_role("link", name="Inspect value evidence").click()
+            expect(page.locator("#value-evidence")).to_contain_text("available")
         proc.terminate()
         proc.wait(timeout=15)
         proc = launch(

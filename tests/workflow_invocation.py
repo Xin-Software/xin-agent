@@ -1,3 +1,4 @@
+from record_queries import records
 # /// script
 # dependencies = ["websocket-client==1.9.0"]
 # ///
@@ -119,13 +120,13 @@ def waiting(api, rid):
             "uncertain",
             "completed",
             "interrupted",
-        ), (current, api("execution/trace", runId=rid))
+        ), (current, records(api,rid))
         time.sleep(0.05)
     raise AssertionError(
         (
             "missing prompt",
             api("run/get", runId=rid),
-            api("execution/children", runId=rid),
+            records(api,rid,"children"),
         )
     )
 
@@ -142,7 +143,7 @@ def finish(api, rid, state="completed"):
         ):
             assert current["state"] == state, (
                 current,
-                api("execution/trace", runId=rid),
+                records(api,rid),
             )
             return current
         time.sleep(0.05)
@@ -202,7 +203,7 @@ def exercise(directory, kind, *, crash=False, typed=False):
             idempotencyKey="first",
         )["runId"]
         prompt = waiting(api, rid)
-        (child,) = api("execution/children", runId=rid)
+        (child,) = records(api,rid,"children")
         assert child["child"] == prompt["runId"] and child["root"] == rid
         assert (
             child["state"] == "suspended"
@@ -244,16 +245,16 @@ def exercise(directory, kind, *, crash=False, typed=False):
             recovered = finish(api, rid, "uncertain")
             assert recovered.get("result") is None
             assert api("run/submit", workflow="parent", input={"value": "Question"}, idempotencyKey="first")["runId"] == rid
-            (receipt,) = api("execution/children", runId=rid)
+            (receipt,) = records(api,rid,"children")
             assert receipt["state"] == "completed" and json.loads(receipt["output"]) == "Approved"
             with sqlite3.connect(directory / "xin.db") as db:
-                assert db.execute("SELECT count(*) FROM journal WHERE run=? AND type='invocation.delivered'", (rid,)).fetchone() == (1,)
+                assert db.execute("SELECT consumed FROM invocations WHERE parent=?", (rid,)).fetchall() == [(1,)]
                 assert db.execute("PRAGMA foreign_key_check").fetchall() == []
         return
     with host(directory, ai) as api:
         if typed:
             assert finish(api, interrupted, "uncertain").get("result") is None
-            edge, = api("execution/children", runId=interrupted)
+            edge, = records(api,interrupted,"children")
             assert edge["child"] == interrupted_child and edge["state"] == "interrupted"
         assert waiting(api, rid)["interactionId"] == prompt["interactionId"]
         api(
@@ -269,10 +270,8 @@ def exercise(directory, kind, *, crash=False, typed=False):
             api("usage/get", runId=rid)["calls"]
             == {"Call workflow": 0, "Inference": 1, "Agent": 2}[kind]
         )
-        (child,) = api("execution/children", runId=rid)
-        assert all(
-            e["traceId"] == rid for e in api("execution/trace", runId=child["child"])
-        )
+        (child,) = records(api,rid,"children")
+        assert api("execution/detail", executionId=child["child"])["parentExecutionId"] == rid
         assert json.loads(child["output"]) == "Approved" and child["state"] == "completed"
         with sqlite3.connect(directory / "elsa.db") as db:
             assert db.execute("SELECT Id FROM WorkflowInstances WHERE ParentWorkflowInstanceId=?", (rid,)).fetchall() == [(child["child"],)]
@@ -285,7 +284,7 @@ def exercise(directory, kind, *, crash=False, typed=False):
         waiting(api, other)
         api("run/cancel", runId=other)
         finish(api, other, "cancelled")
-        (descendant,) = api("execution/children", runId=other)
+        (descendant,) = records(api,other,"children")
         finish(api, descendant["child"], "cancelled")
         if kind == "Call workflow" or typed:
             revoked = api(
@@ -330,7 +329,7 @@ def agent_failures(directory):
             publish(api,graph)
             run=api("run/submit",workflow=graph["id"],input={"value":"invalid"},idempotencyKey=kind)["runId"]
             result=finish(api,run,"completed" if kind=="Agent" else "failed")
-            receipt,=api("execution/children",runId=run)
+            receipt,=records(api,run,"children")
             assert receipt["state"]=="failed",receipt
             assert api("usage/get",runId=run)["calls"]==(2 if kind=="Agent" else 1)
             if kind=="Agent":assert "conversion_invalid" in result["result"],result
@@ -368,9 +367,9 @@ def parallel_and_faults(directory):
             if len(prompts) == 2:
                 break
             time.sleep(0.05)
-        assert len(prompts) == 2, api("execution/children", runId=rid)
-        (pair,) = api("execution/children", runId=rid)
-        branches = api("execution/children", runId=pair["child"])
+        assert len(prompts) == 2, records(api,rid,"children")
+        (pair,) = records(api,rid,"children")
+        branches = records(api,pair["child"],"children")
         assert {edge["child"] for edge in branches} == {q["runId"] for q in prompts}
         assert all(edge["root"] == rid and edge["parent"] == pair["child"] for edge in branches)
     with host(directory, False) as api:
@@ -406,7 +405,7 @@ def parallel_and_faults(directory):
             idempotencyKey="denied",
         )["runId"]
         finish(api, denied, "failed")
-        assert not api("execution/children", runId=denied)
+        assert not records(api,denied,"children")
         # Independent SQLite failure after Elsa persists the wait and before admission is armed.
         with sqlite3.connect(directory / "xin.db") as db:
             db.execute(
@@ -419,7 +418,7 @@ def parallel_and_faults(directory):
             idempotencyKey="rollback",
         )["runId"]
         finish(api, lost, "uncertain")
-        children = api("execution/children", runId=lost)
+        children = records(api,lost,"children")
         assert len(children) == 2 and all(c["state"] == "cancelled" for c in children)
         with sqlite3.connect(directory / "xin.db") as db:
             db.execute("DROP TRIGGER stop_dispatch")
@@ -433,7 +432,7 @@ def parallel_and_faults(directory):
             )["runId"]
             == lost
         )
-        assert len(api("execution/children", runId=lost)) == 2
+        assert len(records(api,lost,"children")) == 2
 
 
 if __name__ == "__main__":

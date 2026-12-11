@@ -40,11 +40,7 @@ public sealed partial class RunStore
                 """, run, ownerOccurrence, now, "$." + phase,
                 System.Text.Json.JsonSerializer.Serialize(new { status, observedAt = now, durationMs }));
         }
-        var count = writer.Exec("""
-            INSERT INTO journal(run,seq,occurred,type,activity,occurrence)
-            SELECT $0,COALESCE(MAX(seq),0)+1,$1,$2,$3,$4 FROM journal WHERE run=$0
-            """, run, Now(), type, activity, occurrence);
-        if (durationMs.HasValue) journal.Payload(run, new { durationMs });
-        return count;
+        writer.Changed(run);
+        return 0;
     });
 }

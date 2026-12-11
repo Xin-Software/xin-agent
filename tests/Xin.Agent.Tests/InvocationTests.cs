@@ -88,7 +88,7 @@ public sealed class InvocationTests : IDisposable
                 [batch[0], new("other", "unknown", "")]
             )
         );
-        Assert.Empty(store.Children("owner", parent.RunId));
+        Assert.Empty(store.ChildInvocations("owner", parent.RunId).Items);
         store.BeginCalls(parent.RunId, "visit", "bookmark", batch, true);
         store.BeginCalls(parent.RunId, "visit", "bookmark", batch, true);
         Assert.Null(store.Next());
@@ -102,7 +102,7 @@ public sealed class InvocationTests : IDisposable
                 [new("a", target.Binding, "\"different\"")]
             )
         );
-        Assert.Throws<ApiError>(() => store.Children("other", parent.RunId));
+        Assert.Throws<ApiError>(() => store.ChildInvocations("other", parent.RunId).Items);
         store.WaitQuestions(parent, ["visit"]);
         var first = store.Next()!.Value.Run;
         var second = store.Next()!.Value.Run;
@@ -130,7 +130,7 @@ public sealed class InvocationTests : IDisposable
         Assert.False(store.MatchesBookmark(parent.RunId, "visit", "bookmark"));
         Assert.True(store.MatchesBookmark(parent.RunId, "another-visit", "human"));
         Assert.False(store.Waiting(parent.RunId, "visit"));
-        Assert.Equal(2, store.Events("owner", parent.RunId, 0, eventType: "tool.completed").Count);
+        Assert.Equal(2, store.ChildInvocations("owner", parent.RunId).Items.Count);
     }
 
     [Theory]
@@ -176,7 +176,7 @@ public sealed class InvocationTests : IDisposable
                 [new("direct", target.Binding, "\"input\"")]
             )
         );
-        Assert.Empty(store.Children("owner", current.RunId));
+        Assert.Empty(store.ChildInvocations("owner", current.RunId).Items);
         store.Cancel("owner", parent.RunId);
         Assert.Equal("cancelling", store.Get("owner", current.RunId).State);
         Assert.Throws<InvalidOperationException>(() =>

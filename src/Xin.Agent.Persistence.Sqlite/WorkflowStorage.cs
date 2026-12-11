@@ -23,7 +23,7 @@ public sealed partial class RunStore
                 started TEXT NOT NULL,updated TEXT NOT NULL,completed TEXT,duration REAL NOT NULL DEFAULT 0,
                 activations INTEGER NOT NULL DEFAULT 0,provenance TEXT,binding TEXT,phases TEXT NOT NULL DEFAULT '{}');
             CREATE TABLE IF NOT EXISTS occurrence_evidence(visit TEXT REFERENCES activity_occurrences(visit),direction TEXT,port TEXT,
-                availability TEXT NOT NULL,value TEXT,PRIMARY KEY(visit,direction,port));
+                availability TEXT NOT NULL,value TEXT,result_case TEXT NOT NULL,PRIMARY KEY(visit,direction,port));
             CREATE TABLE IF NOT EXISTS block_values(run TEXT REFERENCES runs(id),name TEXT,value TEXT,PRIMARY KEY(run,name));
             """
         );
@@ -63,23 +63,28 @@ public sealed partial class RunStore
                 row.Title,
                 Now()
             );
+            writer.Changed(run);
             return Convert.ToInt32(writer.Scalar("SELECT number FROM activity_occurrences WHERE visit=$0", visit));
         });
 
     public void VisitInput(string visit, string field, string value) => CaptureValue(visit, "input", field, value);
 
-    public void VisitOutput(string visit, string output) => CaptureValue(visit, "output", "result", output);
+    public void VisitOutput(string visit, string output, string port = "result", string resultCase = "success") => CaptureValue(visit, "output", port, output, resultCase);
 
-    private void CaptureValue(string visit, string direction, string port, string value) => writer.Write(() =>
+    private void CaptureValue(string visit, string direction, string port, string value, string resultCase = "success") => writer.Write(() =>
     {
-        var redacted = captureEvidence ? Catalog.Secrets.Redact(value) : null;
+        if (writer.Scalar("SELECT run FROM activity_occurrences WHERE visit=$0", visit) is string run) writer.Changed(run);
+        // Redact decoded strings, including escaped credentials, before durable storage.
+        var logical = JsonSerializer.Deserialize<JsonElement>(value);
+        var canonical = JsonSerializer.Serialize(logical, JsonSerializerOptions.Web);
+        var redacted = captureEvidence ? JsonSerializer.Serialize(Catalog.Secrets.Redact(logical), JsonSerializerOptions.Web) : null;
         var truncated = redacted != null && System.Text.Encoding.UTF8.GetByteCount(redacted) > 65536;
         var retained = truncated ? null : redacted;
-        var availability = !captureEvidence ? "notCaptured" : truncated ? "truncated" : retained == value ? "available" : "redacted";
+        var availability = !captureEvidence ? "notCaptured" : truncated ? "truncated" : retained == canonical ? "available" : "redacted";
         return writer.Exec("""
-            INSERT INTO occurrence_evidence VALUES($0,$1,$2,$3,$4)
-            ON CONFLICT(visit,direction,port) DO UPDATE SET availability=excluded.availability,value=excluded.value
-            """, visit, direction, port, availability, retained);
+            INSERT INTO occurrence_evidence VALUES($0,$1,$2,$3,$4,$5)
+            ON CONFLICT(visit,direction,port) DO UPDATE SET availability=excluded.availability,value=excluded.value,result_case=excluded.result_case
+            """, visit, direction, port, availability, retained, resultCase);
     });
 
     public ValueEvidence EvidenceValue(string owner, string run, string occurrence, string direction, string port)
@@ -87,10 +92,20 @@ public sealed partial class RunStore
         if (direction is not ("input" or "output") || port.Length is < 1 or > 128) throw new ApiError(422, "invalid_evidence_reference");
         lock (writer.Sync)
         {
-            Occurrence(owner, run, occurrence);
-            return writer.Rows("SELECT availability,value FROM occurrence_evidence WHERE visit=$0 AND direction=$1 AND port=$2",
-                r => new ValueEvidence(occurrence, port, direction, r.GetString(0), r.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(r.GetString(1))),
-                occurrence, direction, port).SingleOrDefault() ?? new(occurrence, port, direction, "unavailable", null);
+            var observed = Occurrence(owner, run, occurrence);
+            JsonElement? contract = null;
+            var design = Catalog.DesignFor(BlockVersion(run));
+            var row = design?.Rows.SingleOrDefault(r => r.Id == observed.ActivityId);
+            if (row != null)
+            {
+                var typed = new TypedWorkflow(design!, Catalog);
+                if (direction == "output" && row.Routes.Any(r => r.Id == port) && port is not ("operational" or "failed"))
+                    contract = typed.Output(row, port).Document;
+                else if (direction == "input" && port == "input") contract = typed.Input(row)?.Document;
+            }
+            return writer.Rows("SELECT availability,value,result_case FROM occurrence_evidence WHERE visit=$0 AND direction=$1 AND port=$2",
+                r => new ValueEvidence(occurrence, port, direction, r.GetString(0), r.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(r.GetString(1)), r.GetString(2), contract),
+                occurrence, direction, port).SingleOrDefault() ?? new(occurrence, port, direction, "unavailable", null, null, contract);
         }
     }
 
@@ -100,42 +115,10 @@ public sealed partial class RunStore
         if (execution.State is not ("completed" or "failed" or "cancelled") || Ambiguous(run))
             throw new ApiError(409, "execution_evidence_protected");
         writer.Exec("UPDATE occurrence_evidence SET availability='expired',value=NULL WHERE visit IN (SELECT visit FROM activity_occurrences WHERE run=$0)", run);
-        writer.Exec("UPDATE local_calls SET result=NULL WHERE run=$0", run);
-        writer.Exec("DELETE FROM model_prompts WHERE attempt IN (SELECT id FROM attempts WHERE run=$0)", run);
-        writer.Exec("DELETE FROM payloads WHERE run=$0", run);
+        writer.Exec("UPDATE local_calls SET result=NULL,evidence_availability='expired' WHERE run=$0", run);
+        writer.Exec("UPDATE model_evidence SET availability='expired',parts=NULL WHERE attempt IN (SELECT id FROM attempts WHERE run=$0)", run);
+        writer.Changed(run);
         return 0;
     });
 
-    public object Visits(string owner, string run)
-    {
-        lock (writer.Sync)
-        {
-            var record = Get(owner, run);
-            var typed = Catalog.UsesTypedData(record.WorkflowVersion);
-            object? Value(Microsoft.Data.Sqlite.SqliteDataReader reader, int index)
-            {
-                if (reader.IsDBNull(index)) return null;
-                var value = reader.GetString(index);
-                return typed ? JsonSerializer.Deserialize<JsonElement>(value) : value;
-            }
-            return writer.Rows(
-                "SELECT v.visit,block,title,number,z.value,i.value,o.value FROM activity_occurrences v LEFT JOIN occurrence_evidence i ON i.visit=v.visit AND i.direction='input' AND i.port='input' LEFT JOIN occurrence_evidence o ON o.visit=v.visit AND o.direction='input' AND o.port='operand' LEFT JOIN occurrence_evidence z ON z.visit=v.visit AND z.direction='output' AND z.port='result' WHERE run=$0 ORDER BY v.rowid",
-                r => new
-                {
-                    visit = r.GetString(0),
-                    block = r.GetString(1),
-                    title = r.GetString(2),
-                    number = r.GetInt32(3),
-                    typed,
-                    hasInput = !r.IsDBNull(5),
-                    hasOperand = !r.IsDBNull(6),
-                    hasOutput = !r.IsDBNull(4),
-                    input = Value(r, 5),
-                    operand = Value(r, 6),
-                    output = Value(r, 4),
-                },
-                run
-            );
-        }
-    }
 }

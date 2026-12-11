@@ -1,3 +1,4 @@
+from record_queries import records
 """Native typed receipt bookmarks preserve event/delegation state across restart."""
 import json, secrets, tempfile, time, threading, uuid
 from pathlib import Path
@@ -10,7 +11,7 @@ def suspended(api, run):
     for _ in range(200):
         value=api("run/get",runId=run)
         if value["state"]=="suspended": return
-        assert value["state"] in ("queued","running","resuming"),(value,api("execution/trace",runId=run))
+        assert value["state"] in ("queued","running","resuming"),(value,records(api,run))
         time.sleep(.05)
     raise AssertionError(value)
 

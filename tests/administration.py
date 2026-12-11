@@ -1,3 +1,4 @@
+from record_queries import records
 """Exercise installed-mode configuration, protected credentials and named model bindings."""
 import concurrent.futures
 import json
@@ -195,12 +196,12 @@ def exercise(root, endpoint):
             for _ in range(160):
                 state = rpc("run/get", runId=run)
                 if state["state"] in ("completed", "uncertain", "failed"):
-                    return state, rpc("execution/trace", runId=run)
+                    return state, records(rpc,run,"models")
                 time.sleep(.05)
             raise AssertionError(state)
         state, trace = execute("two-models", ["provider/first", "provider/second"])
         assert state["state"] == "completed", (state, trace)
-        assert [e["type"] for e in trace].count("inference.bound") == 2
+        assert len(trace) == 2 and all(e["model"] for e in trace)
         assert endpoint.calls == [("manual-first", "Bearer private-secret-first", 42), ("manual-other", "Bearer private-secret-second", 64)]
         state, trace = execute("restricted", ["provider/first"])
         assert state["state"] == "failed" and len(endpoint.calls) == 3, (state, trace)

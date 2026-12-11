@@ -173,11 +173,13 @@ def exercise(binary, directory):
             if result["state"] == state:
                 return result
             time.sleep(.1)
-        raise AssertionError((result, [e for e in http("/v1/runs/"+run+"/trace") if "failed" in e["type"] or "invocation" in e["type"]]))
+        raise AssertionError((result, http("/v1/executions/"+run+"/occurrences")))
 
     def rpc(ws, method, **params):
         ws.send(json.dumps(dict(jsonrpc="2.0", id=method, method=method, params=params)))
         reply = json.loads(ws.recv())
+        while reply.get("id") != method:
+            reply = json.loads(ws.recv())
         assert reply["id"] == method and "result" in reply, reply
         return reply["result"]
 
@@ -241,10 +243,10 @@ def exercise(binary, directory):
         lookup = http("/v1/runs", dict(submit, workflow="read-instructions", input={"value": "review"}, idempotencyKey="skill"), status=202)["runId"]
         assert "boundary input" in wait(lookup, "completed")["result"]
         assert http("/v1/runs/" + lookup + "/resources")[0]["revision"] == skill["revision"]
-        assert http("/v1/runs/" + lookup + "/trace?resourceId=" + skill["id"])[0]["type"] == "resource.resolved"
-        assert http("/v1/runs/" + lookup + "/trace?workflow=unrelated") == []
-        assert http("/v1/runs/" + lookup + "/trace?workflow=read-instructions&outcome=completed")
-        http("/v1/runs/" + lookup + "/trace?from=no-date", status=422)
+        assert http("/v1/executions/"+lookup)["status"] == "completed"
+        assert not http("/v1/executions?workflow=unrelated")["items"]
+        assert http("/v1/executions?workflow=read-instructions&status=completed")["items"]
+        http("/v1/executions/"+lookup+"/occurrences?limit=101", status=422)
         ws = connect()
         for raw, code in [("{", -32700), ("[]", -32600),
                           (json.dumps({"jsonrpc": "2.0", "id": "bad", "method": "missing"}), -32601),
@@ -253,7 +255,7 @@ def exercise(binary, directory):
             assert json.loads(ws.recv())["error"]["code"] == code
         slow = connect()
         slow.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
-        rpc(slow, "execution/subscribe", runId=gate)
+        rpc(slow, "execution/subscribe", executionId=gate)
         assert rpc(ws, "run/submit", input={"value": "hi"})["selectionRequired"]
         assert rpc(ws, "session/start")["selectionRequired"]
         rpc(ws, "workflow/default", workflow="echo")
@@ -263,13 +265,11 @@ def exercise(binary, directory):
         assert rpc(ws, "session/get", sessionId=session["sessionId"])["revision"] == 1
         other = rpc(ws, "run/submit", workflow="echo", input={"value": "independent"}, idempotencyKey="echo")
         assert wait(other["runId"], "completed")["result"] == "independent"
-        rpc(ws, "execution/subscribe", runId=gate)
+        rpc(ws, "execution/subscribe", executionId=gate)
         first = json.loads(ws.recv())["params"]
-        assert first["sequence"] == 1
-        pending_journal = http("/v1/runs/" + gate + "/events")
-        for expected in pending_journal:
-            time.sleep(.035)
-            assert json.loads(slow.recv())["params"] == expected
+        assert first["executionId"] == gate and first["revision"] > 0
+        slow_notice = json.loads(slow.recv())["params"]
+        assert slow_notice["executionId"] == gate and slow_notice["revision"] > 0
         slow.close()
         ws.close()
         owned = http("/v1/runs", dict(submit, workflow="echo"), token=operator, status=202)["runId"]
@@ -290,7 +290,7 @@ def exercise(binary, directory):
                 if command == "approved": assert json.loads(result["result"])["value"] == "verified remote result"
             slow = http("/v1/runs", dict(workflow="local", input={"value": json.dumps(dict(operation="command", command="slow"))}, idempotencyKey="slow"), status=202)["runId"]
             for _ in range(100):
-                if any(e["type"] == "tool.started" for e in http("/v1/runs/"+slow+"/events")): break
+                if any(e["dispatched"] for e in http("/v1/executions/"+slow+"/tools")["items"]): break
                 time.sleep(.05)
             before = time.monotonic()
             http("/v1/runs/"+slow+"/cancel", {})
@@ -315,7 +315,7 @@ def exercise(binary, directory):
             if os.getenv("XIN_TEST_SANDBOX") == "1":
                 tool_agent = http("/v1/runs", dict(submit, workflow="command-agent", idempotencyKey="command-agent"), status=202)["runId"]
                 wait(tool_agent, "completed")
-                assert len(http("/v1/runs/"+tool_agent+"/trace?eventType=tool.completed")) == 1
+                assert sum(t["status"]=="completed" for t in http("/v1/executions/"+tool_agent+"/tools")["items"]) == 1
             exhausted = http("/v1/runs", dict(submit, workflow="budget-limit", idempotencyKey="exhausted"), status=202)["runId"]
             wait(exhausted, "failed")
             assert http("/v1/runs/" + exhausted + "/usage")["calls"] == 4
@@ -360,7 +360,7 @@ def exercise(binary, directory):
         publish_graph(changed,pin["revision"],pin["basis"])
         ws = connect()
         i = next(i for i in rpc(ws, "interaction/list") if i["runId"] == gate)
-        rpc(ws, "execution/subscribe", runId=gate, afterSequence=1)
+        rpc(ws, "execution/subscribe", executionId=gate)
         response = dict(expectedRevision=1, response="approve", idempotencyKey="decision")
         authored = http("/v1/interactions?runId="+author_gate)[0]
         assert authored["kind"] == "confirm" and authored["authority"] == "operator"
@@ -382,9 +382,11 @@ def exercise(binary, directory):
         assert wait(gate, "completed")["result"] is True
         print(f"resume_and_poll_seconds={time.monotonic()-resume_start:.3f}")
         measure("resumed")
-        journal = http("/v1/runs/" + gate + "/events")
-        assert journal[0] == first
-        assert [json.loads(ws.recv())["params"] for _ in journal[1:]] == journal[1:]
+        while True:
+            notice = json.loads(ws.recv())["params"]
+            if notice["status"] == "completed": break
+        assert notice["revision"] > first["revision"]
+        assert http("/v1/executions/"+gate)["status"] == "completed"
         ws.close()
         for kind, value in [("choice", "first"), ("text", "written reply"), ("structured", {"summary":"Reviewed","accepted":False})]:
             run = http("/v1/runs", dict(submit, workflow=kind, idempotencyKey=kind), status=202)["runId"]
@@ -470,35 +472,33 @@ def exercise(binary, directory):
         wait(cancelled, "suspended")
         http("/v1/runs/" + cancelled + "/cancel", {})
         wait(cancelled, "cancelled")
-        print("Service smoke passed: admission, restart, independent execution, replay, approval and cancellation.")
+        print("Service smoke passed: admission, restart, independent execution, record reconciliation, approval and cancellation.")
         denied = http("/v1/runs", dict(submit, workflow="skill", input={"value": "../forbidden"}, idempotencyKey="denied-skill"), status=202)["runId"]
         wait(denied, "failed")
         metric = http("/v1/runs/"+gate+"/metrics", {"name":"reviewed_count","value":1})
         assert http("/v1/runs/"+gate+"/metrics") == [metric]
         http("/v1/runs/"+gate+"/metrics", {"name":"unbounded/name","value":1}, status=422)
-        assert http("/v1/runs/"+gate+"/trace?outcome=completed")
+        assert http("/v1/executions/"+gate)["status"] == "completed"
         assert http("/v1/runs", submit, status=202)["runId"] == gate
-        history_before = http("/v1/runs/"+gate+"/events")
         http("/v1/runs/"+gate+"/annotations", {"note": "reviewed"})
         assert http("/v1/runs/"+gate+"/annotations")[0]["note"] == "reviewed"
-        request = urllib.request.Request(base + "/v1/runs/" + gate + "/stream", headers={"Authorization":"Bearer "+runner})
+        request = urllib.request.Request(base + "/v1/executions/" + gate + "/changes", headers={"Authorization":"Bearer "+runner})
         with urllib.request.urlopen(request, timeout=5) as stream:
-            events = [json.loads(line[6:]) for line in stream if line.startswith(b"data: ")]
-        assert events == history_before[:len(events)] and events[-1]["type"] == "execution.completed"
-        late = http("/v1/runs", dict(submit, workflow="long-trace", idempotencyKey="gap"), status=202)["runId"]
+            notice = next(json.loads(line[6:]) for line in stream if line.startswith(b"data: "))
+        assert notice["executionId"] == gate and notice["status"] == "completed"
+        late = http("/v1/runs", dict(submit, workflow="long-trace", idempotencyKey="records"), status=202)["runId"]
         wait(late, "completed")
-        gap = http("/v1/runs/" + late + "/events", status=409)
         client = subprocess.run([sys.executable, "clients/xin.py", "--url", f"ws://127.0.0.1:{port}/v1/ws",
-                                 "follow", json.dumps({"runId": late})], check=True, env=env, timeout=12,
+                                 "follow", json.dumps({"executionId": late})], check=True, env=env, timeout=12,
                                 text=True, capture_output=True)
-        records = [json.loads(line) for line in client.stdout.splitlines()]
-        sequences = [value["sequence"] for value in records if isinstance(value, dict) and "sequence" in value]
-        assert sequences == list(range(1, sequences[-1]+1)) and records[-1]["state"] == "completed"
-        assert gap["earliestSequence"] > 1
-        assert http("/v1/runs/" + late + "/trace")[0]["sequence"] == 1
-        assert http("/v1/runs/" + late + "/trace?eventType=activity.started&activityId=loop")[0]["activityId"] == "loop"
+        observed = [json.loads(line) for line in client.stdout.splitlines()]
+        assert any(isinstance(value,dict) and value.get("status")=="completed" for value in observed)
+        page = http("/v1/executions/"+late+"/occurrences?limit=2")
+        assert len(page["items"]) == 2 and page["nextCursor"]
+        later = http("/v1/executions/"+late+"/occurrences?after="+page["nextCursor"])
+        assert not {o["id"] for o in page["items"]} & {o["id"] for o in later["items"]}
         http("/v1/history?workflow=echo&limit=33", status=422)
-        http("/v1/runs/"+gate+"/events?afterSequence=99999", status=422)
+        http("/v1/executions/"+gate+"/occurrences?after=unknown", status=422)
         if ai_host:
             stalled = http("/v1/runs", dict(submit, workflow="inference", idempotencyKey="crash-provider", input={"value":"fixture.wait"}), status=202)["runId"]
             for _ in range(100):
@@ -512,8 +512,8 @@ def exercise(binary, directory):
             assert http("/v1/runs/"+stalled+"/usage")["calls"] == 1
         # Elsa has committed completion. Fail Xin's terminal transaction independently.
         with sqlite3.connect(os.path.join(env["XIN_STATE"], "xin.db")) as connection:
-            connection.execute("""CREATE TRIGGER lose_terminal BEFORE INSERT ON journal
-                WHEN NEW.type='execution.completed' BEGIN SELECT RAISE(ABORT,'fault'); END;""")
+            connection.execute("""CREATE TRIGGER lose_terminal BEFORE UPDATE OF record_revision ON runs
+                WHEN NEW.state='completed' BEGIN SELECT RAISE(ABORT,'fault'); END;""")
         session = http("/v1/sessions", {"workflow": "echo"})["sessionId"]
         terminals = []
         for key, extra in [("standalone", {}), ("session", {"sessionId": session})]:
@@ -529,7 +529,7 @@ def exercise(binary, directory):
         assert http(f"/v1/operator/runs/{terminals[0]}/reconcile", {}, token=operator)["state"] == "completed"
         assert http(f"/v1/operator/runs/{terminals[1]}/reconcile", {}, token=operator, status=409)["error"] == "session_recovery_required"
         assert http(f"/v1/sessions/{session}")["revision"] == 0
-        assert sum(e["type"] == "execution.completed" for e in http(f"/v1/runs/{terminals[0]}/trace")) == 1
+        assert http(f"/v1/executions/{terminals[0]}")["status"] == "completed"
         proc.terminate()
         proc.wait(timeout=15)
         replacement = secrets.token_hex(32)
@@ -544,7 +544,7 @@ def exercise(binary, directory):
         for _ in range(100):
             if http("/v1/runs/" + after_rotation, token=replacement)["state"] == "completed": break
             time.sleep(.1)
-        assert http("/v1/runs/" + after_rotation + "/trace", token=replacement)[-1]["type"] == "execution.completed"
+        assert http("/v1/executions/" + after_rotation, token=replacement)["status"] == "completed"
         with open(f"/proc/{proc.pid}/status") as status_file:
             print("Linux process measurement:", " ".join(line.strip() for line in status_file if line.startswith(("VmHWM:", "VmRSS:"))))
     finally:

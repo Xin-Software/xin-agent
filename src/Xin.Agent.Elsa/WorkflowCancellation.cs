@@ -74,7 +74,12 @@ internal static class WorkflowCancellation
         var first = signals.Add(source.Id);
         context.WorkflowExecutionContext.SetProperty(Signals, JsonSerializer.Serialize(signals));
         if (first) context.GetRequiredService<IBlockState>().BlockEvent(context.ExecutionRunId(), source.Id, context.Id,
-            "cancellation.requested", new { source = source.Id });
+            "cancellation.requested", new
+            {
+                source = source.Id,
+                winner = source.Kind == "Race" && context.WorkflowExecutionContext.GetProperty<string>("Xin:Race:" + source.Id) is { } winner
+                    ? JsonSerializer.Deserialize<JsonElement>(winner) : (JsonElement?)null
+            });
         var subscribers = graph.Rows.Where(row => row.CancellationSources?.Contains(source.Id) == true).Select(row => row.Id).ToHashSet();
         foreach (var target in context.WorkflowExecutionContext.ActivityExecutionContexts.ToArray())
             if (subscribers.Contains(target.Activity.Id) && target.Id != context.Id && target.Status == ActivityStatus.Running)

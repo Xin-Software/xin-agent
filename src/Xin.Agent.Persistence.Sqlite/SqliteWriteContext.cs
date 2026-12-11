@@ -6,6 +6,8 @@ internal sealed class SqliteWriteContext(SqliteConnection db)
 {
     internal object Sync { get; } = new();
     private readonly HashSet<Action> committed = [];
+    private readonly HashSet<string> changed = [];
+    internal void Changed(string run) => changed.Add(run);
     internal void AfterCommit(Action action) => committed.Add(action);
 
     internal T Write<T>(Func<T> operation)
@@ -17,11 +19,13 @@ internal sealed class SqliteWriteContext(SqliteConnection db)
             try
             {
                 var value = operation();
+                foreach (var run in changed)
+                    Exec("UPDATE runs SET record_revision=record_revision+1 WHERE id=$0", run);
                 transaction.Commit();
                 foreach (var action in committed) action();
                 return value;
             }
-            finally { current = null; committed.Clear(); }
+            finally { current = null; committed.Clear(); changed.Clear(); }
         }
     }
 

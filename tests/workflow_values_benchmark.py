@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from workflow_invocation import host, publish, finish
 from workflow_construction import graph
+from record_queries import records, occurrence
 
 
 def measure(action, count):
@@ -29,16 +30,15 @@ def cancellation_measurements():
             rid=api("run/submit",workflow=design["id"],input={"value":True},idempotencyKey="cancel-bench-"+str(number))["runId"]
             question=pending(api,rid,1)[0]
             for _ in range(200):
-                if sum(e["type"]=="activity.started" and e.get("activityId")=="left__operation" for e in api("execution/trace",runId=rid))>=2:break
+                if any("background" in o["phases"] for o in occurrence(api,rid,"left")):break
                 time.sleep(.01)
             else:raise AssertionError("Background operation did not start")
+            # End-to-end request/settlement includes RPC and native completion delivery.
+            start=time.perf_counter()
             answer(api,question);finish(api,rid,"cancelled")
-            trace=api("execution/trace",runId=rid)
-            requested=next(e for e in trace if e["type"]=="cancellation.requested")
-            settled=next(e for e in trace if e["type"]=="operation.produced_cancelled" and e.get("activityId")=="left")
-            samples.append(1000*(datetime.fromisoformat(settled["occurredAt"])-datetime.fromisoformat(requested["occurredAt"])).total_seconds())
+            samples.append((time.perf_counter()-start)*1000)
     return dict(samples=len(samples),medianMs=statistics.median(samples),minimumMs=min(samples),maximumMs=max(samples),
-        description="Current-only native background cooperative delay: durable request to produced Cancelled, including native completion delivery and persistence")
+        description="Current-only native background cooperative delay: answer request to terminal Cancelled, including transport, polling, native completion delivery and persistence")
 
 
 def main():

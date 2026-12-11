@@ -73,7 +73,7 @@ func (c Client) Connect(ctx context.Context) (*Socket, error) {
 		s.Close()
 		return nil, errors.New("incompatible server — Xin protocol 1 is required")
 	}
-	for _, feature := range []string{"sessions", "execution-replay", "trace"} {
+	for _, feature := range []string{"sessions", "execution-records"} {
 		if !slices.Contains(s.Caps.Features, feature) {
 			s.Close()
 			return nil, fmt.Errorf("incompatible server: missing %s capability", feature)
@@ -105,12 +105,12 @@ func (s *Socket) Call(ctx context.Context, method string, p, out any) error {
 	}
 	return json.Unmarshal(reply.Result, out)
 }
-func (c Client) Stream(ctx context.Context, id string, cursor int64) (*http.Response, error) {
+func (c Client) Stream(ctx context.Context, id string) (*http.Response, error) {
 	base := strings.TrimSuffix(c.Endpoint, "/v1/ws")
 	if base == c.Endpoint {
 		return nil, errors.New("live REST stream requires the standard WebSocket path")
 	}
-	addr := "http" + strings.TrimPrefix(base, "ws") + fmt.Sprintf("/v1/runs/%s/stream?afterSequence=%d", id, cursor)
+	addr := "http" + strings.TrimPrefix(base, "ws") + fmt.Sprintf("/v1/executions/%s/changes", id)
 	req, e := http.NewRequestWithContext(ctx, "GET", addr, nil)
 	if e != nil {
 		return nil, e
@@ -120,27 +120,4 @@ func (c Client) Stream(ctx context.Context, id string, cursor int64) (*http.Resp
 }
 func Deadline(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, 12*time.Second)
-}
-func (c Client) CatchUp(parent context.Context, id string, cursor int64) (int64, error) {
-	ctx, cancel := Deadline(parent)
-	defer cancel()
-	s, e := c.Connect(ctx)
-	if e != nil {
-		return cursor, e
-	}
-	defer s.Close()
-	for {
-		var rows []struct{ Sequence int64 }
-		if e = s.Call(ctx, "execution/trace", map[string]any{"runId": id, "afterSequence": cursor}, &rows); e != nil {
-			return cursor, e
-		}
-		if len(rows) == 0 {
-			return cursor, nil
-		}
-		last := rows[len(rows)-1].Sequence
-		if last <= cursor {
-			return cursor, errors.New("invalid trace cursor")
-		}
-		cursor = last
-	}
 }

@@ -1,3 +1,4 @@
+from record_queries import records
 """Native slot corruption must stop restoration before downstream execution."""
 import json
 import sqlite3
@@ -58,8 +59,8 @@ def exercise(state):
                 import time
                 time.sleep(.05)
             else: raise AssertionError((mode,result))
-            trace=api("execution/trace",runId=run)
-            assert not any(e["type"]=="block.started" and e.get("activityId") in ("format","object","ret") for e in trace),(mode,trace)
+            trace=records(api,run)
+            assert not any(e.get("activityId") in ("format","object","ret") for e in trace),(mode,trace)
         assert working_state(state,run)==original, (mode,"failed restore overwrote authoritative working state")
     print("Native slot corruption, declaration integrity and incompatible-state rejection passed")
 

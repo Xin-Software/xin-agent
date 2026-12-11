@@ -151,6 +151,24 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
             store.SetReason(run, "usage_uncertain");
             throw new InvalidOperationException("usage_uncertain");
         }
+        // Optional inspection evidence is separate from the mandatory attempt and
+        // conversation checkpoint. Hidden reasoning and provider internals are excluded.
+        var responseParts = new List<PromptPart>();
+        foreach (var message in response.Messages)
+            foreach (var part in message.Contents)
+                switch (part)
+                {
+                    case TextContent text:
+                        responseParts.Add(new(message.Role.Value, text.Text));
+                        break;
+                    case FunctionCallContent call:
+                        responseParts.Add(new(message.Role.Value, "Tool call", JsonSerializer.SerializeToElement(new { call.CallId, call.Name, call.Arguments })));
+                        break;
+                    case FunctionResultContent result:
+                        responseParts.Add(new(message.Role.Value, "Tool result", JsonSerializer.SerializeToElement(new { result.CallId, result.Result })));
+                        break;
+                }
+        store.RecordModelResponse(run, attempt, responseParts);
         if (response.FinishReason == ChatFinishReason.Length || response.FinishReason == ChatFinishReason.ContentFilter)
         {
             store.SetReason(run, "incomplete_completion");

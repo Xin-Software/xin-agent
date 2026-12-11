@@ -114,17 +114,17 @@ def measure(binary, directory, repetitions, startup_only=False):
             assert run["result"]["accepted"] is True
             if not i:continue
             record("tool workflow ms",start)
-            trace=rpc("execution/trace",runId=rid)
+            occurrences=rpc("execution/occurrences",executionId=rid,limit=100)["items"]
+            tools=rpc("execution/tools",executionId=rid,limit=100)["items"]
             from datetime import datetime
-            def elapsed(first,second):
-                a=next(e for e in trace if e["type"]==first and (first!="block.started" or e.get("activityId")=="tool"))
-                b=next(e for e in trace if e["type"]==second)
-                return 1000*(datetime.fromisoformat(b["occurredAt"])-datetime.fromisoformat(a["occurredAt"])).total_seconds()
-            samples.setdefault("block start to tool start ms",[]).append(elapsed("block.started","tool.started"))
-            samples.setdefault("tool start to completion ms",[]).append(elapsed("tool.started","tool.completed"))
+            tool=next(t for t in tools if t["settledAt"])
+            owner=next(o for o in occurrences if o["id"]==tool["occurrenceId"])
+            elapsed=lambda a,b:1000*(datetime.fromisoformat(b)-datetime.fromisoformat(a)).total_seconds()
+            samples.setdefault("occurrence to tool admission ms",[]).append(elapsed(owner["startedAt"],tool["startedAt"]))
+            samples.setdefault("tool admission to settlement ms",[]).append(elapsed(tool["startedAt"],tool["settledAt"]))
             with sqlite3.connect(state/"elsa.db") as native:
-                snapshot=json.loads(native.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(rid,)).fetchone()[0])
-                samples.setdefault("native value checkpoint bytes",[]).append(len(snapshot["properties"]["Xin:Values"].encode()))
+                raw=native.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(rid,)).fetchone()[0]
+                samples.setdefault("native workflow state bytes",[]).append(len(raw.encode()))
         for metric, values in sorted(samples.items()):
             print(
                 f"{metric}: median {statistics.median(values):.2f}, range {min(values):.2f}–{max(values):.2f}"

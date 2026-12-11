@@ -24,3 +24,7 @@ Build and test the independent web application using the [web client guide](../c
 ## Publish a release
 
 For a PR into `main`, increment the numeric `Version` in `Directory.Build.props`, and add `docs/releases/vX.Y.Z.md`. Automatic qualification runs once when a commit lands on `main`. For pre-merge qualification, select **Framework qualification → Run workflow** in Actions and choose the branch. Manual runs do not publish. After merge, GitHub Actions qualifies the merged commit, verifies the archives and publishes the corresponding GitHub release and tag. The release contains the server and web installers, Linux x64 and ARM64 archives, and a combined checksum manifest. Direct pushes qualify without publishing.
+
+## Execution-record development state
+
+The record consolidation uses Xin SQLite schema 6. Older pre-release execution databases are rejected; retain them for diagnosis and configure a new empty `XIN_STATE` directory. No automatic deletion or migration is performed. See [execution records](execution-records-implementation.md). Native memory, receipts and resource authority remain separate from optional evidence.

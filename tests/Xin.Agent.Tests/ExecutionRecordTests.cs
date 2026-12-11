@@ -98,4 +98,80 @@ public sealed class ExecutionRecordTests : IDisposable
         Assert.Null(without.EvidenceValue("owner", next, "other", "output", "result").Value);
         Assert.Throws<ApiError>(() => without.ExpireEvidence("owner", next));
     }
+    [Fact]
+    public void ModelEvidenceIsBoundedRedactedAndIndependentOfAccounting()
+    {
+        using var store = Store();
+        var run = Admit(store);
+        store.Catalog.Secrets.Register("secret-with-\"-quote");
+        var attempt = store.Accounting.Reserve(run, 20, 10, prompt: [new("user", "secret-with-\"-quote")]);
+        Assert.Equal("redacted", store.ModelEvidence("owner", run, attempt, "request").Availability);
+        store.Accounting.RecordModelResponse(run, attempt, [new("assistant", new string('x', 70000))]);
+        var response = store.ModelEvidence("owner", run, attempt, "response");
+        Assert.Equal("truncated", response.Availability);
+        Assert.Null(response.Value);
+        Assert.Equal(1, store.GetUsage("owner", run).Unsettled);
+        Assert.Throws<ApiError>(() => store.ModelEvidence("other", run, attempt, "response"));
+        Assert.True(store.Settle(run, attempt, 10, 5));
+        store.Observe(store.Get("owner", run), "completed", "done");
+        store.ExpireEvidence("owner", run);
+        Assert.Equal("expired", store.ModelEvidence("owner", run, attempt, "request").Availability);
+        Assert.Equal(10, store.GetUsage("owner", run).ReportedInput);
+        Assert.Equal("settled", Assert.Single(store.ModelInvocations("owner", run).Items).Status);
+    }
+
+    [Fact]
+    public void RecordChangesAreOwnerScopedAndSurviveReopening()
+    {
+        string run;
+        long revision;
+        using (var store = Store())
+        {
+            run = Admit(store);
+            revision = store.RecordChange("owner", run).Revision;
+            store.RecordActivity(run, "activity", "occurrence", "activity.started");
+            Assert.Equal(revision + 1, store.RecordChange("owner", run).Revision);
+            Assert.Throws<ApiError>(() => store.RecordChange("other", run));
+        }
+        using var reopened = Store();
+        Assert.True(reopened.RecordChange("owner", run).Revision >= revision + 1);
+        Assert.Single(reopened.Occurrences("owner", run).Items);
+    }
+
+    [Fact]
+    public void ActivityEvidenceRedactsEscapedSecretsBeforeStorage()
+    {
+        using var store = Store();
+        var run = Admit(store);
+        store.RecordActivity(run, "activity", "occurrence", "activity.started");
+        store.Catalog.Secrets.Register("quote-\"-secret");
+        store.VisitOutput("occurrence", JsonSerializer.Serialize(new { content = "quote-\"-secret", valid = false }));
+        var evidence = store.EvidenceValue("owner", run, "occurrence", "output", "result");
+        Assert.Equal("redacted", evidence.Availability);
+        Assert.Equal("[redacted]", evidence.Value!.Value.GetProperty("content").GetString());
+        Assert.False(evidence.Value.Value.GetProperty("valid").GetBoolean());
+    }
+
+    [Fact]
+    public void ToolAdmissionCapturesItsOwningModelAttemptWithoutPromptEvidence()
+    {
+        using var store = Store(false);
+        var run = Admit(store);
+        store.RecordActivity(run, "agent", "owner-occurrence", "activity.started");
+        store.Catalog.CurrentBlock.Value = (run, "agent", "owner-occurrence");
+        try
+        {
+            var attempt = store.Accounting.Reserve(run, 20, 10);
+            store.Settle(run, attempt, 10, 5);
+            var call = store.BeginLocalCall(run, "fixture");
+            store.EndLocalCall(run, call, true);
+            var record = Assert.Single(store.ToolInvocations("owner", run).Items);
+            Assert.Equal(attempt, record.ModelInvocationId);
+            Assert.Equal("owner-occurrence", record.OccurrenceId);
+            Assert.Equal("notCaptured", store.ToolEvidence("owner", run, call).Availability);
+            Assert.Equal("notCaptured", store.ModelEvidence("owner", run, attempt, "request").Availability);
+        }
+        finally { store.Catalog.CurrentBlock.Value = null; }
+    }
+
 }

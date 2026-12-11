@@ -1,4 +1,5 @@
 """Functional propagation on the real Elsa host, with native checkpoint recovery."""
+from record_queries import records
 import copy
 import json
 import sqlite3
@@ -31,9 +32,14 @@ def exercise(state):
         with sqlite3.connect(state/"xin.db") as db:
             terminal=json.loads(db.execute("SELECT value FROM block_values WHERE run=? AND name='reply.operation'",(rid,)).fetchone()[0])
         assert terminal["case"]=="failure" and terminal["payload"]["evidence"]["runId"]==rid,terminal
-        trace=api("execution/trace",runId=rid)
-        assert sum(e["type"]=="operation.produced_failure" for e in trace)==1,trace
-        assert sum(e["type"]=="operation.propagated_failure" for e in trace)==2,trace
+        detail=api("execution/detail",executionId=rid)
+        assert detail["resultCase"]=="failure" and detail["failure"]==terminal["payload"],detail
+        failed_occurrence=next(o for o in records(api,rid) if o["activityId"]=="convert")
+        evidence=api("execution/value-evidence",executionId=rid,occurrenceId=failed_occurrence["id"],direction="output",portId="operational")
+        assert evidence["resultCase"]=="failure" and evidence["value"]==terminal["payload"],evidence
+        trace=records(api,rid)
+        assert sum(e["resultCase"]=="failure" and e["behavior"]=="produced" for e in trace)==1,trace
+        assert sum(e["resultCase"]=="failure" and e["behavior"]=="propagated" for e in trace)==2,trace
         recovered=copy.deepcopy(design)
         recovered["id"]="operational-recovery"
         recovered["rows"][2]=dict(id="after",title="Recover",kind="Convert",text="",responseSchema={"type":"integer"},
@@ -56,9 +62,9 @@ def exercise(state):
         assert restored["interactionId"]==question["interactionId"]
         answer(api,restored)
         assert finish(api,joined_run,"failed")["state"]=="failed"
-        trace=api("execution/trace",runId=joined_run)
-        assert sum(e["type"]=="operation.produced_failure" for e in trace)==1
-        assert sum(e["type"]=="operation.propagated_failure" for e in trace)==2
+        trace=records(api,joined_run)
+        assert sum(e["resultCase"]=="failure" and e["behavior"]=="produced" for e in trace)==1
+        assert sum(e["resultCase"]=="failure" and e["behavior"]=="propagated" for e in trace)==2
     with host(state,True) as api:
         cancelled=parallel();cancelled["id"]="cooperative-cancel-join"
         cancelled["rows"][2]["cancellationSources"]=["cancel"]
@@ -76,9 +82,9 @@ def exercise(state):
         try: answer(api,stale)
         except (RuntimeError, ValueError): pass
         else: raise AssertionError("A cancelled question accepted a stale response")
-        trace=api("execution/trace",runId=cancelled_run)
-        assert sum(e["type"]=="operation.cancellation_settled" for e in trace)==1
-        assert sum(e["type"]=="operation.propagated_cancelled" for e in trace)==2
+        trace=records(api,cancelled_run)
+        assert sum("cancellationSettlement" in (e["provenance"] or {}) for e in trace)==1
+        assert sum(e["resultCase"]=="cancelled" and e["behavior"]=="propagated" for e in trace)==2
     with host(state,True) as api:
         # A failure and a cooperatively cancelled branch both reach strict Join.
         # Failure wins even if cancellation was the last completion; recovery is explicit.
@@ -89,10 +95,10 @@ def exercise(state):
         publish(api,mixed)
         mixed_run=api("run/submit",workflow=mixed["id"],input={"value":True},idempotencyKey="mixed")["runId"]
         assert finish(api,mixed_run,"failed")["state"]=="failed"
-        trace=api("execution/trace",runId=mixed_run)
-        evidence=[e for e in trace if e["type"]=="operation.unsuccessful_inputs" and e.get("activityId")=="join"]
+        trace=records(api,mixed_run)
+        evidence=[e for e in trace if "contributions" in (e["provenance"] or {}) and e.get("activityId")=="join"]
         assert len(evidence)==1,evidence
-        # Trace payload carries all contributing cases; the terminal result preserves the failure.
+        # Occurrence provenance carries all contributing cases; the terminal result preserves the failure.
         assert 'cancelled' in json.dumps(evidence) and 'failure' in json.dumps(evidence),evidence
         recovery=copy.deepcopy(mixed);recovery["id"]="mixed-join-recovery"
         recovery["callable"]["outcomes"][0]["schema"]={"type":"integer"}
@@ -103,8 +109,8 @@ def exercise(state):
         publish(api,recovery)
         recovered_run=api("run/submit",workflow=recovery["id"],input={"value":True},idempotencyKey="mixed-recovery")["runId"]
         assert finish(api,recovered_run)["result"]==7
-        recovery_trace=api("execution/trace",runId=recovered_run)
-        recovery_inputs=[e for e in recovery_trace if e["type"]=="operation.unsuccessful_inputs" and e.get("activityId")=="recover"]
+        recovery_trace=records(api,recovered_run)
+        recovery_inputs=[e for e in recovery_trace if "contributions" in (e["provenance"] or {}) and e.get("activityId")=="recover"]
         assert 'cancelled' in json.dumps(recovery_inputs) and 'failure' in json.dumps(recovery_inputs),recovery_inputs
         merged=copy.deepcopy(mixed);merged["id"]="mixed-merge-join"
         next(r for r in merged["rows"] if r["id"]=="fork")["routes"][0]["to"]="choose"
@@ -143,7 +149,7 @@ def exercise(state):
             publish(api,parent)
             rid=api("run/submit",workflow=parent["id"],input={"value":"start"},idempotencyKey=kind.replace(" ","-"))["runId"]
             result=finish(api,rid,"completed" if kind=="Agent" else "failed")
-            child_receipt,=api("execution/children",runId=rid)
+            child_receipt,=records(api,rid,"children")
             if kind=="Agent":
                 tool_result=json.loads(result["result"])
                 assert tool_result["status"]=="failure",tool_result

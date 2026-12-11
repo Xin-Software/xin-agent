@@ -16,9 +16,6 @@
       "$ref": "#/$defs/event"
     },
     {
-      "$ref": "#/$defs/gap"
-    },
-    {
       "$ref": "#/$defs/preview"
     }
   ],
@@ -53,7 +50,6 @@
             "interaction/get",
             "interaction/list",
             "interaction/respond",
-            "execution/replay",
             "execution/subscribe",
             "execution/unsubscribe",
             "usage/get",
@@ -74,7 +70,6 @@
             "execution/history",
             "execution/annotate",
             "execution/metrics",
-            "execution/trace",
             "session/transcript",
             "session/attach",
             "workflow/manage/list",
@@ -87,8 +82,18 @@
             "workflow/manage/unpublish",
             "workflow/manage/discard",
             "workflow/manage/rebase",
-            "execution/blocks",
-            "run/authorize-entry"
+            "run/authorize-entry",
+            "execution/list",
+            "execution/detail",
+            "execution/occurrences",
+            "execution/occurrence",
+            "execution/value-evidence",
+            "execution/models",
+            "execution/model-evidence",
+            "execution/tools",
+            "execution/tool-evidence",
+            "execution/expire-evidence",
+            "execution/children"
           ]
         },
         "params": {
@@ -475,47 +480,14 @@
               "params": {
                 "type": "object",
                 "properties": {
-                  "runId": {
+                  "executionId": {
                     "type": "string",
                     "maxLength": 64
                   }
                 },
                 "additionalProperties": false,
                 "required": [
-                  "runId"
-                ]
-              }
-            },
-            "required": [
-              "params"
-            ]
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "method": {
-                "const": "execution/replay"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "params": {
-                "type": "object",
-                "properties": {
-                  "runId": {
-                    "type": "string",
-                    "maxLength": 64
-                  },
-                  "afterSequence": {
-                    "type": "integer",
-                    "minimum": 0
-                  }
-                },
-                "additionalProperties": false,
-                "required": [
-                  "runId"
+                  "executionId"
                 ]
               }
             },
@@ -537,21 +509,17 @@
               "params": {
                 "type": "object",
                 "properties": {
-                  "runId": {
-                    "type": "string",
-                    "maxLength": 64
-                  },
-                  "afterSequence": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
                   "previews": {
                     "type": "boolean"
+                  },
+                  "executionId": {
+                    "type": "string",
+                    "maxLength": 64
                   }
                 },
                 "additionalProperties": false,
                 "required": [
-                  "runId"
+                  "executionId"
                 ]
               }
             },
@@ -925,6 +893,411 @@
               "params"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/list"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "after": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  "workflow": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/detail"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/occurrences"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "after": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/occurrence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "occurrenceId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "executionId",
+                  "occurrenceId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/value-evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "occurrenceId": {
+                    "type": "string"
+                  },
+                  "direction": {
+                    "type": "string"
+                  },
+                  "portId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "executionId",
+                  "occurrenceId",
+                  "direction",
+                  "portId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/models"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "after": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/tools"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "after": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/children"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "after": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/model-evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "invocationId": {
+                    "type": "string"
+                  },
+                  "direction": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "executionId",
+                  "invocationId",
+                  "direction"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/tool-evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  },
+                  "invocationId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "executionId",
+                  "invocationId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/expire-evidence"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "execution/unsubscribe"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "params": {
+                "type": "object",
+                "properties": {
+                  "executionId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "executionId"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "params"
+            ]
+          }
         }
       ]
     },
@@ -995,103 +1368,36 @@
           "const": "2.0"
         },
         "method": {
-          "const": "execution/event"
+          "const": "execution/changed"
         },
         "params": {
           "type": "object",
           "properties": {
-            "eventId": {
+            "executionId": {
               "type": "string"
             },
-            "runId": {
-              "type": "string"
-            },
-            "sequence": {
+            "revision": {
               "type": "integer",
               "minimum": 0
             },
-            "occurredAt": {
+            "status": {
               "type": "string"
-            },
-            "type": {
-              "type": "string"
-            },
-            "traceId": {
-              "type": "string"
-            },
-            "schemaVersion": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "durability": {
-              "type": "string"
-            },
-            "activityId": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "occurrenceId": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "payload": {
-              "type": "object"
             }
           },
           "required": [
-            "eventId",
-            "runId",
-            "sequence",
-            "type"
+            "executionId",
+            "revision",
+            "status"
           ],
           "additionalProperties": false
         }
       },
-      "additionalProperties": false,
       "required": [
         "jsonrpc",
         "method",
         "params"
-      ]
-    },
-    "gap": {
-      "type": "object",
-      "properties": {
-        "jsonrpc": {
-          "const": "2.0"
-        },
-        "method": {
-          "const": "execution/gap"
-        },
-        "params": {
-          "type": "object",
-          "properties": {
-            "runId": {
-              "type": "string",
-              "maxLength": 64
-            },
-            "earliestSequence": {
-              "type": "integer",
-              "minimum": 0
-            }
-          },
-          "additionalProperties": false,
-          "required": [
-            "runId",
-            "earliestSequence"
-          ]
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "jsonrpc",
-        "method",
-        "params"
-      ]
+      ],
+      "additionalProperties": false
     },
     "preview": {
       "type": "object",
@@ -1105,9 +1411,6 @@
         "params": {
           "type": "object",
           "properties": {
-            "runId": {
-              "type": "string"
-            },
             "type": {
               "enum": [
                 "assistant.preview",
@@ -1117,12 +1420,19 @@
             "text": {
               "type": "string",
               "maxLength": 8192
+            },
+            "executionId": {
+              "type": "string"
+            },
+            "provisional": {
+              "const": true
             }
           },
           "required": [
-            "runId",
-            "type",
-            "text"
+            "executionId",
+            "kind",
+            "text",
+            "provisional"
           ],
           "additionalProperties": false
         }

@@ -150,7 +150,7 @@ def exercise(root, server):
                 calls = 2 if phase == "start" else 1
                 assert (usage["calls"], usage["reportedInput"], usage["reportedOutput"], usage["unsettled"]) == (calls, calls*21, calls*6, 0)
                 turns = request(ws, "session/transcript", {"sessionId":sid})
-                assert turns[0]["activity"].count("tool.started read_file") == 1
+                assert turns[0]["activity"].count("tool.completed read_file") == 1
                 if phase == "resume":
                     assert len(turns) == 2 and turns[0]["result"] == "The file says violet-47."
                     pinned_sid = sid

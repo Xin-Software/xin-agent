@@ -101,7 +101,7 @@ def execute(call, sid, size, expected, state="completed"):
     for _ in range(200):
         run = call("run/get", runId=rid)
         if run["state"] not in {"queued", "running", "suspended", "resuming"}:
-            assert run["state"] == state and run["result"] == expected, (run, call("execution/trace", runId=rid))
+            assert run["state"] == state and run["result"] == expected, (run, call("execution/occurrences", executionId=rid))
             return
         time.sleep(.05)
     raise AssertionError("Workflow did not finish")

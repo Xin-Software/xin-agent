@@ -1,3 +1,4 @@
+from record_queries import records
 # /// script
 # dependencies = ["websocket-client==1.9.0"]
 # ///
@@ -66,7 +67,7 @@ def exercise(state, parallel=False):
                 api("interaction/respond",interactionId=question["interactionId"],expectedRevision=1,idempotencyKey=question["interactionId"],response="continue")
         result=finish(api,run)
         assert result["result"]==3,result
-        children=api("execution/children",runId=run)
+        children=records(api,run,"children")
         assert len(children)==3 and len({c["child"] for c in children})==3,children
         assert [c["outcome"] for c in children]==["repeat","repeat","done"],children
         assert all(api("run/get",runId=c["child"])["workflowVersion"]==published["basis"] for c in children)

@@ -1,3 +1,4 @@
+from record_queries import records
 # /// script
 # dependencies = ["websocket-client==1.9.0"]
 # ///
@@ -50,8 +51,8 @@ def exercise(state):
             run=api("run/submit",workflow=candidate["id"],input={"value":None},idempotencyKey=candidate["id"])["runId"]
             completed=finish(api,run,"cancelled" if mode=="cancelled" else "completed" if mode=="first-success" else "failed")
             if mode=="first-success":assert completed["result"]==8 and completed["outcome"]=="text",completed
-            trace=api("execution/trace",runId=run)
-            assert sum(e["type"]=="cancellation.requested" for e in trace)==(2 if mode=="cancelled" else 1),trace
+            trace=records(api,run)
+            assert sum("cancellationRequest" in (e["provenance"] or {}) for e in trace)==(2 if mode=="cancelled" else 1),trace
             with sqlite3.connect(state/"elsa.db") as db:
                 snapshot=json.loads(db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(run,)).fetchone()[0])
             winner=json.loads(snapshot["properties"]["Xin:Race:race"])
@@ -72,8 +73,8 @@ def exercise(state):
             assert result["result"]==value and result["outcome"]==key,result
             states={q["title"].lower():q["state"] for q in api("interaction/list",runId=run)}
             assert states[key]=="resolved" and states["count" if key=="text" else "text"]=="cancelled",states
-            trace=api("execution/trace",runId=run)
-            assert sum(e["type"]=="cancellation.requested" for e in trace)==1,trace
+            trace=records(api,run)
+            assert sum("cancellationRequest" in (e["provenance"] or {}) for e in trace)==1,trace
             loser=next(x for x in restored if x["interactionId"]!=q["interactionId"])
             try:api("interaction/respond",interactionId=loser["interactionId"],expectedRevision=1,idempotencyKey="late",response=1 if key=="text" else "late")
             except ValueError:pass
@@ -106,7 +107,7 @@ def exercise(state):
         api("interaction/respond",interactionId=q["interactionId"],expectedRevision=1,idempotencyKey="cancel-child",response=7)
         result=finish(api,run)
         assert result["result"]==7 and result["outcome"]=="count",result
-        children=api("execution/children",runId=run)
+        children=records(api,run,"children")
         assert len(children)==1 and children[0]["state"]=="cancelled",children
         assert all(q["state"]!="pending" for q in api("interaction/list",runId=run))
 
@@ -131,7 +132,7 @@ def exercise(state):
         question=next(q for q in pending(api,loop_run,2) if q["title"]=="Right")
         answer(api,question)
         assert finish(api,loop_run,"cancelled")["state"]=="cancelled"
-        children=api("execution/children",runId=loop_run)
+        children=records(api,loop_run,"children")
         assert len(children)==1 and children[0]["state"]=="cancelled",children
 
     with host(state,True) as api:

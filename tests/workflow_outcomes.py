@@ -1,3 +1,4 @@
+from record_queries import records
 # /// script
 # dependencies = ["websocket-client==1.9.0"]
 # ///
@@ -70,7 +71,7 @@ def exercise(state):
                 api("interaction/respond",interactionId=question["interactionId"],expectedRevision=1,idempotencyKey="answer",response=outcome)
                 final=finish(api,rid)
                 assert (final["outcome"],final["result"])==(outcome,expected),final
-                receipt,=api("execution/children",runId=rid)
+                receipt,=records(api,rid,"children")
                 assert receipt["outcome"]==outcome,receipt
         # Dynamic callable selection narrows execution without changing declared ports.
         direct=copy.deepcopy(parent)
@@ -83,7 +84,7 @@ def exercise(state):
         direct_id=api("run/submit",workflow=direct["id"],input={"value":"start"},idempotencyKey="direct")["runId"]
         final=finish(api,direct_id)
         assert final["outcome"]=="response" and final["result"]=="fixture: original operation",final
-        assert not api("execution/children",runId=direct_id)
+        assert not records(api,direct_id,"children")
         # Wrong outcome references and wrong Return types fail server validation.
         bad=copy.deepcopy(parent)
         bad["id"]="outcome-invalid"
@@ -116,7 +117,7 @@ def exercise(state):
         api("interaction/respond",interactionId=restored["interactionId"],expectedRevision=1,idempotencyKey="resume",response="clarify")
         result=json.loads(finish(api,rid)["result"])
         assert result==dict(outcome="clarify",value='[1,2]'),result
-        receipt,=api("execution/children",runId=rid)
+        receipt,=records(api,rid,"children")
         assert receipt["outcome"]=="clarify" and api("run/get",runId=receipt["child"])["workflowVersion"]==published["basis"],receipt
 
 

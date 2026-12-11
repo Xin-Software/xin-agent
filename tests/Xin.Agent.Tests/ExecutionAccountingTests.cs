@@ -22,7 +22,7 @@ public sealed class ExecutionAccountingTests : IDisposable
         using var db = new SqliteConnection($"Data Source={Path};Pooling=False");
         db.Open();
         using var command = db.CreateCommand();
-        command.CommandText = "DELETE FROM payloads; DELETE FROM journal; DELETE FROM occurrence_evidence; DELETE FROM model_prompts;";
+        command.CommandText = "DELETE FROM occurrence_evidence; DELETE FROM model_evidence;";
         command.ExecuteNonQuery();
     }
 

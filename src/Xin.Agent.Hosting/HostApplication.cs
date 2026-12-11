@@ -191,7 +191,6 @@ public static class HostApplication
         builder.Services.AddSingleton<ISessionStore>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IResourceAccounting>(sp => sp.GetRequiredService<RunStore>().Accounting);
         builder.Services.AddSingleton<IExecutionRecords>(sp => sp.GetRequiredService<RunStore>());
-        builder.Services.AddSingleton<IExecutionJournal>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IWorkflowDefinitions>(sp => sp.GetRequiredService<RunStore>().Definitions);
         builder.Services.AddSingleton<IHumanInteractions>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IRunDispatch>(sp => sp.GetRequiredService<RunStore>());
@@ -221,11 +220,6 @@ public static class HostApplication
                     if (!ctx.RequestServices.GetRequiredService<Execution>().Ready) throw new ApiError(503, "starting");
                 }
                 await next();
-            }
-            catch (ReplayGap gap) when (!ctx.Response.HasStarted)
-            {
-                ctx.Response.StatusCode = 409;
-                await ctx.Response.WriteAsJsonAsync(new { error = gap.Message, gap.EarliestSequence });
             }
             catch (ApiError error) when (!ctx.Response.HasStarted)
             {
@@ -290,7 +284,7 @@ public static class HostApplication
             Fields.Object(body.RootElement, "note");
             return db.Annotate(Protocol.Owner(ctx), id, Fields.Text(body.RootElement, "note", 512) ?? throw new ApiError(422, "missing_note"));
         });
-        app.MapGet("/v1/runs/{id}/children", (string id, HttpContext ctx, RunStore db) => db.Children(Protocol.Owner(ctx), id));
+        app.MapGet("/v1/executions/{id}/children", (string id, HttpContext ctx, RunStore db, string? after, int? limit) => db.ChildInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
         app.MapGet("/v1/runs/{id}/usage", (string id, bool? inclusive, HttpContext ctx, IResourceAccounting db) => db.GetUsage(Protocol.Owner(ctx), id, inclusive ?? true));
         app.MapGet("/v1/sessions", (HttpContext ctx, ISessionStore db) => db.Sessions(Protocol.Owner(ctx)));
         app.MapGet("/v1/sessions/{id}", (string id, HttpContext ctx, ISessionStore db) => db.Session(Protocol.Owner(ctx), id));
@@ -312,6 +306,9 @@ public static class HostApplication
         app.MapGet("/v1/executions/{id}/occurrences/{occurrence}", (HttpContext ctx, RunStore db, string id, string occurrence) => db.Occurrence(Protocol.Owner(ctx), id, occurrence));
         app.MapGet("/v1/executions/{id}/occurrences/{occurrence}/evidence/{direction}/{port}", (HttpContext ctx, RunStore db, string id, string occurrence, string direction, string port) => db.EvidenceValue(Protocol.Owner(ctx), id, occurrence, direction, port));
         app.MapGet("/v1/executions/{id}/models", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.ModelInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
+        app.MapGet("/v1/executions/{id}/models/{invocation}/evidence/{direction}", (HttpContext ctx, RunStore db, string id, string invocation, string direction) => db.ModelEvidence(Protocol.Owner(ctx), id, invocation, direction));
+        app.MapGet("/v1/executions/{id}/tools/{invocation}/evidence", (HttpContext ctx, RunStore db, string id, string invocation) => db.ToolEvidence(Protocol.Owner(ctx), id, invocation));
+        app.MapPost("/v1/executions/{id}/expire-evidence", (HttpContext ctx, RunStore db, string id) => { db.ExpireEvidence(Protocol.Owner(ctx), id); return new { expired = true }; });
         app.MapGet("/v1/executions/{id}/tools", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.ToolInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
         app.MapGet("/v1/runs", (HttpContext ctx, IRunAdmission db) => db.List(Protocol.Owner(ctx)));
         app.MapGet("/v1/runs/{id}", (string id, HttpContext ctx, IRunAdmission db) => db.Get(Protocol.Owner(ctx), id));
@@ -322,10 +319,7 @@ public static class HostApplication
             return Results.Accepted($"/v1/runs/{run.RunId}", run);
         });
         app.MapPost("/v1/runs/{id}/cancel", (string id, HttpContext ctx, IRunAdmission db) => db.Cancel(Protocol.Owner(ctx), id));
-        app.MapGet("/v1/runs/{id}/stream", Replay.Stream);
-        foreach (var route in new[] { "events", "trace" })
-            app.MapGet("/v1/runs/{id}/" + route, (string id, long? afterSequence, string? eventType, string? activityId, HttpContext ctx, IExecutionJournal db) =>
-                db.Events(Protocol.Owner(ctx), id, afterSequence is < 0 ? throw new ApiError(422, "invalid_cursor") : afterSequence ?? 0, replay: route == "events", eventType: eventType, activity: activityId, filter: TraceFilter.Parse(name => ctx.Request.Query[name].FirstOrDefault())));
+        app.MapGet("/v1/executions/{id}/changes", ExecutionChanges.Stream);
         app.MapGet("/v1/interactions", (HttpContext ctx, string? runId, IHumanInteractions db) => db.Interactions(Protocol.DecisionScope(ctx), run: runId));
         app.MapGet("/v1/interactions/{id}", (string id, HttpContext ctx, RunStore db) => Protocol.Interaction(db, Protocol.DecisionScope(ctx), id));
         app.MapPost("/v1/interactions/{id}/respond", async (string id, HttpContext ctx, RunStore db) =>

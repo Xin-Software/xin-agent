@@ -1,4 +1,5 @@
 """Native background scheduling, safe completion and interrupted job recovery."""
+from record_queries import records, occurrence
 import copy
 import json
 import os
@@ -47,15 +48,17 @@ def running_race(api, cooperative):
     publish(api,d)
     rid=api("run/submit",workflow=d["id"],input={"value":None},idempotencyKey=d["id"])["runId"]
     assert finish(api,rid)["result"]==500
-    trace=api("execution/trace",runId=rid)
-    signal=next(i for i,e in enumerate(trace) if e["type"]=="cancellation.requested")
+    observed=records(api,rid)
+    race=next(o for o in observed if o["activityId"]=="race" and "cancellationRequest" in (o["provenance"] or {}))
+    assert race["provenance"]["cancellationRequest"]["winner"]["source"]=="first",race
     for key in ("first","second"):
-        # Native scheduling plus actual background dispatch occurred before winner selection.
-        starts=[i for i,e in enumerate(trace) if e["type"]=="activity.started" and e.get("activityId")==key+"__operation"]
-        assert len([i for i in starts if i<signal])>=2,(key,trace)
-    cancelled=[e for e in trace if e["type"]=="operation.produced_cancelled" and e.get("activityId")=="second"]
-    assert bool(cancelled)==cooperative,trace
-    assert sum(e["type"]=="cancellation.requested" for e in trace)==1
+        operation=next(o for o in observed if o["activityId"]==key)
+        # Native dispatch and detached execution are phases of one occurrence.
+        assert "dispatch" in operation["phases"] and "background" in operation["phases"], operation
+        assert operation["startedAt"] <= race["startedAt"], observed
+    second=next(o for o in observed if o["activityId"]=="second")
+    assert (second["resultCase"]=="cancelled")==cooperative,observed
+    assert sum("cancellationRequest" in (o["provenance"] or {}) for o in observed)==1
 
 
 def exercise(state):
@@ -64,30 +67,30 @@ def exercise(state):
         publish(api,graph)
         rid=api("run/submit",workflow=graph["id"],input={"value":True},idempotencyKey="fault")["runId"]
         assert finish(api,rid,"failed")["state"]=="failed"
-        assert not any(e["type"]=="operation.produced_failure" for e in api("execution/trace",runId=rid))
+        assert not any(e["resultCase"]=="failure" and e["behavior"]=="produced" for e in records(api,rid))
         graph=operation_graph("Qualification.SettlingDelay");graph["id"]="interrupted-operation"
         publish(api,graph)
         rid=api("run/submit",workflow=graph["id"],input={"value":True},idempotencyKey="interrupt")["runId"]
         question=pending(api,rid,1)[0]
         for _ in range(200):
-            starts=[e for e in api("execution/trace",runId=rid) if e["type"]=="activity.started" and e.get("activityId")=="left__operation"]
-            if len(starts)>=2:break
+            starts=occurrence(api,rid,"left")
+            if starts and "background" in starts[0]["phases"]:break
             time.sleep(.02)
         else:raise AssertionError("Native background operation did not start")
         answer(api,question)
         for _ in range(100):
-            if any(e["type"]=="cancellation.requested" for e in api("execution/trace",runId=rid)) and api("run/get",runId=rid)["state"]=="suspended":break
+            if any("cancellationRequest" in (e["provenance"] or {}) for e in records(api,rid)) and api("run/get",runId=rid)["state"]=="suspended":break
             time.sleep(.02)
         else:raise AssertionError("Cancellation request was not recorded")
         assert api("run/get",runId=rid)["state"]=="suspended"
         with sqlite3.connect(state/"elsa.db") as db:
             snapshot=json.loads(db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(rid,)).fetchone()[0])
         assert json.loads(snapshot["properties"]["Xin:CancellationSignals"])==["cancel"]
-        before=len(api("execution/trace",runId=rid))
+        before={o["id"]:o["resultCase"] for o in records(api,rid)}
     with host(state,False,binary=BINARY) as api:
         # No receipt proves settlement. A lost local job must never be replayed or labelled Cancelled.
         assert finish(api,rid,"interrupted")["state"]=="interrupted"
-        assert not any(e["type"].startswith("operation.produced_") for e in api("execution/trace",runId=rid)[before:])
+        assert all(o["resultCase"]==before.get(o["id"]) for o in records(api,rid) if o["behavior"]=="produced")
     with host(state,False,binary=BINARY) as api:
         running_race(api,True)
         running_race(api,False)
@@ -119,10 +122,11 @@ def exercise(state):
             final=finish(api,rid,"cancelled" if cancelled else "completed")
             if not cancelled:
                 assert final["result"]=={"left":"unused","right":"unused"},final
-                trace=api("execution/trace",runId=rid)
-                assert sum(e["type"]=="block.routed" and e.get("activityId")=="right" for e in trace)==1,trace
-                assert sum(e["type"]=="cancellation.requested" for e in trace)==1,trace
-            starts=[e for e in api("execution/trace",runId=rid) if e["type"]=="activity.started" and e.get("activityId")=="left"]
+                observed=records(api,rid)
+                assert len(occurrence(api,rid,"right"))==1,observed
+                assert occurrence(api,rid,"right")[0]["outcomes"]==["done"],observed
+                assert sum("cancellationRequest" in (o["provenance"] or {}) for o in observed)==1,observed
+            starts=occurrence(api,rid,"left")
             assert len(starts)==1,starts
     print("Background native faults and interrupted cancellation recovery passed")
 

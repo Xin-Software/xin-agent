@@ -5,7 +5,19 @@ namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {
-    public void CheckpointObserved(string run) => writer.Write(() => writer.Exec("UPDATE runs SET checkpoint_at=$1 WHERE id=$0", run, Now()));
+    public ExecutionRecordChange RecordChange(string owner, string run)
+    {
+        lock (writer.Sync)
+        {
+            var execution = Get(owner, run);
+            return new(run, Convert.ToInt64(writer.Scalar("SELECT record_revision FROM runs WHERE id=$0", run)), execution.State);
+        }
+    }
+    public void CheckpointObserved(string run) => writer.Write(() =>
+    {
+        writer.Changed(run);
+        return writer.Exec("UPDATE runs SET checkpoint_at=$1 WHERE id=$0", run, Now());
+    });
 
     public ExecutionRecord Execution(string owner, string id)
     {
@@ -15,9 +27,14 @@ public sealed partial class RunStore
             var metadata = writer.Rows("""
                 SELECT r.updated,r.checkpoint_at,i.parent,i.visit FROM runs r LEFT JOIN invocations i ON i.child=r.id WHERE r.id=$0
                 """, r => (Updated: r.GetString(0), Checkpoint: Text(r, 1), Parent: Text(r, 2), Visit: Text(r, 3)), id).Single();
+            var terminal = BlockValue(id, "reply.operation");
+            var operation = terminal == null ? (OperationalValue<JsonElement>?)null : JsonSerializer.Deserialize<OperationalValue<JsonElement>>(terminal, WorkflowDesign.Json);
+            var resultCase = operation switch { OperationalFailure => "failure", OperationalCancelled => "cancelled", _ => run.State == "completed" ? "success" : null };
+            JsonElement? failure = operation is OperationalFailure failed ? JsonSerializer.SerializeToElement(failed, JsonSerializerOptions.Web) : null;
+            JsonElement? cancellation = operation is OperationalCancelled cancelled ? JsonSerializer.SerializeToElement(cancelled, JsonSerializerOptions.Web) : null;
             return new(id, run.Workflow, run.WorkflowVersion, run.State, run.CreatedAt, metadata.Updated, metadata.Checkpoint,
                 metadata.Parent, metadata.Visit, run.Outcome, run.TypedResult.ValueKind != JsonValueKind.Undefined ? run.TypedResult : run.Result == null ? null : JsonSerializer.SerializeToElement(run.Result),
-                run.Reason, accounting.UsageForRun(id));
+                run.Reason, accounting.UsageForRun(id), resultCase, failure, cancellation);
         }
     }
 

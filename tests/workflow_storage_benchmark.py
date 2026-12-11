@@ -12,6 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from workflow_invocation import host, publish, finish, row, route
 from workflow_scheduling import ref
+from record_queries import records
 
 
 def graph(count, parallel):
@@ -52,8 +53,8 @@ def run(binary):
                             rid=api("run/submit",workflow="scaling",input={"value":{"content":"x"*size}},idempotencyKey=str(iteration))["runId"]
                             assert finish(api,rid)["result"]["content"]=="x"*size
                             wall=(time.perf_counter()-started)*1000
-                            trace=api("execution/trace",runId=rid)
-                            stamps=[datetime.fromisoformat(e["occurredAt"]) for e in trace]
+                            occurrences=records(api,rid)
+                            stamps=[datetime.fromisoformat(o[k]) for o in occurrences for k in ("startedAt","updatedAt")]
                             with sqlite3.connect(state/"elsa.db") as db:
                                 raw=db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(rid,)).fetchone()[0]
                                 snapshot=json.loads(raw)
@@ -62,7 +63,7 @@ def run(binary):
                             for pid in children:
                                 fields={line.split(':')[0]:line.split(':')[1].strip() for line in Path(f"/proc/{pid}/status").read_text().splitlines() if ':' in line}
                                 memory.append({k:fields.get(k) for k in ("VmRSS","VmHWM")})
-                            samples.append(dict(warmup=iteration==0,wallMs=wall,traceSpanMs=(max(stamps)-min(stamps)).total_seconds()*1000,
+                            samples.append(dict(warmup=iteration==0,wallMs=wall,occurrenceSpanMs=(max(stamps)-min(stamps)).total_seconds()*1000,
                                 workflowStateBytes=len(raw.encode()),nativeVariableBytes=sum(len(json.dumps(c["properties"].get("Variables",{})).encode()) for c in snapshot.get("activityExecutionContexts",{}).get("$values",[])),
                                 databaseBytes=sum(p.stat().st_size for p in state.glob("*.db*")),memory=memory))
                         results.append(dict(parallel=parallel,count=count,payloadBytes=size,samples=samples))

@@ -10,7 +10,7 @@ public sealed partial class RunStore
 {
     public void RecordSelectionFallback(string run) => writer.Write(() =>
     {
-        journal.Append(run, "resource.selection_fallback");
+        writer.Changed(run);
         return 0;
     });
 
@@ -30,7 +30,7 @@ public sealed partial class RunStore
     private void WriteResolution(string run, Resource resource)
     {
         writer.Exec("INSERT INTO resolutions(run,type,id,revision) VALUES($0,$1,$2,$3)", run, resource.Type, resource.Id, resource.Revision);
-        journal.Append(run, "resource.resolved", new { resource.Type, resource.Id, resource.Revision });
+        writer.Changed(run);
     }
 
     public List<object> Resolved(string owner, string run)

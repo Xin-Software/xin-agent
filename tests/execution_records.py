@@ -44,8 +44,8 @@ def exercise(state):
         assert db.execute('SELECT count(*) FROM WorkflowInstances').fetchone()[0] > 0
     with sqlite3.connect(state/'xin.db') as db:
         assert db.execute('SELECT count(*) FROM occurrence_evidence WHERE value IS NOT NULL').fetchone()[0] == 0
-        assert db.execute('SELECT count(*) FROM payloads').fetchone()[0] == 0
-        assert db.execute('SELECT count(*) FROM model_prompts').fetchone()[0] == 0
+        assert not db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('journal','payloads')").fetchall()
+        assert db.execute('SELECT count(*) FROM model_evidence WHERE parts IS NOT NULL').fetchone()[0] == 0
     print('Structured records, background ownership, bounded inspection and evidence-independent recovery passed')
 
 

@@ -22,7 +22,7 @@ public sealed partial class RunStore
         writer.Exec("INSERT INTO block_questions VALUES($0,$1,$2,'confirm',$3,$4,$5,'staged',NULL,NULL,NULL,$6,$7)", visit, run, block,
             "Approve " + tool.Id + " once?", proposal, "[\"approve\",\"reject\"]", Now(), DateTimeOffset.UtcNow.AddHours(1).ToString("O"));
         writer.Exec("INSERT INTO tool_approvals VALUES($0,$1,NULL)", visit, digest);
-        journal.Append(run, "tool.proposed", new { tool = tool.Id, tool.Revision, interactionId = visit });
+        writer.Changed(run);
         return 0;
     });
 
@@ -37,7 +37,7 @@ public sealed partial class RunStore
             AND q.answer='approve' AND q.expires>$4)
             """, call, digest, block.Value.Visit, run, Now()) != 1)
             throw new InvalidOperationException("tool_approval_required");
-        journal.Append(run, "tool.approved", new { tool = tool.Id, interactionId = block.Value.Visit });
+        writer.Changed(run);
         return 0;
     });
 }

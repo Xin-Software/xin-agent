@@ -11,12 +11,10 @@ public sealed partial class RunStore
         {
             var usage = accounting.UsageForRun(run, true);
             var rootUsage = IsChild(run) ? accounting.UsageForRun(TraceParent(run).Root, true) : usage;
-            var counters = writer.Rows("""
-                SELECT COALESCE(MAX(seq),0),COALESCE(sum(CASE WHEN type='tool.failed' THEN 1 ELSE 0 END),0)
-                FROM journal WHERE run=$0
-                """, r => (Seq: r.GetInt64(0), Failures: r.GetInt64(1)), run).Single();
+            var revision = Convert.ToInt64(writer.Scalar("SELECT record_revision FROM runs WHERE id=$0", run));
+            var failures = Convert.ToInt64(writer.Scalar("SELECT count(*) FROM local_calls WHERE run=$0 AND status='failed'", run));
             var state = writer.Scalar("SELECT state FROM runs WHERE id=$0", run) as string;
-            return new(counters.Seq, state != "completed", usage, Math.Max(0, Limits.Calls - rootUsage.Calls), counters.Failures);
+            return new(revision, state != "completed", usage, Math.Max(0, Limits.Calls - rootUsage.Calls), failures);
         }
     }
 
@@ -35,8 +33,8 @@ public sealed partial class RunStore
         Catalog.Secrets.Reject(note);
         var prior = Annotations(owner, run);
         if (prior.Count == 32) throw new ApiError(429, "annotation_capacity");
-        journal.Append(run, "execution.annotated");
-        var sequence = Convert.ToInt64(writer.Scalar("SELECT MAX(seq) FROM journal WHERE run=$0", run));
+        writer.Changed(run);
+        var sequence = Convert.ToInt64(writer.Scalar("SELECT COALESCE(MAX(seq),0)+1 FROM annotations WHERE run=$0", run));
         writer.Exec("INSERT INTO annotations VALUES($0,$1,$2,$3)", run, sequence, owner, note);
         return new Annotation(sequence, owner, note);
     });

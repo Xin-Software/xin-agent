@@ -229,12 +229,12 @@
     <div id="snapshot" data-stream="{{ .Stream }}">
       <section class="panelbox">
         <div class="listrow">
-          <h2>{{ .Detail.workflow }}</h2>
-          <strong>{{ .Detail.state }}</strong>
+          <h2>{{ .Detail.workflowId }}</h2>
+          <strong>{{ .Detail.status }}</strong>
         </div>
         <p class="muted">
-          Pinned revision <code>{{ .Detail.workflowVersion }}</code> · Started
-          {{ .Detail.createdAt }}
+          Pinned revision <code>{{ .Detail.workflowRevision }}</code> · Started
+          {{ .Detail.admittedAt }}
         </p>
         {{ if .Detail.reason }}
           <p class="alert">{{ .Detail.reason }}</p>
@@ -250,18 +250,26 @@
           </form>
         {{ end }}
         <div id="execution-graph" data-run="{{ .Run }}"></div>
-        <h3>Activity visits</h3>
+        <h3>Activity occurrences</h3>
         {{ range .Visits }}
-          <details id="visit-{{ .visit }}" data-block="{{ .block }}">
-            <summary>{{ .title }} · Visit {{ .number }}</summary>
-            {{ if and .typed .hasInput }}<h4>Resolved input</h4><pre><code>{{ pretty .input }}</code></pre>{{ else if ne .input nil }}<h4>Resolved input</h4><pre><code>{{ .input }}</code></pre>{{ end }}
-            {{ if and .typed .hasOperand }}<h4>Comparison operand</h4><pre><code>{{ pretty .operand }}</code></pre>{{ else if ne .operand nil }}<h4>Comparison operand</h4><pre><code>{{ .operand }}</code></pre>{{ end }}
-            <h4>Output</h4>
-            {{ if and .typed .hasOutput }}<pre><code>{{ pretty .output }}</code></pre>{{ else if ne .output nil }}<pre><code>{{ .output }}</code></pre>{{ else }}<p>No output recorded.</p>{{ end }}
+          <details id="visit-{{ .id }}" data-block="{{ .activityId }}">
+            <summary>{{ or .title .activityId }} · Occurrence {{ .number }} · {{ .status }}</summary>
+            <p>{{ .resultCase }} {{ .behavior }} · {{ .observedDurationMs }} ms</p>
+            <p>Outcomes: {{ range .outcomes }}{{ . }} {{ end }}</p>
+            <a href="{{ $.Base }}/executions?id={{ $.Run }}&amp;occurrence={{ .id }}#value-evidence">Inspect value evidence</a>
+            {{ if .provenance }}<pre>{{ pretty .provenance }}</pre>{{ end }}
+            {{ if .phases }}<pre>{{ pretty .phases }}</pre>{{ end }}
           </details>
-        {{ else }}
-          <p>No authored block visits recorded.</p>
-        {{ end }}
+        {{ else }}<p>No authored activity occurrences recorded.</p>{{ end }}
+        {{ if .RecordCursor }}<a href="{{ .Base }}/executions?id={{ .Run }}&amp;occurrencesAfter={{ .RecordCursor }}">Next occurrences</a>{{ end }}
+        {{ if .ValueEvidence }}<section id="value-evidence"><h3>Value evidence</h3>
+          {{ range .ValueEvidence }}<h4>{{ .direction }} · {{ .portId }} · {{ .availability }}</h4>
+          {{ if or (eq .availability "available") (eq .availability "redacted") }}<pre>{{ pretty .value }}</pre>{{ end }}{{ end }}
+        </section>{{ end }}
+        {{ if .Tools }}<h3>Tool invocations</h3>{{ range .Tools }}<details><summary>{{ .tool }} · {{ .status }}</summary><pre>{{ pretty . }}</pre>{{ if eq .kind "registered" }}<a href="{{ $.Base }}/executions?id={{ $.Run }}&amp;toolInvocation={{ .id }}#tool-evidence">Inspect tool evidence</a>{{ end }}</details>{{ end }}{{ end }}
+        {{ if .ToolEvidence }}<section id="tool-evidence"><h3>Tool evidence · {{ .ToolEvidence.availability }}</h3>{{ if .ToolEvidence.value }}<pre>{{ pretty .ToolEvidence.value }}</pre>{{ end }}</section>{{ end }}
+        {{ if .ToolCursor }}<a href="{{ .Base }}/executions?id={{ .Run }}&amp;toolsAfter={{ .ToolCursor }}">Next tools</a>{{ end }}
+        {{ if .ChildCursor }}<a href="{{ .Base }}/executions?id={{ .Run }}&amp;childrenAfter={{ .ChildCursor }}">Next child invocations</a>{{ end }}
         {{ range .Children }}
           <a class="listrow" href="{{ $.Base }}/executions?id={{ .child }}"
             >Child · {{ .binding }} <span>{{ .state }} →</span></a
@@ -276,17 +284,18 @@
           <h3>Model calls</h3>
           <ol>
           {{ range .ModelCalls }}
-            <li>{{ or .block "Model call" }}{{ if .visit }} · Visit {{ .visit }}{{ end }}
-              {{ if .recorded }}
-                <a href="{{ $.Base }}/executions?id={{ $.Run }}&amp;attempt={{ .attempt }}#model-prompt">View prompt</a>
-              {{ else }} · Prompt unavailable for this call{{ end }}
+            <li>{{ or .model "Model call" }} · {{ .status }} · {{ .occurrenceId }}
+              {{ if or (eq .requestEvidence "available") (eq .requestEvidence "redacted") (eq .responseEvidence "available") }}
+                <a href="{{ $.Base }}/executions?id={{ $.Run }}&amp;attempt={{ .id }}#model-prompt">Inspect messages</a>
+              {{ else }} · Request evidence {{ .requestEvidence }}{{ end }}
             </li>
           {{ end }}
           </ol>
+          {{ if .ModelCursor }}<a href="{{ .Base }}/executions?id={{ .Run }}&amp;modelsAfter={{ .ModelCursor }}">Next models</a>{{ end }}
           {{ if .Attempt }}
             <section id="model-prompt">
-              <h3>Model prompt</h3>
-              {{ range .Prompt }}<h4>{{ .Role }}</h4><pre><code>{{ .Text }}</code></pre>{{ if .Data }}<pre><code>{{ pretty .Data }}</code></pre>{{ end }}{{ else }}<p>No message content.</p>{{ end }}
+              <h3>Model request and response evidence</h3>
+              {{ range .ModelEvidence }}<h4>{{ .direction }} — {{ .availability }}</h4>{{ if .value }}<pre><code>{{ pretty .value }}</code></pre>{{ end }}{{ end }}
             </section>
           {{ end }}
         {{ else if and (not .PromptSupport) .Usage.calls }}
@@ -297,40 +306,21 @@
           {{ .Usage.calls }} calls · {{ .Usage.reportedInput }} input tokens ·
           {{ .Usage.reportedOutput }} output tokens
         </p>
-        {{ if isString .Detail.result }}
-          <h3>Result</h3><div class="markdown" hx-disable>{{ markdown .Detail.result }}</div>
-        {{ else if .Detail.hasTypedResult }}
-          <h3>Result</h3><pre>{{ pretty .Detail.result }}</pre>
+        {{ if isString .Detail.value }}
+          <h3>Result</h3><div class="markdown" hx-disable>{{ markdown .Detail.value }}</div>
+        {{ else if ne .Detail.value nil }}
+          <h3>Result</h3><pre>{{ pretty .Detail.value }}</pre>
         {{ end }}
-        <details id="journal">
-          <summary>Execution journal</summary>
-          {{ range .Journal }}
-            <details
-              data-event="{{ .type }}"
-              data-activity="{{ .activityId }}"
-              data-time="{{ .occurredAt }}"
-              data-occurrence="{{ .occurrenceId }}"
-              data-exit="{{ .payload.exit }}"
-            >
-              <summary>
-                {{ .sequence }} · {{ .type }} · {{ .activityId }} ·
-                {{ .occurredAt }}
-              </summary>
-              <pre>{{ pretty .payload }}</pre>
-            </details>
-          {{ end }}{{ if .Journal }}
-            <a
-              href="{{ .Base }}/executions?id={{ .Run }}&after={{ (index .Journal (last .Journal)).sequence }}#journal"
-              >Next page</a
-            >
-          {{ end }}
-        </details>
+        {{ if .Detail.failure }}<h3>Operational failure</h3><pre>{{ pretty .Detail.failure }}</pre>{{ end }}
+        {{ if .Detail.cancellation }}<h3>Operational cancellation</h3><pre>{{ pretty .Detail.cancellation }}</pre>{{ end }}
+        <p class="muted">Native checkpoint observed: {{ or .Detail.nativeCheckpointObservedAt "not confirmed" }}. Activity observations and settled operation receipts have independent durability boundaries.</p>
       </section>
       {{ template "requests" . }}
     </div>
   {{ else }}
     <section class="panelbox">
       <h2>Recent executions</h2>
+      {{ if .ExecutionCursor }}<a href="{{ .Base }}/executions?after={{ .ExecutionCursor }}">Next executions</a>{{ end }}
       {{ range .Items }}
         <a
           class="listrow"
@@ -338,9 +328,9 @@
           hx-target="#workspace"
           hx-select="#workspace"
           hx-swap="outerHTML"
-          href="{{ $.Base }}/executions?id={{ .runId }}"
-          ><strong>{{ .workflow }}</strong
-          ><span>{{ .state }} · {{ .createdAt }} →</span></a
+          href="{{ $.Base }}/executions?id={{ .id }}"
+          ><strong>{{ .workflowId }}</strong
+          ><span>{{ .status }} · {{ .admittedAt }} →</span></a
         >
       {{ else }}
         <p>Executions appear here when a workflow starts.</p>

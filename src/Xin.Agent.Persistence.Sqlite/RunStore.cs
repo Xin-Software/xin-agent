@@ -4,17 +4,16 @@ using Microsoft.Data.Sqlite;
 
 namespace Xin.Agent.Persistence.Sqlite;
 
-public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore, IExecutionJournal, IExecutionRecords, IHumanInteractions, IRunDispatch, IBlockState, IResourceUse, IToolOperations
+public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore, IExecutionRecords, IHumanInteractions, IRunDispatch, IBlockState, IResourceUse, IToolOperations
 {
     private readonly SqliteConnection db;
     private readonly SqliteWriteContext writer;
-    private readonly SqliteJournal journal;
     private readonly bool captureEvidence;
     private readonly SqliteAccounting accounting;
     public IResourceAccounting Accounting => accounting;
     public IWorkflowDefinitions Definitions { get; }
     private readonly SemaphoreSlim wake = new(0, 8);
-    internal const int SupportedSchema = 5;
+    internal const int SupportedSchema = 6;
     private const string Columns = "id,workflow,version,state,created,result,session,CASE WHEN result IS NOT NULL THEN (SELECT CASE WHEN json_valid(body) THEN json_type(body,'$.customProperties.xinData') END FROM workflow_revisions WHERE version=runs.version) END,(SELECT value FROM block_values WHERE run=runs.id AND name='reply.outcome' AND runs.state='completed')";
 
     public Catalog Catalog { get; }
@@ -31,8 +30,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (databaseMiB is < 1 or > 16384) throw new InvalidDataException("Application database limit must be 1 to 16384 MiB");
         db.Open();
         writer = new(db);
-        journal = new(writer, Catalog, captureEvidence);
-        accounting = new(writer, journal, Limits, InvocationPolicyCurrent, Catalog, captureEvidence);
+        accounting = new(writer, Limits, InvocationPolicyCurrent, Catalog, captureEvidence);
         Definitions = new SqliteWorkflowDefinitions(writer);
         var pages = databaseMiB * 1048576L / Convert.ToInt64(writer.Scalar("PRAGMA page_size"));
         if (Convert.ToInt64(writer.Scalar($"PRAGMA max_page_count={pages}")) > pages)
@@ -42,21 +40,19 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (Convert.ToInt32(writer.Scalar("PRAGMA user_version")) > SupportedSchema)
             throw new InvalidOperationException("Unsupported application database version");
         var schema = Convert.ToInt32(writer.Scalar("PRAGMA user_version"));
-        if (schema is not (0 or 5)) throw new InvalidDataException("Obsolete development database. Reset Xin state before starting the typed-only server.");
+        if (schema is not (0 or 6)) throw new InvalidDataException("Obsolete development database. Reset Xin state before starting the typed-only server.");
         if (schema == 0) writer.Write(() => writer.Exec("""
             CREATE TABLE runs(id TEXT PRIMARY KEY, owner TEXT NOT NULL, key TEXT NOT NULL,
               workflow TEXT NOT NULL, version TEXT NOT NULL, prompt TEXT NOT NULL, state TEXT NOT NULL,
-              created TEXT NOT NULL, result TEXT, session TEXT REFERENCES sessions(id),updated TEXT NOT NULL,checkpoint_at TEXT, UNIQUE(owner,key));
+              created TEXT NOT NULL, result TEXT, session TEXT REFERENCES sessions(id),updated TEXT NOT NULL,checkpoint_at TEXT,record_revision INTEGER NOT NULL DEFAULT 0, UNIQUE(owner,key));
             CREATE INDEX ready ON runs(state,created);
-            CREATE TABLE journal(run TEXT REFERENCES runs(id), seq INTEGER, occurred TEXT NOT NULL,
-              type TEXT NOT NULL, activity TEXT, occurrence TEXT, PRIMARY KEY(run,seq));
             CREATE TABLE activity_charges(run TEXT PRIMARY KEY REFERENCES runs(id),activations INTEGER NOT NULL);
             CREATE TABLE mutation_receipts(run TEXT REFERENCES runs(id),visit TEXT,variable TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(run,visit));
             CREATE TABLE sessions(id TEXT PRIMARY KEY,owner TEXT NOT NULL,workflow TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,
                 binding TEXT,checkpoint TEXT);
             CREATE TABLE session_updates(run TEXT PRIMARY KEY REFERENCES runs(id),binding TEXT NOT NULL,checkpoint TEXT NOT NULL);
             CREATE TABLE preferences(owner TEXT PRIMARY KEY,workflow TEXT);
-            PRAGMA user_version=5;
+            PRAGMA user_version=6;
             """));
         writer.Exec("CREATE TABLE IF NOT EXISTS resolutions(run TEXT NOT NULL REFERENCES runs(id),type TEXT NOT NULL,id TEXT NOT NULL,revision TEXT NOT NULL)");
         writer.Exec("CREATE INDEX IF NOT EXISTS resolutions_run ON resolutions(run)");
@@ -71,10 +67,9 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         writer.Exec("CREATE TEMP TABLE dispatching(run TEXT PRIMARY KEY)");
         writer.Exec("CREATE TABLE IF NOT EXISTS reasons(run TEXT PRIMARY KEY REFERENCES runs(id),reason TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS remote_checkpoints(run TEXT PRIMARY KEY REFERENCES runs(id),checkpoint TEXT)");
-        writer.Exec("CREATE TABLE IF NOT EXISTS local_calls(id TEXT PRIMARY KEY,run TEXT REFERENCES runs(id),intent INTEGER NOT NULL,done INTEGER NOT NULL,visit TEXT,tool TEXT,started TEXT NOT NULL,settled TEXT,status TEXT NOT NULL,result TEXT)");
+        writer.Exec("CREATE TABLE IF NOT EXISTS local_calls(id TEXT PRIMARY KEY,run TEXT REFERENCES runs(id),intent INTEGER NOT NULL,done INTEGER NOT NULL,visit TEXT,tool TEXT,started TEXT NOT NULL,settled TEXT,status TEXT NOT NULL,result TEXT,evidence_availability TEXT NOT NULL DEFAULT 'unavailable',model_attempt TEXT REFERENCES attempts(id))");
         if (writer.Scalar("SELECT 1 FROM pragma_table_info('local_calls') WHERE name='visit'") == null)
             throw new InvalidDataException("Obsolete development state. Reset the state directory for the operational value architecture.");
-        writer.Exec("CREATE TABLE IF NOT EXISTS payloads(run TEXT NOT NULL,seq INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(run,seq),FOREIGN KEY(run,seq) REFERENCES journal(run,seq))");
         writer.Exec("CREATE TABLE IF NOT EXISTS metrics(run TEXT REFERENCES runs(id),name TEXT NOT NULL,value REAL NOT NULL,seq INTEGER NOT NULL,PRIMARY KEY(run,seq))");
         writer.Exec("CREATE TABLE IF NOT EXISTS external_decisions(run TEXT REFERENCES runs(id),key TEXT NOT NULL,checkpoint TEXT NOT NULL,digest TEXT NOT NULL,operation TEXT NOT NULL,outcome TEXT NOT NULL,PRIMARY KEY(run,key),UNIQUE(run,checkpoint))");
         writer.Exec("CREATE TABLE IF NOT EXISTS remote_cancellations(run TEXT PRIMARY KEY REFERENCES runs(id))");
@@ -159,7 +154,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (Catalog.SubjectGrants(owner) is { } grants) SaveScope(id, "", grants);
         writer.Exec("INSERT INTO admissions VALUES($0,$1)", id, input.Fingerprint);
         writer.Exec("INSERT INTO policies VALUES($0,$1)", id, Catalog.PolicyRevision);
-        journal.Append(id, "execution.queued", new { input.Workflow, workflowVersion = input.Version, input.SessionId });
+        writer.Changed(id);
         writer.AfterCommit(Wake);
         return Get(owner, id);
     }
@@ -178,31 +173,6 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     {
         lock (writer.Sync)
             return writer.Rows($"SELECT {Columns} FROM runs WHERE owner=$0 ORDER BY created DESC LIMIT 100", ReadRun, owner);
-    }
-
-    public List<JournalEvent> Events(string owner, string id, long after, bool replay = true, string? eventType = null, string? activity = null, TraceFilter? filter = null)
-    {
-        lock (writer.Sync)
-        {
-            var run = Get(owner, id);
-            var traceId = TraceParent(id).Root;
-            var latest = Convert.ToInt64(writer.Scalar("SELECT COALESCE(MAX(seq),0) FROM journal WHERE run=$0", id));
-            if (after > latest) throw new ApiError(422, "cursor_ahead");
-            var earliest = Math.Max(1, latest - 127);
-            if (replay && after < earliest - 1) throw new ReplayGap(earliest);
-            if ((filter?.Workflow != null && filter.Workflow != run.Workflow) ||
-                (filter?.WorkflowVersion != null && filter.WorkflowVersion != run.WorkflowVersion)) return [];
-            return writer.Rows("""
-                SELECT seq,occurred,type,activity,occurrence,COALESCE(data,'{}')
-                FROM journal LEFT JOIN payloads USING(run,seq)
-                WHERE run=$0 AND seq>$1 AND ($2 IS NULL OR type=$2) AND ($3 IS NULL OR activity=$3)
-                AND ($4 IS NULL OR occurred>=$4) AND ($5 IS NULL OR occurred<=$5)
-                AND ($6 IS NULL OR (type='resource.resolved' AND json_extract(data,'$.id')=$6))
-                AND ($7 IS NULL OR substr(type,instr(type,'.')+1)=$7)
-                ORDER BY seq LIMIT 64
-                """,
-                r => new JournalEvent($"{id}/{r.GetInt64(0)}", id, r.GetInt64(0), r.GetString(1), r.GetString(2), r.IsDBNull(3) ? null : r.GetString(3), r.IsDBNull(4) ? null : r.GetString(4), JsonSerializer.Deserialize<JsonElement>(r.GetString(5))) { TraceId = traceId }, id, after, eventType, activity, filter?.From, filter?.Until, filter?.ResourceId, filter?.Outcome);
-        }
     }
 
     public Run Cancel(string owner, string id)
@@ -242,7 +212,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         }
         if (interaction.Options.Length != 0 && !interaction.Options.Contains(response)) throw new ApiError(422, "invalid_choice");
         writer.Exec("UPDATE block_questions SET answer=$1,state='resolved',key=$2,actor=$3 WHERE id=$0", id, response, key, actor);
-        journal.Append(interaction.RunId, "interaction.resolved", new { interactionId = id, actor });
+        writer.Changed(interaction.RunId);
         if ((string?)writer.Scalar("SELECT state FROM runs WHERE id=$0", interaction.RunId) == "suspended") Change(interaction.RunId, "resuming");
         return Questions(owner, id, null).Single();
 
@@ -333,7 +303,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     private void CloseInteraction(string run, string state)
     {
         if (writer.Exec("UPDATE block_questions SET state=$1 WHERE run=$0 AND state IN ('staged','pending')", run, state) > 0)
-            journal.Append(run, "interaction." + state);
+            writer.Changed(run);
     }
 
     private void Change(string id, string state, string? result = null)
@@ -352,9 +322,9 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (state is "completed" or "failed" or "uncertain" or "cancelled" or "interrupted" &&
             writer.Scalar("SELECT parent FROM invocations WHERE child=$0", id) is string parent)
         {
-            journal.Append(parent, "invocation.settled", new { child = id, state });
+            writer.Changed(parent);
             if (writer.Scalar("SELECT 1 FROM invocations WHERE child=$0 AND tool=1", id) != null)
-                journal.Append(parent, state == "completed" ? "tool.completed" : "tool.failed", new { child = id, state });
+                writer.Changed(parent);
             var parentState = writer.Scalar("SELECT state FROM runs WHERE id=$0", parent) as string;
             if (state is ("uncertain" or "interrupted") && parentState is ("failed" or "cancelled"))
                 Change(parent, "uncertain");
@@ -363,7 +333,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         }
         if (state is "resuming" or "cancelling" or "suspended") writer.AfterCommit(Wake);
         Observability.Transitions.Add(1, new KeyValuePair<string, object?>("state", state));
-        journal.Append(id, "execution." + (state == "running" ? "started" : state));
+        writer.Changed(id);
     }
 
     private static Run ReadRun(SqliteDataReader r)

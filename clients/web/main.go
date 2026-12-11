@@ -125,22 +125,20 @@ func (a *app) reset() {
 type resourceTab struct{ Kind, Label string }
 
 type page struct {
-	ResourceType                                                                       string
-	ResourceTabs                                                                       []resourceTab
-	PendingCount, NextOffset                                                           int
-	Area, Heading, ID, Name, Base, CSRF, Error, Notice, Local, Role                    string
-	Connected, Operator, Author, Archived                                              bool
-	Profiles                                                                           map[string]profile.Connection
-	Items, Workflows, Workspaces, Artifacts, Pending, Turns, Visits, Children, Journal []M
-	Detail, Session, Usage, Artifact, TestTool                                         M
-	ModelCalls                                                                         []M
-	Prompt                                                                             []struct {
-		Role, Text string
-		Data       *json.RawMessage
-	}
-	Attempt                                               string
-	PromptSupport, Editor, ToolRegistration, ValueSchemas bool
-	Stream, Run, Filter                                   string
+	ResourceType                                                                                    string
+	ResourceTabs                                                                                    []resourceTab
+	PendingCount, NextOffset                                                                        int
+	Area, Heading, ID, Name, Base, CSRF, Error, Notice, Local, Role                                 string
+	Connected, Operator, Author, Archived                                                           bool
+	Profiles                                                                                        map[string]profile.Connection
+	Items, Workflows, Workspaces, Artifacts, Pending, Turns, Visits, Children, ValueEvidence, Tools []M
+	Detail, Session, Usage, Artifact, TestTool, ToolEvidence                                        M
+	ModelCalls                                                                                      []M
+	ModelEvidence                                                                                   []M
+
+	Attempt                                                                                  string
+	PromptSupport, Editor, ToolRegistration, ValueSchemas                                    bool
+	Stream, Run, Filter, RecordCursor, ModelCursor, ToolCursor, ExecutionCursor, ChildCursor string
 }
 type M = map[string]any
 

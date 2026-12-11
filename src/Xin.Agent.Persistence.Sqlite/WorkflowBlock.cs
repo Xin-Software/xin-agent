@@ -8,7 +8,7 @@ public sealed partial class RunStore
     public void CancelVisit(string run, string visit) => writer.Write(() =>
     {
         if (writer.Exec("UPDATE block_questions SET state='cancelled' WHERE run=$0 AND id=$1 AND state IN ('staged','pending')", run, visit) > 0)
-            journal.Append(run, "interaction.cancelled", new { interactionId = visit });
+            writer.Changed(run);
         foreach (var child in writer.Rows("SELECT child,state FROM invocations JOIN runs ON id=child WHERE parent=$0 AND visit=$1 AND state IN ('queued','running','resuming','suspended')",
             r => (Id: r.GetString(0), State: r.GetString(1)), run, visit))
         {
@@ -84,15 +84,7 @@ public sealed partial class RunStore
         writer.Write(() =>
         {
             RecordOccurrenceSemantics(run, visit, type, data);
-            writer.Exec(
-                "INSERT INTO journal(run,seq,occurred,type,activity,occurrence) SELECT $0,COALESCE(MAX(seq),0)+1,$1,$2,$3,$4 FROM journal WHERE run=$0",
-                run,
-                Now(),
-                type,
-                block,
-                visit
-            );
-            journal.Payload(run, data);
+            writer.Changed(run);
             return 0;
         });
 
@@ -173,7 +165,7 @@ public sealed partial class RunStore
                         run.RunId
                     ) > 0
                 )
-                    journal.Append(run.RunId, "interaction.requested", new { interactionId = v });
+                    writer.Changed(run.RunId);
             Change(run.RunId, ResolvedVisit(run.RunId, visits) == null ? "suspended" : "resuming");
             return 0;
         });

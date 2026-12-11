@@ -370,7 +370,7 @@ public partial class WorkflowBlock : Activity
             foreach (var exit in exits) typed.Output(row, exit).Validate(element, row.Id + "." + exit);
             catalog.Secrets.Reject(output);
         }
-        db.VisitOutput(c.Id, output);
+        foreach (var exit in exits) db.VisitOutput(c.Id, output, exit);
         WorkflowValues.Output(c, graph, row, exits, new Successful<JsonElement>(element));
 
         foreach (

@@ -13,7 +13,7 @@ public sealed partial class RunStore
         var prior = writer.Scalar("SELECT checkpoint FROM remote_checkpoints WHERE run=$0", run) as string;
         if (prior == checkpoint) return 0;
         writer.Exec("INSERT INTO remote_checkpoints VALUES($0,$1) ON CONFLICT(run) DO UPDATE SET checkpoint=excluded.checkpoint", run, checkpoint);
-        journal.Append(run, checkpoint == null ? "external.checkpoint_closed" : "external.human_required");
+        writer.Changed(run);
         return 0;
     });
 
@@ -43,7 +43,7 @@ public sealed partial class RunStore
             INSERT OR IGNORE INTO external(run,key,revision,polls,due) SELECT id,$1,$2,0,$3 FROM runs WHERE id=$0 AND state='running'
             """, run, key, revision, Now()) != 1)
             throw new InvalidOperationException("ambiguous_external_create");
-        journal.Append(run, "external.create_intent");
+        writer.Changed(run);
         return key;
     });
 
@@ -55,7 +55,7 @@ public sealed partial class RunStore
     public void ExternalAccepted(string run, string id) => writer.Write(() =>
     {
         writer.Exec("UPDATE external SET remote=$1 WHERE run=$0", run, id);
-        journal.Append(run, "external.accepted");
+        writer.Changed(run);
         return 0;
     });
 
@@ -78,7 +78,7 @@ public sealed partial class RunStore
     {
         if (writer.Scalar("SELECT state FROM runs WHERE id=$0", run) as string != "suspended") return 0;
         writer.Exec("INSERT OR IGNORE INTO remote_cancellations VALUES($0)", run);
-        journal.Append(run, "external.cancelled");
+        writer.Changed(run);
         Change(run, "cancelling");
         return 0;
     });

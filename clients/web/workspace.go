@@ -130,12 +130,75 @@ func (a *app) renderWorkspace(w http.ResponseWriter, r *http.Request, notice str
 			}
 		}
 	case "executions":
-		call("run/list", nil, &p.Items)
+		var executions struct {
+			Items      []M
+			NextCursor string
+		}
+		listArgs := M{}
+		if after := q.Get("after"); after != "" {
+			listArgs["after"] = after
+		}
+		call("execution/list", listArgs, &executions)
+		p.ExecutionCursor = executions.NextCursor
+		p.Items = executions.Items
 		if id != "" {
 			args := M{"runId": id}
-			call("run/get", args, &p.Detail)
-			call("execution/blocks", args, &p.Visits)
-			call("execution/children", args, &p.Children)
+			call("execution/detail", M{"executionId": id}, &p.Detail)
+			var occurrences struct {
+				Items      []M
+				NextCursor string
+			}
+			recordArgs := M{"executionId": id}
+			if after := q.Get("occurrencesAfter"); after != "" {
+				recordArgs["after"] = after
+			}
+			call("execution/occurrences", recordArgs, &occurrences)
+			p.Visits = occurrences.Items
+			p.RecordCursor = occurrences.NextCursor
+			if occurrence := q.Get("occurrence"); occurrence != "" {
+				var selected M
+				call("execution/occurrence", M{"executionId": id, "occurrenceId": occurrence}, &selected)
+				ports := []struct{ direction, id string }{{"input", "input"}, {"input", "operand"}}
+				if text(selected, "resultCase") == "failure" || text(selected, "resultCase") == "cancelled" {
+					ports = append(ports, struct{ direction, id string }{"output", "operational"})
+				} else if outcomes, ok := selected["outcomes"].([]any); ok {
+					for _, outcome := range outcomes {
+						if port, ok := outcome.(string); ok {
+							ports = append(ports, struct{ direction, id string }{"output", port})
+						}
+					}
+				}
+				for _, port := range ports {
+					var evidence M
+					call("execution/value-evidence", M{"executionId": id, "occurrenceId": occurrence, "direction": port.direction, "portId": port.id}, &evidence)
+					p.ValueEvidence = append(p.ValueEvidence, evidence)
+				}
+			}
+			var tools struct {
+				Items      []M
+				NextCursor string
+			}
+			toolArgs := M{"executionId": id}
+			if after := q.Get("toolsAfter"); after != "" {
+				toolArgs["after"] = after
+			}
+			call("execution/tools", toolArgs, &tools)
+			p.Tools = tools.Items
+			if invocation := q.Get("toolInvocation"); invocation != "" {
+				call("execution/tool-evidence", M{"executionId": id, "invocationId": invocation}, &p.ToolEvidence)
+			}
+			p.ToolCursor = tools.NextCursor
+			var children struct {
+				Items      []M
+				NextCursor string
+			}
+			childArgs := M{"executionId": id}
+			if after := q.Get("childrenAfter"); after != "" {
+				childArgs["after"] = after
+			}
+			call("execution/children", childArgs, &children)
+			p.Children = children.Items
+			p.ChildCursor = children.NextCursor
 			call("usage/get", args, &p.Usage)
 			p.Run = id
 			if slices.Contains(s.Caps.Features, "tool-artifacts") {
@@ -146,16 +209,28 @@ func (a *app) renderWorkspace(w http.ResponseWriter, r *http.Request, notice str
 					p.NextOffset = offset + 4096
 				}
 			}
-			p.PromptSupport = slices.Contains(s.Caps.Features, "model-prompts")
+			p.PromptSupport = slices.Contains(s.Caps.Features, "model-evidence")
 			if p.PromptSupport {
-				call("execution/model-calls", args, &p.ModelCalls)
+				var models struct {
+					Items      []M
+					NextCursor string
+				}
+				modelArgs := M{"executionId": id}
+				if after := q.Get("modelsAfter"); after != "" {
+					modelArgs["after"] = after
+				}
+				call("execution/models", modelArgs, &models)
+				p.ModelCalls = models.Items
+				p.ModelCursor = models.NextCursor
 				if p.Attempt = q.Get("attempt"); p.Attempt != "" {
-					call("execution/model-prompt", M{"runId": id, "attemptId": p.Attempt}, &p.Prompt)
+					for _, direction := range []string{"request", "response"} {
+						var evidence M
+						call("execution/model-evidence", M{"executionId": id, "invocationId": p.Attempt, "direction": direction}, &evidence)
+						p.ModelEvidence = append(p.ModelEvidence, evidence)
+					}
 				}
 			}
-			after, _ := strconv.ParseInt(q.Get("after"), 10, 64)
-			call("execution/trace", M{"runId": id, "afterSequence": max(0, after)}, &p.Journal)
-			if live(text(p.Detail, "state")) {
+			if live(text(p.Detail, "status")) {
 				p.Stream = id
 			}
 		}

@@ -98,9 +98,8 @@ public sealed partial class RunStore
             Session(owner, id);
             return writer.Rows("""
                 SELECT id,prompt,result,state,
-                (SELECT json_group_array(label) FROM (SELECT j.type || COALESCE(' ' || json_extract(p.data,'$.tool'),'') AS label
-                 FROM journal j LEFT JOIN payloads p ON p.run=j.run AND p.seq=j.seq WHERE j.run=t.id AND
-                 (j.type LIKE 'tool.%' OR j.type LIKE 'interaction.%') ORDER BY j.seq LIMIT 32))
+                (SELECT json_group_array(label) FROM (SELECT 'tool.' || status || COALESCE(' ' || tool,'') AS label
+                 FROM local_calls WHERE run=t.id ORDER BY rowid LIMIT 32))
                 , (SELECT CASE WHEN json_valid(body) THEN json_type(body,'$.customProperties.xinData') END FROM workflow_revisions WHERE version=t.version)
                 FROM (SELECT rowid AS position,id,prompt,result,state,version FROM runs WHERE session=$0 AND owner=$1 ORDER BY rowid DESC LIMIT 16) t ORDER BY position
                 """,

@@ -1,3 +1,4 @@
+from record_queries import records
 # /// script
 # dependencies = ["websocket-client==1.9.0"]
 # ///
@@ -32,7 +33,7 @@ def pending(api,rid,count):
     for _ in range(200):
         questions=[q for q in api("interaction/list",runId=rid) if q["state"]=="pending"]
         if len(questions)==count:return questions
-        assert api("run/get",runId=rid)["state"] not in ("failed","completed","uncertain"),api("execution/trace",runId=rid)
+        assert api("run/get",runId=rid)["state"] not in ("failed","completed","uncertain"),records(api,rid)
         time.sleep(.05)
     raise AssertionError((count,questions))
 
@@ -42,7 +43,7 @@ def answer(api,q):
 
 
 def count_visits(api,rid,activity):
-    return sum(e["type"]=="block.started" and e.get("activityId")==activity for e in api("execution/trace",runId=rid))
+    return sum(e["activityId"]==activity for e in records(api,rid))
 
 
 def exercise(state):
