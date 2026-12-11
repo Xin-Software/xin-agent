@@ -2,11 +2,11 @@
 
 The approved native-memory production cutover and current qualification are documented in [Native memory integration](native-memory-implementation.md). Earlier checkpoint findings below are historical investigation results.
 
-Status: prototype and recommendation, not a production cutover. Investigated on Linux x64 with Elsa **3.11.0**, SDK **11.0.101**, runtime **11.0.1**, C# 15. Production `WorkflowValues.cs` is unchanged.
+Historical status at `161318d`: prototype and recommendation, not yet a production cutover. Investigated on Linux x64 with Elsa **3.11.0**, SDK **11.0.101**, runtime **11.0.1**, C# 15. At that investigated revision, production `WorkflowValues.cs` was unchanged. The subsequent approved integration has replaced it.
 
 ## Recommendation
 
-Use native, explicitly scoped variables as the proposed authoritative working-value store, with a small Xin adapter for strict operational reads, publication and semantic metadata. The prototype demonstrates that the custom **whole-run value checkpoint is not necessary for basic typed value storage, native references, durable scopes or normal background completion**. Do not replace it immediately: qualify the remaining integration cases listed below and review the measured persistence tradeoff first.
+Use native, explicitly scoped variables as the proposed authoritative working-value store, with a small Xin adapter for strict operational reads, publication and semantic metadata. The prototype demonstrates that the custom **whole-run value checkpoint is not necessary for basic typed value storage, native references, durable scopes or normal background completion**. The original recommendation was to qualify the remaining integration cases before replacement; that integration is now recorded in the linked implementation report.
 
 Native variables remove Xin's whole-checkpoint serialization on each assignment, its parsed-snapshot cache, and the JSON-string checkpoint nested in workflow state. They do **not** provide incremental SQLite persistence. Elsa's default driver serializes all applicable variables at a commit boundary and Dapper writes the complete instance state. In the measured large-value workload that boundary is slower and allocates more than the current parsed checkpoint. This is a simplification opportunity with a workload-dependent performance benefit, not a demonstrated universal throughput improvement.
 

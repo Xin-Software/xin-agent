@@ -64,6 +64,11 @@ def exercise(state):
     print("Native slot corruption, declaration integrity and incompatible-state rejection passed")
 
 
+def native_history_count(state, run):
+    with sqlite3.connect(state/"elsa.db") as db:
+        return db.execute("SELECT count(*) FROM WorkflowExecutionLogRecords WHERE WorkflowInstanceId=?",(run,)).fetchone()[0]
+
+
 def serialization_failure(state):
     binary=ROOT/"tests/qualification/ModuleAuthoring/bin/Debug/net11.0/ModuleAuthoring"
     with host(state,False,binary=binary,args=("--fail-native-save",)) as api:
@@ -75,6 +80,7 @@ def serialization_failure(state):
         run=api("run/submit",workflow=design["id"],input={"value":"42"},idempotencyKey="save")["runId"]
         question=pending(api,run,1)[0]
         original=working_state(state,run)
+        history_before=native_history_count(state,run)
         (state/"fail-save").touch()
         answer(api,question)
         import time
@@ -85,7 +91,7 @@ def serialization_failure(state):
         else: raise AssertionError(result)
         assert (state/"fail-save.observed").exists(), "serialization fault was not exercised"
     assert working_state(state,run)==original, "failed save overwrote durable values"
-    print("Native serialization failure preserves authoritative persisted state")
+    print("Native serialization failure preserves authoritative persisted state; history records", history_before, "->", native_history_count(state,run))
 
 
 if __name__=="__main__":

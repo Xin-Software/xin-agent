@@ -8,7 +8,7 @@ using Xin.Agent.Workflows;
 
 namespace Qualification;
 
-// Fault injection only: exercise the real native commit transaction and strict converter.
+// Fault injection only: exercise the real native commit sequence and strict converter.
 internal sealed class PersistenceFailure : IXinModule
 {
     public void Configure(IServiceCollection services, Catalog catalog, string stateDirectory, IConfiguration config) =>

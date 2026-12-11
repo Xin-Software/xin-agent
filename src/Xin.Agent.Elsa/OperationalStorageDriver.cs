@@ -6,7 +6,7 @@ using Xin.Agent.Core;
 
 namespace Xin.Agent.Workflows;
 
-// Uses the owning native execution context and the native commit transaction. There
+// Uses the owning native execution context and the native commit lifecycle. There
 // is no external store, commit policy, or second mutable working-value dictionary.
 public sealed class OperationalStorageDriver : IStorageDriver
 {

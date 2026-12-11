@@ -1,5 +1,7 @@
 # Functional input and run-value storage review
 
+Historical report for the checkpoint baseline at `f6f3db2`. Its functional semantics remain current; its aggregate checkpoint and parsed cache have been removed from production. See [native memory implementation](native-memory-implementation.md) for the authoritative architecture.
+
 This round refines the architecture introduced at `248584e8e46a5220f2ee1149f688633132f3b8bd`. Elsa 3.11.0, .NET 11.0.101, native token scheduling, public successful contracts and durable operational envelopes are retained. No Context type or inference-loop change is included.
 
 ## Correctness changes
