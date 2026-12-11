@@ -80,6 +80,43 @@ def exercise(state):
         assert sum(e["type"]=="operation.cancellation_settled" for e in trace)==1
         assert sum(e["type"]=="operation.propagated_cancelled" for e in trace)==2
     with host(state,True) as api:
+        # A failure and a cooperatively cancelled branch both reach strict Join.
+        # Failure wins even if cancellation was the last completion; recovery is explicit.
+        mixed=copy.deepcopy(joined);mixed["id"]="mixed-failure-cancel-join"
+        mixed["rows"][1]["routes"].append(route("signal","Signal","cancel"))
+        mixed["rows"][3]["cancellationSources"]=["cancel"]
+        mixed["rows"].append(row("cancel","Cancel","",[route("done","Done","join")]))
+        publish(api,mixed)
+        mixed_run=api("run/submit",workflow=mixed["id"],input={"value":True},idempotencyKey="mixed")["runId"]
+        assert finish(api,mixed_run,"failed")["state"]=="failed"
+        trace=api("execution/trace",runId=mixed_run)
+        evidence=[e for e in trace if e["type"]=="operation.unsuccessful_inputs" and e.get("activityId")=="join"]
+        assert len(evidence)==1,evidence
+        # Trace payload carries all contributing cases; the terminal result preserves the failure.
+        assert 'cancelled' in json.dumps(evidence) and 'failure' in json.dumps(evidence),evidence
+        recovery=copy.deepcopy(mixed);recovery["id"]="mixed-join-recovery"
+        recovery["callable"]["outcomes"][0]["schema"]={"type":"integer"}
+        next(r for r in recovery["rows"] if r["id"]=="join")["routes"][0]["to"]="recover"
+        next(r for r in recovery["rows"] if r["kind"]=="Return")["value"]=ref("ports.recover.done")
+        recovery["rows"].append(dict(id="recover",title="Recover",kind="Convert",text="",responseSchema={"type":"integer"},
+            value=dict(kind="convert",to="integer",**{"from":ref("ports.right.done")}),recoveryInput=dict(kind="literal",value=7),routes=[route("done","Done","ret")]))
+        publish(api,recovery)
+        recovered_run=api("run/submit",workflow=recovery["id"],input={"value":True},idempotencyKey="mixed-recovery")["runId"]
+        assert finish(api,recovered_run)["result"]==7
+        recovery_trace=api("execution/trace",runId=recovered_run)
+        recovery_inputs=[e for e in recovery_trace if e["type"]=="operation.unsuccessful_inputs" and e.get("activityId")=="recover"]
+        assert 'cancelled' in json.dumps(recovery_inputs) and 'failure' in json.dumps(recovery_inputs),recovery_inputs
+        merged=copy.deepcopy(mixed);merged["id"]="mixed-merge-join"
+        next(r for r in merged["rows"] if r["id"]=="fork")["routes"][0]["to"]="choose"
+        next(r for r in merged["rows"] if r["id"]=="left")["routes"][0]["to"]="merge-left"
+        merged["rows"] += [dict(id="choose",title="Select branch",kind="Condition",text="",op="equals",value=ref("ports.entry.done"),right=dict(kind="literal",value=True),
+            routes=[route("true","True","left"),route("false","False","alternate"),route("operational","Propagate","merge-left")]),
+            dict(id="alternate",title="Alternate",kind="Convert",text="",responseSchema={"type":"integer"},value=dict(kind="convert",to="integer",**{"from":dict(kind="literal",value="1")}),routes=[route("done","Done","merge-left")]),
+            row("merge-left","Merge","",[route("done","Done","join")])]
+        publish(api,merged)
+        for choice,expected in ((True,"failed"),(False,"cancelled")):
+            merged_run=api("run/submit",workflow=merged["id"],input={"value":choice},idempotencyKey="merge-"+str(choice))["runId"]
+            assert finish(api,merged_run,expected)["state"]==expected
         child=copy.deepcopy(design);child["id"]="operational-child"
         revision=publish(api,child)
         binding="workflow:"+child["id"]+"@"+revision["basis"]

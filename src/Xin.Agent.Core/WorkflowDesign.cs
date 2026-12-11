@@ -59,6 +59,18 @@ public sealed record WorkflowRow(
     public Dictionary<string, ValueBinding>? ArgumentsFor(string binding) =>
         ToolArguments?.GetValueOrDefault(binding);
 
+    // Configuration discovery for conservative publication analysis. Runtime selection remains lazy.
+    internal IEnumerable<ValueBinding> Bindings()
+    {
+        if (Value != null) yield return Value;
+        else if (WorkflowDesign.Human(Kind)) yield return new("template", JsonSerializer.SerializeToElement(Text));
+        if (Right != null) yield return Right;
+        if (RecoveryInput != null) yield return RecoveryInput;
+        foreach (var binding in InferenceSettings?.Values ?? Enumerable.Empty<ValueBinding>()) yield return binding;
+        foreach (var arguments in ToolArguments?.Values ?? Enumerable.Empty<Dictionary<string, ValueBinding>>())
+            foreach (var binding in arguments.Values) yield return binding;
+    }
+
     internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
 }
 

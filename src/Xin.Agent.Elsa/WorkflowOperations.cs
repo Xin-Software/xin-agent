@@ -11,41 +11,50 @@ public partial class WorkflowBlock
     {
         var typed = new TypedWorkflow(graph, c.GetRequiredService<Catalog>());
         var values = WorkflowValues.ReadOperational(c);
-        var continuations = WorkflowValues.Continuations(c, graph, row);
-        if (continuations.Length > 0)
-            return FunctionalInputs.Resolve(continuations.Select(p => new OperationalInput(p.Id, true, p.Value)));
-        var inputs = new List<OperationalInput>();
-        var contributions = new Dictionary<string, UnsuccessfulInput>(StringComparer.Ordinal);
-        BoundInputs Resolve()
-        {
-            var result = FunctionalInputs.Resolve(inputs);
-            return result with { Contributions = result.Contributions.Concat(contributions.Values).OrderBy(p => p.Id, StringComparer.Ordinal).ToArray() };
-        }
+        return Inputs(typed, row, values, WorkflowValues.Continuations(c, graph, row));
+    }
+
+    internal static BoundInputs Inputs(TypedWorkflow typed, WorkflowRow row,
+        IReadOnlyDictionary<string, OperationalValue<JsonElement>> values, UnsuccessfulInput[] continuations)
+    {
+        var bindings = new List<KeyValuePair<string, ValueBinding>>();
         void Add(string id, ValueBinding? binding)
         {
-            if (binding != null) inputs.Add(new(id, true, typed.ResolveOperational(binding, values, (source, value) =>
-            {
-                var key = id + ":" + source;
-                contributions[key] = new(key, value);
-            })));
+            if (binding != null) bindings.Add(new(id, binding));
         }
         Add("value", row.Value);
         Add("right", row.Right);
         if (WorkflowDesign.Human(row.Kind) && row.Value == null) Add("value", new("template", JsonSerializer.SerializeToElement(row.Text)));
         foreach (var (id, binding) in row.InferenceSettings ?? []) Add("setting." + id, binding);
-        var resolved = Resolve();
-        if (resolved.Value is not Successful<IReadOnlyDictionary<string, JsonElement>>) return resolved;
+        IEnumerable<UnsuccessfulInput> Contributions() => continuations
+            .Concat(bindings.SelectMany(p => typed.OperationalSources(p.Value, values)
+                .Select(source => source with { Id = p.Key + ":" + source.Id }))).DistinctBy(p => p.Id);
+        var bypass = Contributions().Any();
         var selected = row.Tools ?? [];
-        if (row.InferenceSettings?.TryGetValue("tools", out var selection) == true &&
-            typed.ResolveOperational(selection, values) is Successful<JsonElement> selectedValue)
+        if (row.InferenceSettings?.TryGetValue("tools", out var selection) == true)
         {
-            TypedWorkflow.Settings["tools"].Validate(selectedValue.Value, "tools");
-            selected = selectedValue.Value.Deserialize<string[]>()!;
+            // An unavailable/unsuccessful selector cannot make any configured tool applicable.
+            selected = [];
+            if (!typed.OperationalSources(selection, values).Any())
+            {
+                try
+                {
+                    if (typed.ResolveOperational(selection, values) is Successful<JsonElement> selectedValue)
+                    {
+                        TypedWorkflow.Settings["tools"].Validate(selectedValue.Value, "tools");
+                        selected = selectedValue.Value.Deserialize<string[]>()!;
+                    }
+                }
+                catch (InvalidDataException) when (bypass) { }
+                catch (KeyNotFoundException) when (bypass) { }
+            }
         }
         foreach (var tool in selected)
             foreach (var (id, binding) in row.ArgumentsFor(tool) ?? []) Add("tool." + tool + "." + id, binding);
-        inputs.AddRange(WorkflowValues.Continuations(c, graph, row).Select(p => new OperationalInput(p.Id, true, p.Value)));
-        return Resolve();
+        var unsuccessful = Contributions().ToArray();
+        if (unsuccessful.Length > 0)
+            return FunctionalInputs.Resolve(unsuccessful.Select(p => new OperationalInput(p.Id, true, p.Value)));
+        return FunctionalInputs.Resolve(bindings.Select(p => new OperationalInput(p.Key, true, typed.ResolveOperational(p.Value, values))));
     }
 
     private static WorkflowRow Recover(ActivityExecutionContext c, WorkflowDesign graph, WorkflowRow row, OperationalFailure failure)

@@ -2,6 +2,19 @@
   "version": 1,
   "dependencies": {
     "net11.0": {
+      "Elsa": {
+        "type": "Direct",
+        "requested": "[3.11.0, )",
+        "resolved": "3.11.0",
+        "contentHash": "R/NdHzjhsNbYMwqmzAOTQoIq4KcBSQVrzjxAHGFyYchRWvoInsN97UzxHfpRo34R2on1SmcQyIPFfwQ2QN+4UA==",
+        "dependencies": {
+          "Elsa.Api.Common": "3.11.0",
+          "Elsa.Workflows.Core": "3.11.0",
+          "Elsa.Workflows.Management": "3.11.0",
+          "Elsa.Workflows.Runtime": "3.11.0",
+          "Microsoft.Extensions.Logging": "10.0.9"
+        }
+      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[18.9.0, )",

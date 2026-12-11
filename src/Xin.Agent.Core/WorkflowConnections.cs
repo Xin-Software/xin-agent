@@ -203,12 +203,7 @@ internal static class WorkflowConnections
                     var writes = parallelRows[i].Where(r => r.Kind == "Set variable").Select(r => r.VariableKey()).ToHashSet();
                     foreach (var other in parallelRows.Where((_, index) => index != i).SelectMany(r => r))
                     {
-                        var bindings = new[] { other.Value, other.Right }.AsEnumerable()
-                            .Concat(other.ToolArguments?.Values.OfType<Dictionary<string, ValueBinding>>().SelectMany(args => args.Values) ?? Enumerable.Empty<ValueBinding>())
-                            .Concat(other.InferenceSettings?.Values ?? Enumerable.Empty<ValueBinding>());
-                        if (WorkflowDesign.Human(other.Kind) && other.Value == null)
-                            bindings = bindings.Append(new ValueBinding("template", System.Text.Json.JsonSerializer.SerializeToElement(other.Text)));
-                        var reads = bindings.OfType<ValueBinding>().SelectMany(b => b.Sources());
+                        var reads = other.Bindings().SelectMany(b => b.Sources());
                         if (writes.Contains(other.VariableKey()) || reads.Any(read => writes.Any(key => read == key || read.StartsWith(key + ".", StringComparison.Ordinal))))
                             errors.Add($"{other.Id} · Concurrent branches access the same variable while one branch writes it.");
                     }

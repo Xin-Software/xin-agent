@@ -474,6 +474,53 @@ internal sealed class TypedWorkflow(WorkflowDesign graph, Catalog catalog)
         return value;
     });
 
+    // Inspect only operational sources. Missing paths and successful expressions are not
+    // evaluated: an operational continuation can legitimately bypass their producers.
+    // Coalesce still inspects its fallback only when the present parent selects it.
+    internal IEnumerable<UnsuccessfulInput> OperationalSources(ValueBinding binding,
+        IReadOnlyDictionary<string, OperationalValue<JsonElement>> values)
+    {
+        OperationalValue<JsonElement>? Read(string source)
+        {
+            var (key, _, path) = Source(source);
+            if (!values.TryGetValue(key, out var value)) return null;
+            if (value is not Successful<JsonElement> success) return value;
+            var current = success.Value;
+            foreach (var part in path)
+                if (current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(part, out current)) return null;
+            return new Successful<JsonElement>(current);
+        }
+        if (binding.Kind == "literal") yield break;
+        if (binding.Kind == "convert")
+        {
+            foreach (var item in OperationalSources(binding.From!, values)) yield return item;
+            yield break;
+        }
+        if (binding.Kind is "object" or "array")
+        {
+            string Index(int index) => index.ToString("D3", System.Globalization.CultureInfo.InvariantCulture);
+            var children = binding.Kind == "object" ? binding.Properties!.OrderBy(p => p.Key, StringComparer.Ordinal)
+                .Select((property, index) => new KeyValuePair<string, ValueBinding>(Index(index) + "." + property.Key, property.Value)) : binding.Items!
+                .Select((child, index) => new KeyValuePair<string, ValueBinding>(Index(index), child));
+            foreach (var (id, child) in children)
+                foreach (var item in OperationalSources(child, values)) yield return item with { Id = id + ":" + item.Id };
+            yield break;
+        }
+        if (binding.Kind == "template")
+        {
+            foreach (var source in binding.Sources().Distinct(StringComparer.Ordinal))
+                if (Read(source) is { } value && value is OperationalFailure or OperationalCancelled)
+                    yield return new(source, value);
+            yield break;
+        }
+        var parent = Read(binding.Source!);
+        if (parent is { } operation && operation is OperationalFailure or OperationalCancelled)
+            yield return new(binding.Source!, operation);
+        else if (binding.Kind == "coalesce" && parent is { } present && present is Successful<JsonElement> success &&
+            !(success.Value.ValueKind == JsonValueKind.Object && success.Value.TryGetProperty(binding.Property!, out var field) && field.ValueKind != JsonValueKind.Null))
+            foreach (var item in OperationalSources(binding.Fallback!, values)) yield return item;
+    }
+
     internal OperationalValue<JsonElement> ResolveOperational(ValueBinding binding,
         IReadOnlyDictionary<string, OperationalValue<JsonElement>> values,
         Action<string, OperationalValue<JsonElement>>? observe = null) => binding.ResolveOperational(source =>

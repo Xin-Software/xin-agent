@@ -1,0 +1,3396 @@
+{
+  "environment": {
+    "architecture": "x86_64",
+    "kernel": "7.3.6-300.fc45.x86_64",
+    "sdk": "11.0.101",
+    "configuration": "Release",
+    "tieredCompilation": false,
+    "cpu": "Intel(R) Core(TM) i5-8400 CPU @ 2.80GHz"
+  },
+  "baselineCheckpoint": [
+    {
+      "count": 16,
+      "payloadBytes": 64,
+      "mode": "read",
+      "checkpointBytes": 2852,
+      "samples": [
+        {
+          "msPerOperation": 0.43411,
+          "allocatedBytesPerOperation": 116342,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3867272,
+          "rssBytes": 119390208
+        },
+        {
+          "msPerOperation": 0.4359,
+          "allocatedBytesPerOperation": 116336,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3884256,
+          "rssBytes": 119525376
+        },
+        {
+          "msPerOperation": 0.43911,
+          "allocatedBytesPerOperation": 116336,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3876168,
+          "rssBytes": 119537664
+        },
+        {
+          "msPerOperation": 0.4396,
+          "allocatedBytesPerOperation": 116336,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3876264,
+          "rssBytes": 119537664
+        },
+        {
+          "msPerOperation": 0.43464,
+          "allocatedBytesPerOperation": 116336,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3876360,
+          "rssBytes": 119537664
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 64,
+      "mode": "small-update",
+      "checkpointBytes": 2852,
+      "samples": [
+        {
+          "msPerOperation": 0.11144000000000001,
+          "allocatedBytesPerOperation": 29153,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3005520,
+          "rssBytes": 119554048
+        },
+        {
+          "msPerOperation": 0.13806000000000002,
+          "allocatedBytesPerOperation": 29144,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3008712,
+          "rssBytes": 115814400
+        },
+        {
+          "msPerOperation": 0.13429,
+          "allocatedBytesPerOperation": 29144,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3008808,
+          "rssBytes": 114507776
+        },
+        {
+          "msPerOperation": 0.11521999999999999,
+          "allocatedBytesPerOperation": 29144,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3005976,
+          "rssBytes": 114532352
+        },
+        {
+          "msPerOperation": 0.11119000000000001,
+          "allocatedBytesPerOperation": 29144,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3006072,
+          "rssBytes": 114532352
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 64,
+      "mode": "restore",
+      "checkpointBytes": 2852,
+      "samples": [
+        {
+          "msPerOperation": 0.49067999999999995,
+          "allocatedBytesPerOperation": 115216,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3869472,
+          "rssBytes": 115490816
+        },
+        {
+          "msPerOperation": 0.48593000000000003,
+          "allocatedBytesPerOperation": 115216,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3873752,
+          "rssBytes": 116228096
+        },
+        {
+          "msPerOperation": 0.43239,
+          "allocatedBytesPerOperation": 115216,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3870040,
+          "rssBytes": 116252672
+        },
+        {
+          "msPerOperation": 0.42912,
+          "allocatedBytesPerOperation": 115216,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3870136,
+          "rssBytes": 114606080
+        },
+        {
+          "msPerOperation": 0.42813,
+          "allocatedBytesPerOperation": 115216,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 3878432,
+          "rssBytes": 114606080
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 8192,
+      "mode": "read",
+      "checkpointBytes": 132900,
+      "samples": [
+        {
+          "msPerOperation": 0.86905,
+          "allocatedBytesPerOperation": 766576,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 7082088,
+          "rssBytes": 120700928
+        },
+        {
+          "msPerOperation": 0.71559,
+          "allocatedBytesPerOperation": 766576,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 7089128,
+          "rssBytes": 120897536
+        },
+        {
+          "msPerOperation": 0.74354,
+          "allocatedBytesPerOperation": 766576,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 7089224,
+          "rssBytes": 120897536
+        },
+        {
+          "msPerOperation": 0.75246,
+          "allocatedBytesPerOperation": 766576,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 7089320,
+          "rssBytes": 120897536
+        },
+        {
+          "msPerOperation": 0.74039,
+          "allocatedBytesPerOperation": 766576,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 7089416,
+          "rssBytes": 120897536
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 8192,
+      "mode": "small-update",
+      "checkpointBytes": 132900,
+      "samples": [
+        {
+          "msPerOperation": 0.2707,
+          "allocatedBytesPerOperation": 394904,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 7967616,
+          "rssBytes": 121978880
+        },
+        {
+          "msPerOperation": 0.18864,
+          "allocatedBytesPerOperation": 394904,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 7967768,
+          "rssBytes": 121978880
+        },
+        {
+          "msPerOperation": 0.19322999999999999,
+          "allocatedBytesPerOperation": 394904,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 7967864,
+          "rssBytes": 121978880
+        },
+        {
+          "msPerOperation": 0.20187,
+          "allocatedBytesPerOperation": 394904,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 7967960,
+          "rssBytes": 121413632
+        },
+        {
+          "msPerOperation": 0.1934,
+          "allocatedBytesPerOperation": 394904,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 7968056,
+          "rssBytes": 121413632
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 8192,
+      "mode": "restore",
+      "checkpointBytes": 132900,
+      "samples": [
+        {
+          "msPerOperation": 0.79262,
+          "allocatedBytesPerOperation": 724816,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 6617136,
+          "rssBytes": 121946112
+        },
+        {
+          "msPerOperation": 0.74275,
+          "allocatedBytesPerOperation": 724816,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 6617312,
+          "rssBytes": 121950208
+        },
+        {
+          "msPerOperation": 0.73163,
+          "allocatedBytesPerOperation": 724816,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 6617408,
+          "rssBytes": 121950208
+        },
+        {
+          "msPerOperation": 0.7314700000000001,
+          "allocatedBytesPerOperation": 724816,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 6617504,
+          "rssBytes": 121950208
+        },
+        {
+          "msPerOperation": 0.72549,
+          "allocatedBytesPerOperation": 724816,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 6617600,
+          "rssBytes": 121950208
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 64,
+      "mode": "read",
+      "checkpointBytes": 22620,
+      "samples": [
+        {
+          "msPerOperation": 3.46212,
+          "allocatedBytesPerOperation": 934096,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8495016,
+          "rssBytes": 120033280
+        },
+        {
+          "msPerOperation": 3.44613,
+          "allocatedBytesPerOperation": 934096,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8495168,
+          "rssBytes": 120078336
+        },
+        {
+          "msPerOperation": 3.50351,
+          "allocatedBytesPerOperation": 934096,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8500040,
+          "rssBytes": 120078336
+        },
+        {
+          "msPerOperation": 3.42072,
+          "allocatedBytesPerOperation": 934096,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8495360,
+          "rssBytes": 120078336
+        },
+        {
+          "msPerOperation": 3.4777500000000003,
+          "allocatedBytesPerOperation": 934096,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8538008,
+          "rssBytes": 120233984
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 64,
+      "mode": "small-update",
+      "checkpointBytes": 22620,
+      "samples": [
+        {
+          "msPerOperation": 0.90669,
+          "allocatedBytesPerOperation": 232232,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 6181784,
+          "rssBytes": 122028032
+        },
+        {
+          "msPerOperation": 0.7924800000000001,
+          "allocatedBytesPerOperation": 232232,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 6181384,
+          "rssBytes": 119685120
+        },
+        {
+          "msPerOperation": 0.79599,
+          "allocatedBytesPerOperation": 232232,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 6181480,
+          "rssBytes": 119685120
+        },
+        {
+          "msPerOperation": 0.7940400000000001,
+          "allocatedBytesPerOperation": 232232,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 6181576,
+          "rssBytes": 119685120
+        },
+        {
+          "msPerOperation": 0.7935399999999999,
+          "allocatedBytesPerOperation": 232232,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 6181672,
+          "rssBytes": 119685120
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 64,
+      "mode": "restore",
+      "checkpointBytes": 22620,
+      "samples": [
+        {
+          "msPerOperation": 3.41226,
+          "allocatedBytesPerOperation": 932976,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8515968,
+          "rssBytes": 120213504
+        },
+        {
+          "msPerOperation": 3.35098,
+          "allocatedBytesPerOperation": 932976,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8503616,
+          "rssBytes": 120229888
+        },
+        {
+          "msPerOperation": 3.4113999999999995,
+          "allocatedBytesPerOperation": 932976,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8503712,
+          "rssBytes": 120229888
+        },
+        {
+          "msPerOperation": 3.3991599999999997,
+          "allocatedBytesPerOperation": 932976,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8513112,
+          "rssBytes": 120229888
+        },
+        {
+          "msPerOperation": 3.3426099999999996,
+          "allocatedBytesPerOperation": 932976,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 8503904,
+          "rssBytes": 120229888
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 8192,
+      "mode": "read",
+      "checkpointBytes": 1063004,
+      "samples": [
+        {
+          "msPerOperation": 5.92349,
+          "allocatedBytesPerOperation": 6136016,
+          "collections": [
+            10,
+            6,
+            0
+          ],
+          "heapBytes": 18129608,
+          "rssBytes": 142655488
+        },
+        {
+          "msPerOperation": 5.761290000000001,
+          "allocatedBytesPerOperation": 6136016,
+          "collections": [
+            10,
+            8,
+            0
+          ],
+          "heapBytes": 14529304,
+          "rssBytes": 142655488
+        },
+        {
+          "msPerOperation": 5.8471400000000004,
+          "allocatedBytesPerOperation": 6136016,
+          "collections": [
+            10,
+            6,
+            0
+          ],
+          "heapBytes": 19360360,
+          "rssBytes": 142655488
+        },
+        {
+          "msPerOperation": 5.82137,
+          "allocatedBytesPerOperation": 6136016,
+          "collections": [
+            10,
+            5,
+            0
+          ],
+          "heapBytes": 20592936,
+          "rssBytes": 142655488
+        },
+        {
+          "msPerOperation": 6.15423,
+          "allocatedBytesPerOperation": 6136016,
+          "collections": [
+            10,
+            6,
+            0
+          ],
+          "heapBytes": 19360832,
+          "rssBytes": 149028864
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 8192,
+      "mode": "small-update",
+      "checkpointBytes": 1063004,
+      "samples": [
+        {
+          "msPerOperation": 2.35153,
+          "allocatedBytesPerOperation": 3329000,
+          "collections": [
+            2,
+            1,
+            0
+          ],
+          "heapBytes": 36726968,
+          "rssBytes": 154275840
+        },
+        {
+          "msPerOperation": 2.20046,
+          "allocatedBytesPerOperation": 3329000,
+          "collections": [
+            2,
+            1,
+            0
+          ],
+          "heapBytes": 35503568,
+          "rssBytes": 154353664
+        },
+        {
+          "msPerOperation": 1.8665600000000002,
+          "allocatedBytesPerOperation": 3329000,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 37849512,
+          "rssBytes": 155447296
+        },
+        {
+          "msPerOperation": 2.12334,
+          "allocatedBytesPerOperation": 3329000,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 41629776,
+          "rssBytes": 155447296
+        },
+        {
+          "msPerOperation": 1.9039100000000002,
+          "allocatedBytesPerOperation": 3329000,
+          "collections": [
+            2,
+            1,
+            0
+          ],
+          "heapBytes": 36727376,
+          "rssBytes": 156594176
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 8192,
+      "mode": "restore",
+      "checkpointBytes": 1063004,
+      "samples": [
+        {
+          "msPerOperation": 5.97741,
+          "allocatedBytesPerOperation": 6094256,
+          "collections": [
+            10,
+            5,
+            0
+          ],
+          "heapBytes": 20526032,
+          "rssBytes": 148242432
+        },
+        {
+          "msPerOperation": 5.85872,
+          "allocatedBytesPerOperation": 6094256,
+          "collections": [
+            10,
+            5,
+            0
+          ],
+          "heapBytes": 20520696,
+          "rssBytes": 144916480
+        },
+        {
+          "msPerOperation": 5.74163,
+          "allocatedBytesPerOperation": 6094256,
+          "collections": [
+            10,
+            5,
+            0
+          ],
+          "heapBytes": 20513560,
+          "rssBytes": 144916480
+        },
+        {
+          "msPerOperation": 5.74839,
+          "allocatedBytesPerOperation": 6094256,
+          "collections": [
+            10,
+            5,
+            0
+          ],
+          "heapBytes": 20526376,
+          "rssBytes": 144916480
+        },
+        {
+          "msPerOperation": 5.79036,
+          "allocatedBytesPerOperation": 6094256,
+          "collections": [
+            10,
+            5,
+            0
+          ],
+          "heapBytes": 20513752,
+          "rssBytes": 144916480
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 64,
+      "mode": "read",
+      "checkpointBytes": 90972,
+      "samples": [
+        {
+          "msPerOperation": 13.76028,
+          "allocatedBytesPerOperation": 3801456,
+          "collections": [
+            7,
+            1,
+            0
+          ],
+          "heapBytes": 12359384,
+          "rssBytes": 156389376
+        },
+        {
+          "msPerOperation": 13.79118,
+          "allocatedBytesPerOperation": 3801456,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 12086616,
+          "rssBytes": 154796032
+        },
+        {
+          "msPerOperation": 13.790379999999999,
+          "allocatedBytesPerOperation": 3801456,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 13581112,
+          "rssBytes": 152600576
+        },
+        {
+          "msPerOperation": 13.66465,
+          "allocatedBytesPerOperation": 3801456,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 13589384,
+          "rssBytes": 152600576
+        },
+        {
+          "msPerOperation": 13.70521,
+          "allocatedBytesPerOperation": 3801456,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 13573648,
+          "rssBytes": 152600576
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 64,
+      "mode": "small-update",
+      "checkpointBytes": 90972,
+      "samples": [
+        {
+          "msPerOperation": 3.2343,
+          "allocatedBytesPerOperation": 942408,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 16270960,
+          "rssBytes": 148926464
+        },
+        {
+          "msPerOperation": 3.2177300000000004,
+          "allocatedBytesPerOperation": 942408,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 16276464,
+          "rssBytes": 148926464
+        },
+        {
+          "msPerOperation": 3.2167900000000005,
+          "allocatedBytesPerOperation": 942408,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 16271248,
+          "rssBytes": 148926464
+        },
+        {
+          "msPerOperation": 3.24747,
+          "allocatedBytesPerOperation": 942408,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 16271304,
+          "rssBytes": 135409664
+        },
+        {
+          "msPerOperation": 3.19789,
+          "allocatedBytesPerOperation": 942408,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 16276752,
+          "rssBytes": 135409664
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 64,
+      "mode": "restore",
+      "checkpointBytes": 90972,
+      "samples": [
+        {
+          "msPerOperation": 13.730529999999998,
+          "allocatedBytesPerOperation": 3800336,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 12634144,
+          "rssBytes": 136986624
+        },
+        {
+          "msPerOperation": 13.7703,
+          "allocatedBytesPerOperation": 3800336,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 13575984,
+          "rssBytes": 136986624
+        },
+        {
+          "msPerOperation": 13.820240000000002,
+          "allocatedBytesPerOperation": 3800336,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 13571248,
+          "rssBytes": 136986624
+        },
+        {
+          "msPerOperation": 13.67474,
+          "allocatedBytesPerOperation": 3800336,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 13576376,
+          "rssBytes": 136986624
+        },
+        {
+          "msPerOperation": 13.84824,
+          "allocatedBytesPerOperation": 3800336,
+          "collections": [
+            7,
+            2,
+            0
+          ],
+          "heapBytes": 13571440,
+          "rssBytes": 136986624
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 8192,
+      "mode": "read",
+      "checkpointBytes": 4252508,
+      "samples": [
+        {
+          "msPerOperation": 25.57859,
+          "allocatedBytesPerOperation": 24609136,
+          "collections": [
+            41,
+            31,
+            0
+          ],
+          "heapBytes": 49843248,
+          "rssBytes": 193736704
+        },
+        {
+          "msPerOperation": 25.66476,
+          "allocatedBytesPerOperation": 24609136,
+          "collections": [
+            42,
+            31,
+            0
+          ],
+          "heapBytes": 49531152,
+          "rssBytes": 191623168
+        },
+        {
+          "msPerOperation": 25.90163,
+          "allocatedBytesPerOperation": 24609136,
+          "collections": [
+            40,
+            32,
+            0
+          ],
+          "heapBytes": 54578904,
+          "rssBytes": 168325120
+        },
+        {
+          "msPerOperation": 25.709960000000002,
+          "allocatedBytesPerOperation": 24609136,
+          "collections": [
+            41,
+            30,
+            0
+          ],
+          "heapBytes": 54579528,
+          "rssBytes": 166211584
+        },
+        {
+          "msPerOperation": 27.04305,
+          "allocatedBytesPerOperation": 24609136,
+          "collections": [
+            42,
+            31,
+            0
+          ],
+          "heapBytes": 49623168,
+          "rssBytes": 166211584
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 8192,
+      "mode": "small-update",
+      "checkpointBytes": 4252508,
+      "samples": [
+        {
+          "msPerOperation": 10.59194,
+          "allocatedBytesPerOperation": 13402632,
+          "collections": [
+            8,
+            5,
+            0
+          ],
+          "heapBytes": 134687176,
+          "rssBytes": 252956672
+        },
+        {
+          "msPerOperation": 8.71923,
+          "allocatedBytesPerOperation": 13402632,
+          "collections": [
+            7,
+            6,
+            0
+          ],
+          "heapBytes": 139434408,
+          "rssBytes": 267808768
+        },
+        {
+          "msPerOperation": 8.94587,
+          "allocatedBytesPerOperation": 13402632,
+          "collections": [
+            8,
+            5,
+            0
+          ],
+          "heapBytes": 134687424,
+          "rssBytes": 267825152
+        },
+        {
+          "msPerOperation": 8.65895,
+          "allocatedBytesPerOperation": 13402632,
+          "collections": [
+            7,
+            6,
+            0
+          ],
+          "heapBytes": 139426656,
+          "rssBytes": 267825152
+        },
+        {
+          "msPerOperation": 8.91396,
+          "allocatedBytesPerOperation": 13402632,
+          "collections": [
+            8,
+            5,
+            0
+          ],
+          "heapBytes": 134687616,
+          "rssBytes": 269950976
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 8192,
+      "mode": "restore",
+      "checkpointBytes": 4252508,
+      "samples": [
+        {
+          "msPerOperation": 25.92342,
+          "allocatedBytesPerOperation": 24567376,
+          "collections": [
+            39,
+            35,
+            0
+          ],
+          "heapBytes": 54532168,
+          "rssBytes": 244727808
+        },
+        {
+          "msPerOperation": 25.72595,
+          "allocatedBytesPerOperation": 24567376,
+          "collections": [
+            40,
+            37,
+            0
+          ],
+          "heapBytes": 49544280,
+          "rssBytes": 242622464
+        },
+        {
+          "msPerOperation": 26.05102,
+          "allocatedBytesPerOperation": 24567376,
+          "collections": [
+            39,
+            37,
+            0
+          ],
+          "heapBytes": 49796696,
+          "rssBytes": 193794048
+        },
+        {
+          "msPerOperation": 25.78591,
+          "allocatedBytesPerOperation": 24567376,
+          "collections": [
+            39,
+            36,
+            0
+          ],
+          "heapBytes": 54467104,
+          "rssBytes": 166191104
+        },
+        {
+          "msPerOperation": 26.095100000000002,
+          "allocatedBytesPerOperation": 24567376,
+          "collections": [
+            40,
+            36,
+            0
+          ],
+          "heapBytes": 49587360,
+          "rssBytes": 168304640
+        }
+      ]
+    }
+  ],
+  "candidateCheckpoint": [
+    {
+      "count": 16,
+      "payloadBytes": 64,
+      "mode": "read",
+      "checkpointBytes": 2852,
+      "samples": [
+        {
+          "msPerOperation": 0.0007900000000000001,
+          "allocatedBytesPerOperation": 22,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45890424,
+          "rssBytes": 221626368
+        },
+        {
+          "msPerOperation": 0.00109,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45572856,
+          "rssBytes": 217673728
+        },
+        {
+          "msPerOperation": 0.00097,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45576432,
+          "rssBytes": 212066304
+        },
+        {
+          "msPerOperation": 0.00101,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45571904,
+          "rssBytes": 210690048
+        },
+        {
+          "msPerOperation": 0.0009400000000000001,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45566904,
+          "rssBytes": 190341120
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 64,
+      "mode": "small-update",
+      "checkpointBytes": 2852,
+      "samples": [
+        {
+          "msPerOperation": 0.030180000000000002,
+          "allocatedBytesPerOperation": 7480,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45701168,
+          "rssBytes": 190644224
+        },
+        {
+          "msPerOperation": 0.029809999999999996,
+          "allocatedBytesPerOperation": 7480,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45688792,
+          "rssBytes": 190889984
+        },
+        {
+          "msPerOperation": 0.029110000000000004,
+          "allocatedBytesPerOperation": 7480,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45715744,
+          "rssBytes": 191176704
+        },
+        {
+          "msPerOperation": 0.02898,
+          "allocatedBytesPerOperation": 7480,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45759632,
+          "rssBytes": 191463424
+        },
+        {
+          "msPerOperation": 0.029709999999999997,
+          "allocatedBytesPerOperation": 7480,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45745816,
+          "rssBytes": 191844352
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 64,
+      "mode": "restore",
+      "checkpointBytes": 2852,
+      "samples": [
+        {
+          "msPerOperation": 0.11209,
+          "allocatedBytesPerOperation": 23088,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45999680,
+          "rssBytes": 192491520
+        },
+        {
+          "msPerOperation": 0.1052,
+          "allocatedBytesPerOperation": 23144,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45957368,
+          "rssBytes": 192868352
+        },
+        {
+          "msPerOperation": 0.11291999999999999,
+          "allocatedBytesPerOperation": 23116,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45979360,
+          "rssBytes": 193359872
+        },
+        {
+          "msPerOperation": 0.09758,
+          "allocatedBytesPerOperation": 23088,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45994360,
+          "rssBytes": 193536000
+        },
+        {
+          "msPerOperation": 0.10799,
+          "allocatedBytesPerOperation": 23088,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 45986840,
+          "rssBytes": 193400832
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 8192,
+      "mode": "read",
+      "checkpointBytes": 132900,
+      "samples": [
+        {
+          "msPerOperation": 0.00108,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46397576,
+          "rssBytes": 191557632
+        },
+        {
+          "msPerOperation": 0.00099,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46392912,
+          "rssBytes": 191488000
+        },
+        {
+          "msPerOperation": 0.0009400000000000001,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46402056,
+          "rssBytes": 191668224
+        },
+        {
+          "msPerOperation": 0.00099,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46385576,
+          "rssBytes": 191807488
+        },
+        {
+          "msPerOperation": 0.0009299999999999999,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46382832,
+          "rssBytes": 191979520
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 8192,
+      "mode": "small-update",
+      "checkpointBytes": 132900,
+      "samples": [
+        {
+          "msPerOperation": 0.08260999999999999,
+          "allocatedBytesPerOperation": 251320,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49150320,
+          "rssBytes": 193069056
+        },
+        {
+          "msPerOperation": 0.05817,
+          "allocatedBytesPerOperation": 251320,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49038216,
+          "rssBytes": 193368064
+        },
+        {
+          "msPerOperation": 0.08244,
+          "allocatedBytesPerOperation": 251320,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49072096,
+          "rssBytes": 193744896
+        },
+        {
+          "msPerOperation": 0.06357,
+          "allocatedBytesPerOperation": 251320,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 48962280,
+          "rssBytes": 194052096
+        },
+        {
+          "msPerOperation": 0.08199,
+          "allocatedBytesPerOperation": 251320,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49086336,
+          "rssBytes": 194408448
+        }
+      ]
+    },
+    {
+      "count": 16,
+      "payloadBytes": 8192,
+      "mode": "restore",
+      "checkpointBytes": 132900,
+      "samples": [
+        {
+          "msPerOperation": 0.22025999999999998,
+          "allocatedBytesPerOperation": 145008,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 48791312,
+          "rssBytes": 193396736
+        },
+        {
+          "msPerOperation": 0.23450000000000001,
+          "allocatedBytesPerOperation": 145008,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 48724056,
+          "rssBytes": 194383872
+        },
+        {
+          "msPerOperation": 0.14516,
+          "allocatedBytesPerOperation": 145008,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 48678328,
+          "rssBytes": 194531328
+        },
+        {
+          "msPerOperation": 0.24085,
+          "allocatedBytesPerOperation": 145008,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 48822328,
+          "rssBytes": 194461696
+        },
+        {
+          "msPerOperation": 0.25583,
+          "allocatedBytesPerOperation": 145008,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49106064,
+          "rssBytes": 196866048
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 64,
+      "mode": "read",
+      "checkpointBytes": 22620,
+      "samples": [
+        {
+          "msPerOperation": 0.0009299999999999999,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46732392,
+          "rssBytes": 199634944
+        },
+        {
+          "msPerOperation": 0.0009299999999999999,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46744512,
+          "rssBytes": 195575808
+        },
+        {
+          "msPerOperation": 0.00095,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46778552,
+          "rssBytes": 193781760
+        },
+        {
+          "msPerOperation": 0.00099,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46795088,
+          "rssBytes": 192040960
+        },
+        {
+          "msPerOperation": 0.00095,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 46792600,
+          "rssBytes": 192172032
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 64,
+      "mode": "small-update",
+      "checkpointBytes": 22620,
+      "samples": [
+        {
+          "msPerOperation": 0.17237,
+          "allocatedBytesPerOperation": 53400,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 47589608,
+          "rssBytes": 192806912
+        },
+        {
+          "msPerOperation": 0.17215,
+          "allocatedBytesPerOperation": 53400,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 47531600,
+          "rssBytes": 193675264
+        },
+        {
+          "msPerOperation": 0.18561,
+          "allocatedBytesPerOperation": 53400,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 47602688,
+          "rssBytes": 194646016
+        },
+        {
+          "msPerOperation": 0.16819,
+          "allocatedBytesPerOperation": 53400,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 47524560,
+          "rssBytes": 195497984
+        },
+        {
+          "msPerOperation": 0.15642,
+          "allocatedBytesPerOperation": 53400,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 47460816,
+          "rssBytes": 196190208
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 64,
+      "mode": "restore",
+      "checkpointBytes": 22620,
+      "samples": [
+        {
+          "msPerOperation": 0.78736,
+          "allocatedBytesPerOperation": 186640,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49421608,
+          "rssBytes": 195219456
+        },
+        {
+          "msPerOperation": 0.8175399999999999,
+          "allocatedBytesPerOperation": 186640,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49878392,
+          "rssBytes": 198242304
+        },
+        {
+          "msPerOperation": 0.67774,
+          "allocatedBytesPerOperation": 186677,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49365864,
+          "rssBytes": 198451200
+        },
+        {
+          "msPerOperation": 0.79579,
+          "allocatedBytesPerOperation": 186836,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49758968,
+          "rssBytes": 198537216
+        },
+        {
+          "msPerOperation": 0.69244,
+          "allocatedBytesPerOperation": 186789,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 49063912,
+          "rssBytes": 197976064
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 8192,
+      "mode": "read",
+      "checkpointBytes": 1063004,
+      "samples": [
+        {
+          "msPerOperation": 0.00095,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 52702640,
+          "rssBytes": 244686848
+        },
+        {
+          "msPerOperation": 0.00099,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 52695000,
+          "rssBytes": 241311744
+        },
+        {
+          "msPerOperation": 0.00104,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 52702216,
+          "rssBytes": 241504256
+        },
+        {
+          "msPerOperation": 0.00108,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 52704072,
+          "rssBytes": 241704960
+        },
+        {
+          "msPerOperation": 0.00103,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 52702912,
+          "rssBytes": 209395712
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 8192,
+      "mode": "small-update",
+      "checkpointBytes": 1063004,
+      "samples": [
+        {
+          "msPerOperation": 1.32037,
+          "allocatedBytesPerOperation": 2117912,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 74643728,
+          "rssBytes": 229638144
+        },
+        {
+          "msPerOperation": 0.60605,
+          "allocatedBytesPerOperation": 2117912,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 74812392,
+          "rssBytes": 230670336
+        },
+        {
+          "msPerOperation": 1.28776,
+          "allocatedBytesPerOperation": 2117912,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 75524696,
+          "rssBytes": 230539264
+        },
+        {
+          "msPerOperation": 0.63185,
+          "allocatedBytesPerOperation": 2117912,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 74536720,
+          "rssBytes": 223928320
+        },
+        {
+          "msPerOperation": 1.31426,
+          "allocatedBytesPerOperation": 2117912,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 75991032,
+          "rssBytes": 225746944
+        }
+      ]
+    },
+    {
+      "count": 128,
+      "payloadBytes": 8192,
+      "mode": "restore",
+      "checkpointBytes": 1063004,
+      "samples": [
+        {
+          "msPerOperation": 2.19266,
+          "allocatedBytesPerOperation": 1218896,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 64380224,
+          "rssBytes": 235421696
+        },
+        {
+          "msPerOperation": 1.8869900000000002,
+          "allocatedBytesPerOperation": 1218896,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 63144120,
+          "rssBytes": 241618944
+        },
+        {
+          "msPerOperation": 1.82412,
+          "allocatedBytesPerOperation": 1218896,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 64403872,
+          "rssBytes": 243081216
+        },
+        {
+          "msPerOperation": 1.6263200000000002,
+          "allocatedBytesPerOperation": 1218896,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 63928816,
+          "rssBytes": 237199360
+        },
+        {
+          "msPerOperation": 1.9388,
+          "allocatedBytesPerOperation": 1218896,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 62605992,
+          "rssBytes": 238546944
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 64,
+      "mode": "read",
+      "checkpointBytes": 90972,
+      "samples": [
+        {
+          "msPerOperation": 0.00099,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 56619872,
+          "rssBytes": 219914240
+        },
+        {
+          "msPerOperation": 0.00104,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 56617672,
+          "rssBytes": 215863296
+        },
+        {
+          "msPerOperation": 0.0009400000000000001,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 56603936,
+          "rssBytes": 211939328
+        },
+        {
+          "msPerOperation": 0.00112,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 56609760,
+          "rssBytes": 208871424
+        },
+        {
+          "msPerOperation": 0.00102,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 56617008,
+          "rssBytes": 208904192
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 64,
+      "mode": "small-update",
+      "checkpointBytes": 90972,
+      "samples": [
+        {
+          "msPerOperation": 0.5231,
+          "allocatedBytesPerOperation": 211944,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 58866584,
+          "rssBytes": 205344768
+        },
+        {
+          "msPerOperation": 0.53309,
+          "allocatedBytesPerOperation": 211944,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 58862976,
+          "rssBytes": 205864960
+        },
+        {
+          "msPerOperation": 0.5485599999999999,
+          "allocatedBytesPerOperation": 211944,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 58982368,
+          "rssBytes": 206610432
+        },
+        {
+          "msPerOperation": 0.54677,
+          "allocatedBytesPerOperation": 211944,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 59700240,
+          "rssBytes": 208543744
+        },
+        {
+          "msPerOperation": 0.54836,
+          "allocatedBytesPerOperation": 211944,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 59381488,
+          "rssBytes": 209719296
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 64,
+      "mode": "restore",
+      "checkpointBytes": 90972,
+      "samples": [
+        {
+          "msPerOperation": 3.35457,
+          "allocatedBytesPerOperation": 760140,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 60496160,
+          "rssBytes": 216072192
+        },
+        {
+          "msPerOperation": 3.5024299999999995,
+          "allocatedBytesPerOperation": 760410,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 58314168,
+          "rssBytes": 216776704
+        },
+        {
+          "msPerOperation": 3.1307300000000002,
+          "allocatedBytesPerOperation": 760196,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 60759568,
+          "rssBytes": 218578944
+        },
+        {
+          "msPerOperation": 3.2204900000000003,
+          "allocatedBytesPerOperation": 760634,
+          "collections": [
+            2,
+            0,
+            0
+          ],
+          "heapBytes": 55770800,
+          "rssBytes": 217288704
+        },
+        {
+          "msPerOperation": 3.1999500000000003,
+          "allocatedBytesPerOperation": 760112,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 56493048,
+          "rssBytes": 218865664
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 8192,
+      "mode": "read",
+      "checkpointBytes": 4252508,
+      "samples": [
+        {
+          "msPerOperation": 0.00107,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 67295928,
+          "rssBytes": 250880000
+        },
+        {
+          "msPerOperation": 0.00097,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 67296080,
+          "rssBytes": 250880000
+        },
+        {
+          "msPerOperation": 0.00088,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 67296176,
+          "rssBytes": 246861824
+        },
+        {
+          "msPerOperation": 0.001,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 67296272,
+          "rssBytes": 242864128
+        },
+        {
+          "msPerOperation": 0.00092,
+          "allocatedBytesPerOperation": 16,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 67296368,
+          "rssBytes": 242024448
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 8192,
+      "mode": "small-update",
+      "checkpointBytes": 4252508,
+      "samples": [
+        {
+          "msPerOperation": 5.2341299999999995,
+          "allocatedBytesPerOperation": 8518760,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 152471256,
+          "rssBytes": 301486080
+        },
+        {
+          "msPerOperation": 4.93228,
+          "allocatedBytesPerOperation": 8518760,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 152482472,
+          "rssBytes": 318828544
+        },
+        {
+          "msPerOperation": 4.89713,
+          "allocatedBytesPerOperation": 8518760,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 152482520,
+          "rssBytes": 319188992
+        },
+        {
+          "msPerOperation": 4.94747,
+          "allocatedBytesPerOperation": 8518760,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 152474520,
+          "rssBytes": 319541248
+        },
+        {
+          "msPerOperation": 4.918229999999999,
+          "allocatedBytesPerOperation": 8518760,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 152482760,
+          "rssBytes": 319909888
+        }
+      ]
+    },
+    {
+      "count": 512,
+      "payloadBytes": 8192,
+      "mode": "restore",
+      "checkpointBytes": 4252508,
+      "samples": [
+        {
+          "msPerOperation": 6.04739,
+          "allocatedBytesPerOperation": 4913520,
+          "collections": [
+            7,
+            5,
+            0
+          ],
+          "heapBytes": 97965688,
+          "rssBytes": 283471872
+        },
+        {
+          "msPerOperation": 5.80884,
+          "allocatedBytesPerOperation": 4913520,
+          "collections": [
+            7,
+            5,
+            0
+          ],
+          "heapBytes": 97957928,
+          "rssBytes": 277467136
+        },
+        {
+          "msPerOperation": 5.45016,
+          "allocatedBytesPerOperation": 4913520,
+          "collections": [
+            7,
+            5,
+            0
+          ],
+          "heapBytes": 97958192,
+          "rssBytes": 279576576
+        },
+        {
+          "msPerOperation": 5.33861,
+          "allocatedBytesPerOperation": 4913520,
+          "collections": [
+            7,
+            5,
+            0
+          ],
+          "heapBytes": 97958368,
+          "rssBytes": 252006400
+        },
+        {
+          "msPerOperation": 5.69775,
+          "allocatedBytesPerOperation": 4913520,
+          "collections": [
+            7,
+            5,
+            0
+          ],
+          "heapBytes": 97968168,
+          "rssBytes": 254869504
+        }
+      ]
+    }
+  ],
+  "nativeSerializer": [
+    {
+      "representation": "string",
+      "persistedBytes": 1069273,
+      "samples": [
+        {
+          "ms": 7.705215,
+          "allocatedBytes": 2407148
+        },
+        {
+          "ms": 7.14751,
+          "allocatedBytes": 2404461
+        },
+        {
+          "ms": 7.22007,
+          "allocatedBytes": 2401836
+        },
+        {
+          "ms": 7.332299999999999,
+          "allocatedBytes": 2404308
+        },
+        {
+          "ms": 7.5275549999999996,
+          "allocatedBytes": 2404219
+        }
+      ]
+    },
+    {
+      "representation": "element",
+      "persistedBytes": 1058991,
+      "samples": [
+        {
+          "ms": 2.836475,
+          "allocatedBytes": 2356759
+        },
+        {
+          "ms": 2.908435,
+          "allocatedBytes": 2358794
+        },
+        {
+          "ms": 3.0905750000000003,
+          "allocatedBytes": 2358785
+        },
+        {
+          "ms": 3.2030749999999997,
+          "allocatedBytes": 2361170
+        },
+        {
+          "ms": 3.10153,
+          "allocatedBytes": 2358080
+        }
+      ]
+    }
+  ],
+  "baselineHost": [
+    {
+      "parallel": false,
+      "count": 8,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 426.33566400036216,
+          "traceSpanMs": 400.60400000000004,
+          "workflowStateBytes": 3689,
+          "checkpointBytes": 1502,
+          "databaseBytes": 2172800,
+          "memory": [
+            {
+              "VmRSS": "143480 kB",
+              "VmHWM": "143480 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.30458200769499,
+          "traceSpanMs": 91.862,
+          "workflowStateBytes": 3689,
+          "checkpointBytes": 1502,
+          "databaseBytes": 3177768,
+          "memory": [
+            {
+              "VmRSS": "144184 kB",
+              "VmHWM": "144184 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 153.9217209792696,
+          "traceSpanMs": 105.83800000000001,
+          "workflowStateBytes": 3688,
+          "checkpointBytes": 1502,
+          "databaseBytes": 4215624,
+          "memory": [
+            {
+              "VmRSS": "145144 kB",
+              "VmHWM": "145144 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.83573605213314,
+          "traceSpanMs": 98.841,
+          "workflowStateBytes": 3689,
+          "checkpointBytes": 1502,
+          "databaseBytes": 5209568,
+          "memory": [
+            {
+              "VmRSS": "145420 kB",
+              "VmHWM": "145420 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": false,
+      "count": 8,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 426.88202601857483,
+          "traceSpanMs": 411.693,
+          "workflowStateBytes": 48040,
+          "checkpointBytes": 41822,
+          "databaseBytes": 2432096,
+          "memory": [
+            {
+              "VmRSS": "145536 kB",
+              "VmHWM": "145536 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 155.167871969752,
+          "traceSpanMs": 112.051,
+          "workflowStateBytes": 48040,
+          "checkpointBytes": 41822,
+          "databaseBytes": 3692240,
+          "memory": [
+            {
+              "VmRSS": "146480 kB",
+              "VmHWM": "146480 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 155.11712699662894,
+          "traceSpanMs": 121.48599999999999,
+          "workflowStateBytes": 48041,
+          "checkpointBytes": 41822,
+          "databaseBytes": 5574184,
+          "memory": [
+            {
+              "VmRSS": "147736 kB",
+              "VmHWM": "147736 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.13404804421589,
+          "traceSpanMs": 95.29799999999999,
+          "workflowStateBytes": 48041,
+          "checkpointBytes": 41822,
+          "databaseBytes": 5668392,
+          "memory": [
+            {
+              "VmRSS": "148680 kB",
+              "VmHWM": "148680 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": false,
+      "count": 32,
+      "payloadBytes": 64,
+      "rejected": "{'code': -32602, 'message': 'definition_too_large'}"
+    },
+    {
+      "parallel": false,
+      "count": 32,
+      "payloadBytes": 4096,
+      "rejected": "{'code': -32602, 'message': 'definition_too_large'}"
+    },
+    {
+      "parallel": false,
+      "count": 128,
+      "payloadBytes": 64,
+      "rejected": "{'code': -32602, 'message': 'invalid_draft'}"
+    },
+    {
+      "parallel": false,
+      "count": 128,
+      "payloadBytes": 4096,
+      "rejected": "{'code': -32602, 'message': 'invalid_draft'}"
+    },
+    {
+      "parallel": true,
+      "count": 2,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 422.4685860099271,
+          "traceSpanMs": 375.08200000000005,
+          "workflowStateBytes": 2578,
+          "checkpointBytes": 783,
+          "databaseBytes": 1810432,
+          "memory": [
+            {
+              "VmRSS": "142608 kB",
+              "VmHWM": "142608 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.31321199191734,
+          "traceSpanMs": 63.181000000000004,
+          "workflowStateBytes": 2578,
+          "checkpointBytes": 783,
+          "databaseBytes": 2481848,
+          "memory": [
+            {
+              "VmRSS": "143244 kB",
+              "VmHWM": "143244 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.08318998431787,
+          "traceSpanMs": 86.272,
+          "workflowStateBytes": 2578,
+          "checkpointBytes": 783,
+          "databaseBytes": 3157408,
+          "memory": [
+            {
+              "VmRSS": "146148 kB",
+              "VmHWM": "146148 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 52.27168696001172,
+          "traceSpanMs": 50.519,
+          "workflowStateBytes": 2580,
+          "checkpointBytes": 783,
+          "databaseBytes": 3853448,
+          "memory": [
+            {
+              "VmRSS": "147712 kB",
+              "VmHWM": "147712 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 2,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 390.24464803515,
+          "traceSpanMs": 375.95,
+          "workflowStateBytes": 22740,
+          "checkpointBytes": 16911,
+          "databaseBytes": 1929792,
+          "memory": [
+            {
+              "VmRSS": "142984 kB",
+              "VmHWM": "142984 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.43619702709839,
+          "traceSpanMs": 72.581,
+          "workflowStateBytes": 22737,
+          "checkpointBytes": 16911,
+          "databaseBytes": 2728808,
+          "memory": [
+            {
+              "VmRSS": "143528 kB",
+              "VmHWM": "143528 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.84948301361874,
+          "traceSpanMs": 85.596,
+          "workflowStateBytes": 22740,
+          "checkpointBytes": 16911,
+          "databaseBytes": 3531968,
+          "memory": [
+            {
+              "VmRSS": "142584 kB",
+              "VmHWM": "143004 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.00977701647207,
+          "traceSpanMs": 53.744,
+          "workflowStateBytes": 22739,
+          "checkpointBytes": 16911,
+          "databaseBytes": 4355608,
+          "memory": [
+            {
+              "VmRSS": "142944 kB",
+              "VmHWM": "143004 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 4,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 421.3108720141463,
+          "traceSpanMs": 409.306,
+          "workflowStateBytes": 3090,
+          "checkpointBytes": 1093,
+          "databaseBytes": 2041080,
+          "memory": [
+            {
+              "VmRSS": "143412 kB",
+              "VmHWM": "143412 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.2404670258984,
+          "traceSpanMs": 80.15899999999999,
+          "workflowStateBytes": 3089,
+          "checkpointBytes": 1093,
+          "databaseBytes": 2926640,
+          "memory": [
+            {
+              "VmRSS": "143780 kB",
+              "VmHWM": "143780 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 102.97308495501056,
+          "traceSpanMs": 90.192,
+          "workflowStateBytes": 3090,
+          "checkpointBytes": 1093,
+          "databaseBytes": 3820392,
+          "memory": [
+            {
+              "VmRSS": "142080 kB",
+              "VmHWM": "143100 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.07127196574584,
+          "traceSpanMs": 75.722,
+          "workflowStateBytes": 3090,
+          "checkpointBytes": 1093,
+          "databaseBytes": 5144032,
+          "memory": [
+            {
+              "VmRSS": "142180 kB",
+              "VmHWM": "143100 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 4,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 421.2451520143077,
+          "traceSpanMs": 392.501,
+          "workflowStateBytes": 31314,
+          "checkpointBytes": 25285,
+          "databaseBytes": 2201592,
+          "memory": [
+            {
+              "VmRSS": "145496 kB",
+              "VmHWM": "145496 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.12190004717559,
+          "traceSpanMs": 90.597,
+          "workflowStateBytes": 31314,
+          "checkpointBytes": 25285,
+          "databaseBytes": 3264144,
+          "memory": [
+            {
+              "VmRSS": "144528 kB",
+              "VmHWM": "144904 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.77728095045313,
+          "traceSpanMs": 83.635,
+          "workflowStateBytes": 31313,
+          "checkpointBytes": 25285,
+          "databaseBytes": 4330768,
+          "memory": [
+            {
+              "VmRSS": "145288 kB",
+              "VmHWM": "145288 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.8520279689692,
+          "traceSpanMs": 82.48,
+          "workflowStateBytes": 31313,
+          "checkpointBytes": 25285,
+          "databaseBytes": 5459448,
+          "memory": [
+            {
+              "VmRSS": "148444 kB",
+              "VmHWM": "148444 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 8,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 473.6891509965062,
+          "traceSpanMs": 428.776,
+          "workflowStateBytes": 4109,
+          "checkpointBytes": 1713,
+          "databaseBytes": 2465224,
+          "memory": [
+            {
+              "VmRSS": "143768 kB",
+              "VmHWM": "143768 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 154.76863499497995,
+          "traceSpanMs": 125.26599999999999,
+          "workflowStateBytes": 4110,
+          "checkpointBytes": 1713,
+          "databaseBytes": 3779096,
+          "memory": [
+            {
+              "VmRSS": "144676 kB",
+              "VmHWM": "144676 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 154.0641260216944,
+          "traceSpanMs": 115.68900000000001,
+          "workflowStateBytes": 4108,
+          "checkpointBytes": 1713,
+          "databaseBytes": 5189088,
+          "memory": [
+            {
+              "VmRSS": "145332 kB",
+              "VmHWM": "145332 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 153.84054597234353,
+          "traceSpanMs": 108.117,
+          "workflowStateBytes": 4110,
+          "checkpointBytes": 1713,
+          "databaseBytes": 5266912,
+          "memory": [
+            {
+              "VmRSS": "148504 kB",
+              "VmHWM": "148504 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 8,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 473.6291539738886,
+          "traceSpanMs": 429.257,
+          "workflowStateBytes": 48462,
+          "checkpointBytes": 42033,
+          "databaseBytes": 2724544,
+          "memory": [
+            {
+              "VmRSS": "140744 kB",
+              "VmHWM": "142240 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 155.39510600501671,
+          "traceSpanMs": 122.06,
+          "workflowStateBytes": 48462,
+          "checkpointBytes": 42033,
+          "databaseBytes": 4293568,
+          "memory": [
+            {
+              "VmRSS": "143240 kB",
+              "VmHWM": "143240 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 162.38446696661413,
+          "traceSpanMs": 119.13799999999999,
+          "workflowStateBytes": 48461,
+          "checkpointBytes": 42033,
+          "databaseBytes": 5541392,
+          "memory": [
+            {
+              "VmRSS": "147984 kB",
+              "VmHWM": "147984 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 155.54151800461113,
+          "traceSpanMs": 113.44500000000001,
+          "workflowStateBytes": 48462,
+          "checkpointBytes": 42033,
+          "databaseBytes": 5664272,
+          "memory": [
+            {
+              "VmRSS": "152316 kB",
+              "VmHWM": "152316 kB"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "candidateHost": [
+    {
+      "parallel": false,
+      "count": 8,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 420.97530100727454,
+          "traceSpanMs": 384.872,
+          "workflowStateBytes": 3688,
+          "checkpointBytes": 1502,
+          "databaseBytes": 2172800,
+          "memory": [
+            {
+              "VmRSS": "143000 kB",
+              "VmHWM": "143000 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.1478310469538,
+          "traceSpanMs": 98.344,
+          "workflowStateBytes": 3689,
+          "checkpointBytes": 1502,
+          "databaseBytes": 3177768,
+          "memory": [
+            {
+              "VmRSS": "142204 kB",
+              "VmHWM": "142492 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 102.86499402718619,
+          "traceSpanMs": 93.56299999999999,
+          "workflowStateBytes": 3689,
+          "checkpointBytes": 1502,
+          "databaseBytes": 4215624,
+          "memory": [
+            {
+              "VmRSS": "142396 kB",
+              "VmHWM": "142492 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.32436196040362,
+          "traceSpanMs": 98.137,
+          "workflowStateBytes": 3689,
+          "checkpointBytes": 1502,
+          "databaseBytes": 5209568,
+          "memory": [
+            {
+              "VmRSS": "145376 kB",
+              "VmHWM": "145376 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": false,
+      "count": 8,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 421.115965989884,
+          "traceSpanMs": 388.309,
+          "workflowStateBytes": 48041,
+          "checkpointBytes": 41822,
+          "databaseBytes": 2432096,
+          "memory": [
+            {
+              "VmRSS": "143268 kB",
+              "VmHWM": "143268 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.90235105296597,
+          "traceSpanMs": 101.745,
+          "workflowStateBytes": 48041,
+          "checkpointBytes": 41822,
+          "databaseBytes": 3692240,
+          "memory": [
+            {
+              "VmRSS": "143292 kB",
+              "VmHWM": "143292 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.80591597640887,
+          "traceSpanMs": 98.22200000000001,
+          "workflowStateBytes": 48039,
+          "checkpointBytes": 41822,
+          "databaseBytes": 5574184,
+          "memory": [
+            {
+              "VmRSS": "143876 kB",
+              "VmHWM": "143876 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.07944495091215,
+          "traceSpanMs": 75.84100000000001,
+          "workflowStateBytes": 48039,
+          "checkpointBytes": 41822,
+          "databaseBytes": 5668392,
+          "memory": [
+            {
+              "VmRSS": "146820 kB",
+              "VmHWM": "146820 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": false,
+      "count": 32,
+      "payloadBytes": 64,
+      "rejected": "{'code': -32602, 'message': 'definition_too_large'}"
+    },
+    {
+      "parallel": false,
+      "count": 32,
+      "payloadBytes": 4096,
+      "rejected": "{'code': -32602, 'message': 'definition_too_large'}"
+    },
+    {
+      "parallel": false,
+      "count": 128,
+      "payloadBytes": 64,
+      "rejected": "{'code': -32602, 'message': 'invalid_draft'}"
+    },
+    {
+      "parallel": false,
+      "count": 128,
+      "payloadBytes": 4096,
+      "rejected": "{'code': -32602, 'message': 'invalid_draft'}"
+    },
+    {
+      "parallel": true,
+      "count": 2,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 382.2132719797082,
+          "traceSpanMs": 361.41,
+          "workflowStateBytes": 2579,
+          "checkpointBytes": 783,
+          "databaseBytes": 1810432,
+          "memory": [
+            {
+              "VmRSS": "142892 kB",
+              "VmHWM": "142892 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.19548798725009,
+          "traceSpanMs": 62.142999999999994,
+          "workflowStateBytes": 2577,
+          "checkpointBytes": 783,
+          "databaseBytes": 2481848,
+          "memory": [
+            {
+              "VmRSS": "143272 kB",
+              "VmHWM": "143272 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 102.81844699056819,
+          "traceSpanMs": 66.58200000000001,
+          "workflowStateBytes": 2578,
+          "checkpointBytes": 783,
+          "databaseBytes": 3157408,
+          "memory": [
+            {
+              "VmRSS": "140796 kB",
+              "VmHWM": "142700 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.03514398401603,
+          "traceSpanMs": 57.471000000000004,
+          "workflowStateBytes": 2580,
+          "checkpointBytes": 783,
+          "databaseBytes": 3853448,
+          "memory": [
+            {
+              "VmRSS": "141852 kB",
+              "VmHWM": "142700 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 2,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 378.0548340291716,
+          "traceSpanMs": 359.065,
+          "workflowStateBytes": 22739,
+          "checkpointBytes": 16911,
+          "databaseBytes": 1929792,
+          "memory": [
+            {
+              "VmRSS": "142808 kB",
+              "VmHWM": "142808 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.21663499437273,
+          "traceSpanMs": 63.003,
+          "workflowStateBytes": 22740,
+          "checkpointBytes": 16911,
+          "databaseBytes": 2728808,
+          "memory": [
+            {
+              "VmRSS": "143520 kB",
+              "VmHWM": "143520 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.93316601403058,
+          "traceSpanMs": 64.61699999999999,
+          "workflowStateBytes": 22740,
+          "checkpointBytes": 16911,
+          "databaseBytes": 3531968,
+          "memory": [
+            {
+              "VmRSS": "143976 kB",
+              "VmHWM": "143976 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.98873296799138,
+          "traceSpanMs": 63.859,
+          "workflowStateBytes": 22740,
+          "checkpointBytes": 16911,
+          "databaseBytes": 4355608,
+          "memory": [
+            {
+              "VmRSS": "141664 kB",
+              "VmHWM": "143320 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 4,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 419.6687070070766,
+          "traceSpanMs": 372.165,
+          "workflowStateBytes": 3089,
+          "checkpointBytes": 1093,
+          "databaseBytes": 2041080,
+          "memory": [
+            {
+              "VmRSS": "143116 kB",
+              "VmHWM": "143116 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.24125899933279,
+          "traceSpanMs": 76.589,
+          "workflowStateBytes": 3089,
+          "checkpointBytes": 1093,
+          "databaseBytes": 2926640,
+          "memory": [
+            {
+              "VmRSS": "140580 kB",
+              "VmHWM": "142324 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.02502301055938,
+          "traceSpanMs": 88.927,
+          "workflowStateBytes": 3090,
+          "checkpointBytes": 1093,
+          "databaseBytes": 3820392,
+          "memory": [
+            {
+              "VmRSS": "142928 kB",
+              "VmHWM": "142928 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.29602798447013,
+          "traceSpanMs": 63.63,
+          "workflowStateBytes": 3090,
+          "checkpointBytes": 1093,
+          "databaseBytes": 5144032,
+          "memory": [
+            {
+              "VmRSS": "143460 kB",
+              "VmHWM": "143460 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 4,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 420.96323298756033,
+          "traceSpanMs": 382.213,
+          "workflowStateBytes": 31313,
+          "checkpointBytes": 25285,
+          "databaseBytes": 2201592,
+          "memory": [
+            {
+              "VmRSS": "145280 kB",
+              "VmHWM": "145280 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.0282030007802,
+          "traceSpanMs": 79.29799999999999,
+          "workflowStateBytes": 31314,
+          "checkpointBytes": 25285,
+          "databaseBytes": 3264144,
+          "memory": [
+            {
+              "VmRSS": "145828 kB",
+              "VmHWM": "145828 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.92256098566577,
+          "traceSpanMs": 79.687,
+          "workflowStateBytes": 31314,
+          "checkpointBytes": 25285,
+          "databaseBytes": 4330768,
+          "memory": [
+            {
+              "VmRSS": "146352 kB",
+              "VmHWM": "146352 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 106.0106449876912,
+          "traceSpanMs": 72.327,
+          "workflowStateBytes": 31314,
+          "checkpointBytes": 25285,
+          "databaseBytes": 5459448,
+          "memory": [
+            {
+              "VmRSS": "144224 kB",
+              "VmHWM": "145628 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 8,
+      "payloadBytes": 64,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 425.1862359815277,
+          "traceSpanMs": 413.07500000000005,
+          "workflowStateBytes": 4108,
+          "checkpointBytes": 1713,
+          "databaseBytes": 2465224,
+          "memory": [
+            {
+              "VmRSS": "145576 kB",
+              "VmHWM": "145576 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 154.11018498707563,
+          "traceSpanMs": 123.586,
+          "workflowStateBytes": 4110,
+          "checkpointBytes": 1713,
+          "databaseBytes": 3779096,
+          "memory": [
+            {
+              "VmRSS": "144664 kB",
+              "VmHWM": "145012 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 164.76424899883568,
+          "traceSpanMs": 107.489,
+          "workflowStateBytes": 4110,
+          "checkpointBytes": 1713,
+          "databaseBytes": 5189088,
+          "memory": [
+            {
+              "VmRSS": "147080 kB",
+              "VmHWM": "147080 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 103.99115202017128,
+          "traceSpanMs": 102.285,
+          "workflowStateBytes": 4110,
+          "checkpointBytes": 1713,
+          "databaseBytes": 5266912,
+          "memory": [
+            {
+              "VmRSS": "147836 kB",
+              "VmHWM": "147836 kB"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "parallel": true,
+      "count": 8,
+      "payloadBytes": 4096,
+      "samples": [
+        {
+          "warmup": true,
+          "wallMs": 474.5340119698085,
+          "traceSpanMs": 421.726,
+          "workflowStateBytes": 48462,
+          "checkpointBytes": 42033,
+          "databaseBytes": 2724544,
+          "memory": [
+            {
+              "VmRSS": "142696 kB",
+              "VmHWM": "144268 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 205.7138499803841,
+          "traceSpanMs": 144.119,
+          "workflowStateBytes": 48462,
+          "checkpointBytes": 42033,
+          "databaseBytes": 4293568,
+          "memory": [
+            {
+              "VmRSS": "148088 kB",
+              "VmHWM": "148088 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 269.6808179607615,
+          "traceSpanMs": 227.32,
+          "workflowStateBytes": 48462,
+          "checkpointBytes": 42033,
+          "databaseBytes": 5541392,
+          "memory": [
+            {
+              "VmRSS": "149268 kB",
+              "VmHWM": "149268 kB"
+            }
+          ]
+        },
+        {
+          "warmup": false,
+          "wallMs": 104.4111360097304,
+          "traceSpanMs": 99.353,
+          "workflowStateBytes": 48462,
+          "checkpointBytes": 42033,
+          "databaseBytes": 5664272,
+          "memory": [
+            {
+              "VmRSS": "150236 kB",
+              "VmHWM": "150236 kB"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -150,9 +150,9 @@ internal static class FunctionalInputs
             }
         }
         foreach (var input in unsuccessful)
-            if (input.Value is OperationalCancelled cancelled) return new(cancelled, unsuccessful.ToArray());
-        foreach (var input in unsuccessful)
             if (input.Value is OperationalFailure failure) return new(failure, unsuccessful.ToArray());
+        foreach (var input in unsuccessful)
+            if (input.Value is OperationalCancelled cancelled) return new(cancelled, unsuccessful.ToArray());
         return new(new Successful<IReadOnlyDictionary<string, JsonElement>>(values), []);
     }
 }

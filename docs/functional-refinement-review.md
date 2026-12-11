@@ -1,0 +1,84 @@
+# Functional input and run-value storage review
+
+This round refines the architecture introduced at `248584e8e46a5220f2ee1149f688633132f3b8bd`. Elsa 3.11.0, .NET 11.0.101, native token scheduling, public successful contracts and durable operational envelopes are retained. No Context type or inference-loop change is included.
+
+## Correctness changes
+
+Operational combination now selects **Failure, then Cancelled, then success**. Equal-case ties use ordinal stable input IDs. All unsuccessful source contributions retain their original evidence. Race remains first-settled-completion selection; its persisted winner is not recomputed using this policy. Native faults and uncertain external effects retain their existing lifecycle.
+
+Common preflight no longer returns immediately on an unsuccessful execution continuation. It inspects both continuations and available binding sources before evaluating successful expressions. The inspection traverses object/array construction, templates and conversion sources without executing conversions or constructing values. Property inspection preserves upstream operational cases rather than trying to access their properties. Missing sources on a bypassed path are not errors. With no unsuccessful contribution, ordinary resolution still enforces required availability and validation.
+
+Coalesce's fallback is inspected only when an available successful parent selects it. An absent parent does not manufacture a fallback; an operational parent propagates unchanged. Recovery expressions are evaluated only in explicitly configured recovery mode. Dynamically selected tools contribute only their own trusted arguments; an unavailable/unsuccessful selector cannot activate other configured tools. Successful selector errors may be bypassed when an operational contribution already prevents normal execution.
+
+`WorkflowRow.Bindings()` centralises conservative publication discovery for `Value`, `Right`, `RecoveryInput`, inference settings, per-tool arguments and implicit human templates. Concurrent variable analysis now includes recovery expressions. Static discovery deliberately includes all possible selected tools and fallbacks; runtime evaluation remains lazy. Other JSON configuration fields and Choice option values are static values, not bindings.
+
+## Current storage costs
+
+`WorkflowValues` retains one `Xin:Values` checkpoint in native workflow properties. Output values are keyed by activity identity, with outcome and continuation metadata. Loop bodies use separate child invocation scopes; this change does not invent an iteration identity or retain an extra value history.
+
+Before optimisation, each `State` call deserialised the entire checkpoint. A common ordinary visit called it through `Read` (successful string view), `Inputs`/`ReadOperational`, `Continuations`, and output completion: at least four complete parses; old successful preflight also read continuations again. Recovery, Race, background re-entry and variable assignment have different counts. These counts are code-path observations, not production profiling counters.
+
+`ReadOperational` still constructs an overlay dictionary for admission/session data, output aliases and operational cases. `Read` constructs another dictionary and calls `GetRawText` on successful values. Successful preflight, configuration and substantive operation can resolve the same value again. Neither the new cache nor the benchmark claims to remove these costs.
+
+Every output/assignment still serialises the complete checkpoint. A small update processes unrelated large values. Elsa's state extractor retains the workflow properties dictionary, and its JSON state serializer serialises the checkpoint string as part of the full native state, escaping its JSON again. SQLite physically stores the full workflow state. This is not incremental payload persistence.
+
+## Implemented optimisation
+
+A single parsed snapshot is retained in native `WorkflowExecutionContext.TransientProperties`. It is reused only when its serialized source is the identical string currently held by the authoritative workflow property. Replacing or restoring that property invalidates the view. A new execution context can reconstruct it entirely from persisted state.
+
+Writes shallow-copy checkpoint dictionaries, serialize the proposed snapshot, then replace the authoritative property and its parsed view. Existing readers are not mutated; unsuccessful serialization leaves the prior checkpoint intact. Immutable `JsonElement` payloads are shared within the execution context. There is no deferred flush, dirty-state protocol, process-global cache, second database or new persistence hook. Transient memory contains at most the current parsed snapshot per live workflow context, plus views retained by current callers.
+
+Native scheduling serializes workflow mutation. Background operations continue to deliver durable receipts and resume native execution; they do not write this cache or detached copies of workflow values. The optimisation does not claim thread safety for arbitrary concurrent mutation of an Elsa context.
+
+## Alternatives
+
+| Alternative | Native facilities and approach | Evidence and trade-off | Decision |
+|---|---|---|---|
+| Original checkpoint | Workflow properties, full parse on every read, full serialize on write | Existing durable behaviour; repeated parsing grows with retained payload size | Valid baseline, unnecessarily expensive repeated reads |
+| Parsed write-through view | Native transient properties; unchanged persisted string | Controlled Release allocation/time comparison; unchanged persistence format, small implementation | Implemented |
+| JSON element property | Store the discriminated checkpoint as structured JSON in native properties | Installed Elsa serializer round-trip and serialization probe; avoids string escaping, but still serializes the complete state | Promising follow-up; no production representation change in this round |
+| Native variables/memory/typed ports | Individual union values through memory references and workflow-instance storage driver | Source review: workflow-instance driver converts writes to JSON nodes and reads back to declared types; native state still contains the variable dictionary. Requires presence, aliases, lifetime and output-index projection qualification | No measured end-to-end advantage established; defer redesign |
+| Per-value workflow properties | Separate serialized envelopes plus metadata | Could reduce Xin's write amplification, but Elsa still persists the whole state; more keys and indexing rules | Not implemented or benchmarked; review alongside structured property if large-value workloads justify it |
+| Deferred serialization | Mutable native/transient checkpoint flushed at persistence boundary | Requires all extraction, bookmark, background and failure paths to agree on flush ordering | Rejected for this round: complexity exceeds demonstrated need |
+
+The native source review used Elsa tree `7383ba9312889e89f39bd2d14ef688f9434d6f11`; actual serialization probes use the installed 3.11.0 packages. Relevant native implementation: `WorkflowExecutionContext.TransientProperties`, `WorkflowStateExtractor.ExtractProperties`, `JsonWorkflowStateSerializer`, `WorkflowInstanceStorageDriver`. Native output registers alone are transient and are not a replacement for durable value ownership. Native memory declaration alone does not distinguish an unassigned value from explicit null; operational envelopes and presence handling remain necessary.
+
+## Measurement method and limitations
+
+`WorkflowValueStorageTests` provides opt-in Release probes via `XIN_VALUE_BENCHMARK` and `XIN_NATIVE_VALUE_BENCHMARK`. The paired checkpoint runs use the same host, workload, SDK, Release configuration and `DOTNET_TieredCompilation=0`; five samples of ten operations after warmup, forced GC before each sample. Baseline uses the original checkpoint implementation; candidate uses the parsed view. Test visibility is the only baseline source adjustment. Five reads model repeated resolution; this is **not** a complete activity benchmark. Restore mode clears native transient state before each group of five reads. Small-update mode overwrites one small value among retained larger values.
+
+The probes record per-thread allocation, collection counts, managed heap snapshots and process RSS. Heap/RSS are process-wide observations, not isolated retained payload sizes. Forced-GC microbenchmarks do not predict production throughput. The 512-entry probe exceeds current public graph limits deliberately to examine storage mechanics. Payloads model structured messages without introducing a public Context type.
+
+`tests/workflow_storage_benchmark.py` measures admitted sequential and parallel workflows on the Release service without inference or tools. It records native checkpoint/state bytes, cumulative SQLite files including WAL, process RSS/high-water memory, API duration including polling, and execution-trace span excluding polling. Four invocations per fresh configuration include one labelled warmup. Database growth includes execution evidence and native history; it is not attributed solely to value storage. Large fixture rejection is recorded rather than bypassing admission limits.
+
+Repeated callable-iteration history growth is not separately benchmarked here. Existing structured-loop, child receipt and restart qualification covers correctness, not a performance claim. No native ARM64 performance measurements or statistical significance claims are made.
+
+## Qualification
+
+At candidate creation, all 156 .NET tests pass. The focused host suite passes Failure/Cancelled combination, explicit recovery, exclusive Merge followed by strict Join, mixed continuation/data evidence, suspended-state restart, callable/Agent delivery and cooperative background cancellation. Cache tests cover case identity, transient-state loss, authoritative-property replacement, read-snapshot isolation and rejected-write atomicity. Go tests and all six JavaScript graph tests pass.
+
+The complete local driver passed before the final additional ordering/Merge fixture checks; a final complete run and hosted qualification are required on the resulting candidate. The Merge fixture initially omitted its required operational continuation; publication correctly rejected it, and the corrected fixture passes. Final run references are recorded in the completion entry below when available. No merge is part of this review round.
+
+Native ARM64 server execution is not qualified locally. Cross-published server archives are distinct from target-hardware execution. Hosted web qualification includes a native ARM64 Go runner; that does not qualify the .NET server on ARM64.
+
+### Measured results
+
+Raw samples and machine/runtime metadata: [functional-refinement-x64.json](benchmarks/functional-refinement-x64.json). Medians below are isolated checkpoint operations, with five reads per read/restore operation:
+
+| Retained entries / payload each | Operation | Original ms | Parsed view ms | Original allocated bytes | Parsed view allocated bytes |
+|---|---|---:|---:|---:|---:|
+| 16 / 64 B | Five repeated reads | 0.436 | 0.001 | 116,336 | 16 |
+| 512 / 64 B | Five repeated reads | 13.760 | 0.001 | 3,801,456 | 16 |
+| 512 / 8 KiB | Five repeated reads | 25.710 | 0.001 | 24,609,136 | 16 |
+| 512 / 8 KiB | Small update | 8.914 | 4.932 | 13,402,632 | 8,518,760 |
+| 512 / 8 KiB | Restore + five reads | 25.923 | 5.698 | 24,567,376 | 4,913,520 |
+
+The repeated-read reduction is substantial and attributable to removing repeated parsing. The residual large-update allocation demonstrates that whole-checkpoint serialization remains significant. A new turn still pays for its first parse. Live memory may increase because one parsed snapshot remains reachable through the context; allocation reductions must not be presented as an equal reduction in retained memory.
+
+The installed native state serializer probe (128 payloads of 8 KiB) measured median 7.332 ms for a string property versus 3.091 ms for a JSON-element property. Persisted bytes were 1,069,273 versus 1,058,991, with approximately 2.40 MB versus 2.36 MB allocated per serialization. This measures one serialization stage and a serializer round-trip, not durable host recovery, native variable access or a complete alternate storage implementation. It supports further investigation of structured properties, not an automatic production cutover.
+
+End-to-end trace medians were 98.84→98.14 ms for eight sequential 64-byte payload activities and 112.05→98.22 ms for 4 KiB payloads. Parallel 4 KiB cases measured 72.58→63.86 ms (two branches), 83.64→79.30 ms (four), and 119.14→144.12 ms (eight). These small unpaired samples are noisy; no general throughput improvement is claimed. Native scheduling, evidence and SQLite dominate these admitted small workflows. The eight-branch regression sample is retained rather than discarded.
+
+For eight sequential activities, final checkpoint size was 1,502 bytes at 64-byte payloads and 41,822 bytes at 4 KiB payloads. SQLite files after four invocations totalled approximately 5.2 MB and 5.7 MB respectively, including WAL and evidence. Public fixture limits prevented 32-activity publication (`definition_too_large`) and 128-activity drafts (`invalid_draft`; draft limit 64 rows/32,000 JSON bytes). An initial 8 KiB input also exceeded the wrapped admission input limit; host measurements use 4 KiB. These limits remain unchanged. Larger storage probes bypass authoring only for isolated internal measurement, not execution admission.
+
+Recommendation: retain the simple parsed write-through view. Before introducing much larger working Context values, investigate a structured or per-value native property representation, measure successful-view copying, and reconsider public payload/definition limits deliberately. Do not promise that the current full-checkpoint write path is incremental or suitable for unrestricted large context histories.

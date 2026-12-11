@@ -14,6 +14,7 @@ public sealed class WorkflowSchedulingTests
         foreach (var kind in new[] { "Workflow Input", "Return", "Merge", "Join", "Text input" })
             catalog.RegisterActivity(new(kind, [], ["done"], [], [], NativeType: "Test." + kind.Replace(" ", "")));
         catalog.RegisterActivity(new("Parallel", [], [], [], [], DynamicExits: true, NativeType: "Test.Parallel"));
+        catalog.RegisterActivity(new("Set variable", ["text", "op", "variable", "variableScope"], ["done"], [], ["result"], NativeType: "Test.SetVariable"));
         catalog.RegisterActivity(new("Condition", ["op"], ["true", "false"], [], [], NativeType: "Test.Condition"));
         return catalog;
     }
@@ -28,6 +29,22 @@ public sealed class WorkflowSchedulingTests
             Value: new("template", Json("\"{{ports.left.done}} / {{ports.right.done}}\"")), Outcome: "done")
     ], Callable: new("Join two questions", new("schema", Contract: Json("""{"type":"boolean"}""")), [],
         [new("done", "Done", Json("""{"type":"string"}"""))]), Data: new(2, []), Scheduling: "explicit");
+
+    [Fact]
+    public void RecoveryVariableReadsConflictWithParallelWrites()
+    {
+        var graph = Parallel();
+        graph = graph with
+        {
+            Data = new(2, [new("shared", "run", Json("{\"type\":\"string\"}"), Json("\"initial\""))]),
+            Rows = graph.Rows.Select(r => r.Id == "left"
+                ? r with { Kind = "Set variable", Variable = "shared", Op = "set", Value = new("literal", Json("\"updated\"")) }
+                : r.Id == "right" ? r with { RecoveryInput = new("reference", Source: "vars.shared") } : r).ToArray()
+        };
+        Assert.Contains(graph.Check(Catalog()), e => e.Contains("Concurrent branches access the same variable"));
+        graph = graph with { Rows = graph.Rows.Select(r => r with { RecoveryInput = null }).ToArray() };
+        Assert.DoesNotContain(graph.Check(Catalog()), e => e.Contains("Concurrent branches access the same variable"));
+    }
 
     [Fact]
     public void ExplicitJoinMakesBothInputsAvailableAndPinsNativeMetadata()

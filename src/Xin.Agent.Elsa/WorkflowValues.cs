@@ -9,17 +9,24 @@ namespace Xin.Agent.Workflows;
 public static class WorkflowValues
 {
     private const string StateKey = "Xin:Values";
-    private sealed record Checkpoint(int Version, Dictionary<string, OperationalValue<JsonElement>> Values,
+    private static readonly object ParsedKey = new();
+    private sealed record Parsed(string Serialized, Checkpoint State);
+    internal sealed record Checkpoint(int Version, Dictionary<string, OperationalValue<JsonElement>> Values,
         Dictionary<string, string[]> Outcomes, Dictionary<string, string[]> Continuations);
 
-    private static Checkpoint State(ActivityExecutionContext context, WorkflowDesign graph)
+    internal static Checkpoint State(ActivityExecutionContext context, WorkflowDesign graph)
     {
         var serialized = context.WorkflowExecutionContext.GetProperty<string>(StateKey);
         if (serialized != null)
         {
+            // Native transient state is turn-local, reconstructible and never persisted.
+            // Identity guards replacement/recovery without hashing the potentially large JSON.
+            if (context.WorkflowExecutionContext.TransientProperties.TryGetValue(ParsedKey, out var cached) &&
+                cached is Parsed parsed && ReferenceEquals(parsed.Serialized, serialized)) return parsed.State;
             var restored = JsonSerializer.Deserialize<Checkpoint>(serialized, WorkflowDesign.Json)!;
             if (restored.Version != 1 || restored.Values == null || restored.Outcomes == null || restored.Continuations == null)
                 throw new InvalidDataException("Unsupported development value checkpoint; reset development state.");
+            context.WorkflowExecutionContext.TransientProperties[ParsedKey] = new Parsed(serialized, restored);
             return restored;
         }
         var values = graph.Data!.Variables.Where(v => v.Scope == "run" && v.InitialValue.ValueKind != JsonValueKind.Undefined)
@@ -29,8 +36,21 @@ public static class WorkflowValues
         return state;
     }
 
-    private static void Save(ActivityExecutionContext context, Checkpoint state) =>
-        context.WorkflowExecutionContext.SetProperty(StateKey, JsonSerializer.Serialize(state, WorkflowDesign.Json));
+    private static void Save(ActivityExecutionContext context, Checkpoint state)
+    {
+        var serialized = JsonSerializer.Serialize(state, WorkflowDesign.Json);
+        context.WorkflowExecutionContext.SetProperty(StateKey, serialized);
+        context.WorkflowExecutionContext.TransientProperties[ParsedKey] = new Parsed(serialized, state);
+    }
+
+    // Never mutate a cached read view. A failed write must leave the persisted snapshot
+    // and every existing reader unchanged. JsonElements and outcome arrays are immutable.
+    private static Checkpoint Writable(Checkpoint state) => state with
+    {
+        Values = new(state.Values),
+        Outcomes = new(state.Outcomes),
+        Continuations = new(state.Continuations)
+    };
 
     internal static Dictionary<string, OperationalValue<JsonElement>> ReadOperational(ActivityExecutionContext context)
     {
@@ -71,7 +91,7 @@ public static class WorkflowValues
 
     internal static void Output(ActivityExecutionContext context, WorkflowDesign graph, WorkflowRow row, string[] outcomes, OperationalValue<JsonElement> value)
     {
-        var state = State(context, graph);
+        var state = Writable(State(context, graph));
         state.Values[row.Id] = value;
         state.Outcomes[row.Id] = outcomes;
         // Explicit operational continuations transport provenance, not ordinary application data.
@@ -94,6 +114,7 @@ public static class WorkflowValues
         }
         schema.Validate(operand, variable.Key);
         context.GetRequiredService<Catalog>().Secrets.Reject(operand.GetRawText());
+        state = Writable(state);
         state.Values[variable.Key] = new Successful<JsonElement>(operand);
         Save(context, state);
         return operand.GetRawText();

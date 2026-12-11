@@ -98,7 +98,7 @@ public sealed class OperationalValueTests
         foreach (var ordered in new[] { inputs, inputs.Reverse().ToArray() })
         {
             var result = FunctionalInputs.Resolve(ordered);
-            Assert.Same(cancelled, result.Value.Value);
+            Assert.Same(first, result.Value.Value);
             Assert.Equal(new[] { "a", "b", "c" }, result.Contributions.Select(input => input.Id));
         }
         Assert.Same(first, FunctionalInputs.Resolve(inputs.Take(2)).Value.Value);
@@ -147,7 +147,7 @@ public sealed class OperationalValueTests
             ["a"] = new("reference", Source: "cancelled")
         });
         var result = objectBinding.ResolveOperational(key => key == "failure" ? failure : cancelled);
-        Assert.Same(cancelled, result.Value);
+        Assert.Same(failure, result.Value);
         var template = new ValueBinding("template", JsonSerializer.SerializeToElement("Value: {{upstream}}"));
         Assert.Same(failure, template.ResolveOperational(_ => failure).Value);
         var convert = new ValueBinding("convert", From: new("reference", Source: "upstream"), To: "integer");
@@ -232,7 +232,7 @@ public sealed class OperationalValueTests
             ["vars.first"] = first,
             ["vars.second"] = second
         }, (source, value) => observed.Add(source, value));
-        Assert.Same(second, result.Value);
+        Assert.Same(first, result.Value);
         Assert.Same(first, observed["vars.first"].Value);
         Assert.Same(second, observed["vars.second"].Value);
         Assert.Equal(2, observed.Count);

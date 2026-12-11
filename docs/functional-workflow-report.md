@@ -12,7 +12,7 @@ Elsa owns activation, tokens, bookmarks, background work, joins, structured loop
 
 - Normal logic runs only with compatible successful inputs. Operational Failure and Cancelled bypass substantive work and preserve original provenance.
 - Explicit recovery configuration can handle Failure and produce the declared successful result. It cannot recover Cancelled or confer authority.
-- Multiple inputs use Cancelled before Failure, then stable input identifier ordering. Evidence retains all unsuccessful contributions; upstream completion order does not select the error. Missing required input remains a contract violation; absent optional input remains absent.
+- Multiple inputs use Failure before Cancelled, then stable input identifier ordering. Evidence retains all unsuccessful contributions; upstream completion order does not select the error. Missing required input remains a contract violation; absent optional input remains absent.
 - Direct/property references, templates, construction, conversion, variable assignment, dynamic configuration and trusted callable arguments preserve operational cases. Optional fallback does not recover operational failure or cancellation.
 - Single-output activities propagate naturally. Mutually exclusive multi-outcome activities require an explicit `operational` continuation. Propagation never selects a successful application outcome or activates every alternative. An operational-only Return requires no application outcome/value.
 - Application rejection is still a successful declared application outcome. Unexpected exceptions remain native faults; ambiguous external effects remain uncertain.

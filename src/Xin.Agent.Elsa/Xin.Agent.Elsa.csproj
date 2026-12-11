@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Xin.Agent.Tests" />
     <InternalsVisibleTo Include="Xin.Agent.AI.Module" />
     <InternalsVisibleTo Include="Xin.Agent.Tools" />
     <ProjectReference Include="../Xin.Agent.Core/Xin.Agent.Core.csproj" />
