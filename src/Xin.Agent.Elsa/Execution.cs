@@ -268,8 +268,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                     store.Observe(run, store.Ambiguous(run.RunId) ? "uncertain" : operation is OperationalCancelled ? "cancelled" : "failed");
                     return;
                 }
-                var failed = blocks.BlockValues(run.RunId).Keys.Any(k => k.StartsWith("failed."));
-                if (catalog.UsesTypedData(run.WorkflowVersion) && !state.Output.ContainsKey("result")) failed = true;
+                var failed = !state.Output.ContainsKey("result");
                 store.Observe(run, failed ? (store.Ambiguous(run.RunId) ? "uncertain" : "failed") : "completed", failed || !state.Output.TryGetValue("result", out var resultValue) ? null : WireResult(run, resultValue));
                 return;
             }

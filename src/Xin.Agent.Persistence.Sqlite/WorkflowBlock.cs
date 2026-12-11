@@ -1,5 +1,4 @@
 using Xin.Agent.Core;
-using System.Globalization;
 using System.Text.Json;
 
 namespace Xin.Agent.Persistence.Sqlite;
@@ -41,22 +40,6 @@ public sealed partial class RunStore
             return 0;
         });
 
-    public string AssignSessionVariable(string run, string visit, string name, string value, bool add) => writer.Write(() =>
-    {
-        if (writer.Scalar("SELECT output FROM block_visits WHERE run=$0 AND visit=$1", run, visit) is string prior)
-            return prior;
-        var key = "vars.session." + name;
-        if (add)
-        {
-            var current = writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name=$1", run, key) as string ?? "0";
-            value = (decimal.Parse(current, CultureInfo.InvariantCulture) + decimal.Parse(value, CultureInfo.InvariantCulture)).ToString(CultureInfo.InvariantCulture);
-        }
-        value = Catalog.Secrets.Redact(value);
-        writer.Exec("INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)", run, key, value);
-        writer.Exec("UPDATE block_visits SET output=$2 WHERE run=$0 AND visit=$1", run, visit, value);
-        return value;
-    });
-
     public string AssignTypedVariable(string run, string visit, WorkflowVariable variable, JsonElement operand, bool add) => writer.Write(() =>
     {
         if (writer.Scalar("SELECT output FROM block_visits WHERE run=$0 AND visit=$1", run, visit) is string prior) return prior;
@@ -90,17 +73,6 @@ public sealed partial class RunStore
     public string? BlockValue(string run, string name)
     {
         lock (writer.Sync) return writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name=$1", run, name) as string;
-    }
-
-    public Dictionary<string, string> BlockValues(string run)
-    {
-        lock (writer.Sync)
-            return writer.Rows(
-                    "SELECT name,value FROM block_values WHERE run=$0",
-                    r => (r.GetString(0), r.GetString(1)),
-                    run
-                )
-                .ToDictionary();
     }
 
     public void BlockEvent(string run, string block, string visit, string type, object data) =>
