@@ -61,8 +61,8 @@ public sealed partial class RunStore
 
     public (Run Run, string Id, string Revision)? DueExternal() => writer.Write<(Run, string, string)?>(() =>
     {
-        var work = writer.Rows($"SELECT {Columns},remote,x.revision,polls FROM runs JOIN external x ON x.run=runs.id WHERE state='suspended' AND due<=$0 ORDER BY due LIMIT 1",
-            r => (Run: ReadRun(r), Id: r.GetString(8), Revision: r.GetString(9), Polls: r.GetInt32(10)), Now()).SingleOrDefault();
+        var work = writer.Rows($"SELECT {Columns},remote AS externalId,x.revision AS externalRevision,polls AS externalPolls FROM runs JOIN external x ON x.run=runs.id WHERE state='suspended' AND due<=$0 ORDER BY due LIMIT 1",
+            r => (Run: ReadRun(r), Id: r.GetString(r.GetOrdinal("externalId")), Revision: r.GetString(r.GetOrdinal("externalRevision")), Polls: r.GetInt32(r.GetOrdinal("externalPolls"))), Now()).SingleOrDefault();
         if (work.Run == null) return null;
         if (work.Polls >= 120 || DateTimeOffset.Parse(work.Run.CreatedAt) < DateTimeOffset.UtcNow.AddHours(-1))
         {

@@ -140,6 +140,7 @@ public static class HostApplication
         telemetry.WithTracing(t => { t.AddSource(Observability.Name); if (export) t.AddOtlpExporter(o => o.Endpoint = new Uri(config["OTEL_EXPORTER_OTLP_ENDPOINT"]!)); });
         telemetry.WithMetrics(m => { m.AddMeter(Observability.Name); if (export) m.AddOtlpExporter(o => o.Endpoint = new Uri(config["OTEL_EXPORTER_OTLP_ENDPOINT"]!)); });
         builder.Services.AddSingleton<Elsa.Workflows.IActivityExecutionPipelineContributor, ActivityEvidence>();
+        builder.Services.AddSingleton<Elsa.Workflows.IActivityExecutionPipelineContributor, FlowchartExecution>();
         var elsa = builder.Services.CreateModule();
         elsa.Configure<Elsa.Common.Features.MediatorFeature>();
         elsa.Configure<Elsa.Workflows.Features.FlowchartFeature>();

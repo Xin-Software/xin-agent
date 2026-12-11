@@ -238,7 +238,8 @@ public sealed partial class RunStore : IWorkflowInvocations
 
     private const string InvocationQuery = """
         SELECT parent,root,child,visit,call_key,binding,state,result,
-            EXISTS(SELECT 1 FROM reasons WHERE run=child AND reason='call_output_invalid') FROM invocations JOIN runs ON id=child
+            EXISTS(SELECT 1 FROM reasons WHERE run=child AND reason='call_output_invalid'),
+            (SELECT value FROM block_values WHERE run=child AND name='reply.outcome') FROM invocations JOIN runs ON id=child
         """;
 
     private List<Invocation> ReadInvocations(string where, params object?[] args)
@@ -256,7 +257,7 @@ public sealed partial class RunStore : IWorkflowInvocations
                     r.GetString(6),
                     r.IsDBNull(7) ? null : r.GetString(7)
                 )
-                { InvalidOutput = r.GetBoolean(8) },
+                { InvalidOutput = r.GetBoolean(8), Outcome = r.IsDBNull(9) ? null : r.GetString(9) },
                 args
             );
     }
@@ -340,6 +341,12 @@ public sealed partial class RunStore : IWorkflowInvocations
             );
     }
 
+    public bool HasUnsettledChildren(string parent)
+    {
+        lock (writer.Sync)
+            return writer.Scalar($"SELECT 1 FROM run_tree JOIN runs ON id=child WHERE ancestor=$0 AND child!=$0 AND (state NOT IN ({Terminal}) OR state IN ('uncertain','interrupted'))", parent) != null;
+    }
+
     private bool ValidOutput(string run, string? result)
     {
         if (writer.Scalar("SELECT binding FROM invocations WHERE child=$0", run) is not string key)
@@ -348,7 +355,7 @@ public sealed partial class RunStore : IWorkflowInvocations
         {
             if (result == null || !Catalog.TryCallable(key, out var target))
                 return false;
-            target.Output.Validate(result);
+            target.ValidateResult(writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name='reply.outcome'", run) as string, result);
             return true;
         }
         catch (Exception e) when (e is InvalidDataException or JsonException)

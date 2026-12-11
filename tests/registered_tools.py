@@ -604,8 +604,6 @@ def exercise(directory, live_model=None, simulator=None):
                 graph["id"] = caller
                 row = graph["rows"][1]
                 row["configuration"]["tool"] = "invalid_review"
-                if caller == "typed-direct":
-                    row["routes"][1]["return"]["value"] += " {{failure.review.message}}"
                 if caller.endswith("agent"):
                     row.update(
                         kind="Agent",
@@ -638,7 +636,7 @@ def exercise(directory, live_model=None, simulator=None):
                 if caller == "typed-direct":
                     assert (
                         failed["state"] == "completed"
-                        and failed["result"] == "Review failed at review (contract_invalid). The tool returned a value incompatible with its output contract."
+                        and failed["result"] == "Review failed (contract_invalid): The tool returned a value incompatible with its output contract."
                     ), failed
         if not live_model:
             cases = [

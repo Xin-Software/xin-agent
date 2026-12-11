@@ -1,0 +1,279 @@
+{
+  "id": "construction",
+  "title": "Explicit construction",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "count",
+        "scope": "run",
+        "schema": {
+          "type": "integer"
+        },
+        "initialValue": 0
+      }
+    ]
+  },
+  "callable": {
+    "description": "Construct values",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "flag": {
+              "type": "boolean"
+            },
+            "empty": {
+              "type": "null"
+            },
+            "text": {
+              "type": "string"
+            },
+            "omitted": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "items",
+            "flag",
+            "empty",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "increment",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "increment",
+      "title": "Increment",
+      "kind": "Set variable",
+      "text": "",
+      "variable": "count",
+      "op": "add",
+      "value": {
+        "kind": "literal",
+        "value": 1
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "convert",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "convert",
+      "title": "Convert",
+      "kind": "Convert",
+      "text": "",
+      "responseSchema": {
+        "type": "integer"
+      },
+      "value": {
+        "kind": "convert",
+        "to": "integer",
+        "from": {
+          "kind": "reference",
+          "source": "ports.entry.done"
+        }
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "array",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "array",
+      "title": "Ordered inputs",
+      "kind": "Construct Array",
+      "text": "",
+      "responseSchema": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      },
+      "value": {
+        "kind": "array",
+        "items": [
+          {
+            "kind": "reference",
+            "source": "ports.convert.done"
+          },
+          {
+            "kind": "reference",
+            "source": "vars.count"
+          },
+          {
+            "kind": "literal",
+            "value": 0
+          }
+        ]
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "question",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "question",
+      "title": "Question",
+      "kind": "Text input",
+      "text": "Values are checkpointed. Continue?",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "format",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "format",
+      "title": "Format text",
+      "kind": "Format text",
+      "text": "",
+      "value": {
+        "kind": "template",
+        "value": "Count {{vars.count}}; items {{ports.array.done}}"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "object",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "object",
+      "title": "Construct object",
+      "kind": "Construct Object",
+      "text": "",
+      "responseSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "flag": {
+            "type": "boolean"
+          },
+          "empty": {
+            "type": "null"
+          },
+          "text": {
+            "type": "string"
+          },
+          "omitted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "flag",
+          "empty",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "value": {
+        "kind": "object",
+        "properties": {
+          "items": {
+            "kind": "reference",
+            "source": "ports.array.done"
+          },
+          "flag": {
+            "kind": "literal",
+            "value": false
+          },
+          "empty": {
+            "kind": "literal",
+            "value": null
+          },
+          "text": {
+            "kind": "reference",
+            "source": "ports.format.done"
+          }
+        }
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.object.done"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish",
+          "value": null
+        }
+      ]
+    }
+  ]
+}

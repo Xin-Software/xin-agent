@@ -4,6 +4,7 @@ using Elsa.Workflows.Attributes;
 using System.Globalization;
 using Elsa.Extensions;
 using Elsa.Workflows;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Xin.Agent.Workflows;
 
@@ -11,13 +12,29 @@ public static class WorkflowActivities
 {
     public static void AddWorkflowActivities(this IModule module)
     {
+        module.AddWorkflowActivity<WorkflowInputBlock>(new("Workflow Input", [], ["done"], [], ["result"]));
+        module.AddWorkflowActivity<ReturnBlock>(new("Return", [], ["done"], ["value"], ["result"]));
         module.AddWorkflowActivity<CallWorkflow>(new("Call workflow", ["text", "tools"], ["done"], ["input"], ["result"]));
         module.AddWorkflowActivity<TextInput>(new("Text input", ["text"], ["done"], [], ["answer"], true));
         module.AddWorkflowActivity<ChoiceInput>(new("Choice", ["text"], ["Option A", "Option B"], [], ["answer"], true, true));
         module.AddWorkflowActivity<ConfirmationInput>(new("Confirmation", ["text"], ["approve", "reject"], [], ["answer"], true));
         module.AddWorkflowActivity<ConditionBlock>(new("Condition", ["text", "op", "operand"], ["true", "false"], ["value"], ["result"]));
         module.AddWorkflowActivity<SetVariableBlock>(new("Set variable", ["text", "op", "variable", "variableScope"], ["done"], [], ["result"]));
+        module.AddWorkflowActivity<ConstructObjectBlock>(new("Construct Object", [], ["done"], ["properties"], ["result"]));
+        module.AddWorkflowActivity<ConstructArrayBlock>(new("Construct Array", [], ["done"], ["items"], ["result"]));
+        module.AddWorkflowActivity<FormatTextBlock>(new("Format text", [], ["done"], ["values"], ["result"]));
+        module.AddWorkflowActivity<ConvertValueBlock>(new("Convert", [], ["done"], ["value"], ["result"]));
+        module.AddWorkflowActivity<FallbackBlock>(new("Fallback", [], ["done"], ["value"], ["result"]));
         module.AddWorkflowActivity<CoalesceBlock>(new("Coalesce", ["text"], ["done"], ["values"], ["result"]));
+        module.AddWorkflowActivity<LoopBlock>(new("Loop", ["tools"], [], ["initial state"], ["result"], DynamicExits: true));
+        module.AddActivity<LoopIterationBlock>();
+        module.AddActivity<Elsa.Workflows.Activities.While>();
+        module.Services.AddSingleton<Elsa.Expressions.Contracts.IExpressionDescriptorProvider, LoopCondition>();
+        module.AddWorkflowActivity<CancelBlock>(new("Cancel", [], ["done"], [], ["result"]));
+        module.AddWorkflowActivity<RaceBlock>(new("Race", [], [], [], ["winner"], DynamicExits: true));
+        module.AddWorkflowActivity<SettlementBlock>(new("Wait for settlement", [], ["done"], [], ["result"]));
+        module.AddWorkflowActivity<MergeBlock>(new("Merge", [], ["done"], [], []));
+        module.AddWorkflowActivity<JoinBlock>(new("Join", [], ["done"], [], []));
         module.AddWorkflowActivity<ParallelBlock>(new("Parallel", [], ["Branch A", "Branch B"], [], [], false, true));
     }
 }
@@ -87,3 +104,44 @@ public sealed class ParallelBlock : WorkflowBlock
     protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
         Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(("", WorkflowDesign.Ports(row)));
 }
+
+[Activity("Xin")]
+public sealed class WorkflowInputBlock : WorkflowBlock;
+
+[Activity("Xin")]
+public sealed class ReturnBlock : WorkflowBlock;
+
+
+// Scheduling is performed by Elsa's pinned merge metadata before these activities execute.
+[Activity("Xin")]
+public sealed class MergeBlock : WorkflowBlock
+{
+    protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
+        Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(("null", new[] { "done" }));
+}
+
+[Activity("Xin")]
+public sealed class JoinBlock : WorkflowBlock
+{
+    protected override ValueTask<(string, string[])> EvaluateAsync(ActivityExecutionContext context, WorkflowRow row,
+        Dictionary<string, string> values, Func<string, string> expand) => ValueTask.FromResult(("null", new[] { "done" }));
+}
+
+// These activities consume already-available data; only Elsa execution connections activate them.
+[Activity("Xin")]
+public sealed class ConstructObjectBlock : WorkflowBlock;
+[Activity("Xin")]
+public sealed class ConstructArrayBlock : WorkflowBlock;
+[Activity("Xin")]
+public sealed class FormatTextBlock : WorkflowBlock;
+[Activity("Xin")]
+public sealed class ConvertValueBlock : WorkflowBlock;
+[Activity("Xin")]
+public sealed class FallbackBlock : WorkflowBlock;
+
+[Activity("Xin")]
+public sealed class CancelBlock : WorkflowBlock;
+[Activity("Xin")]
+public sealed class RaceBlock : WorkflowBlock;
+[Activity("Xin")]
+public sealed class SettlementBlock : WorkflowBlock;

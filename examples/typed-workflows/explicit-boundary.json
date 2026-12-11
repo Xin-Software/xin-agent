@@ -1,0 +1,75 @@
+{
+  "id": "explicit-boundary",
+  "title": "Typed input and explicit return",
+  "start": "entry",
+  "callable": {
+    "description": "Return the admitted task after a durable question.",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ]
+  },
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Workflow Input",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "question"
+        }
+      ]
+    },
+    {
+      "id": "question",
+      "title": "Continue?",
+      "kind": "Text input",
+      "text": "Ready to return {{ports.entry.done}}?",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "ret"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Return admitted value",
+      "kind": "Return",
+      "text": "",
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done"
+    }
+  ],
+  "scheduling": "explicit"
+}

@@ -39,7 +39,7 @@ public sealed class Catalog
                 inputSchema = graph.Data == null ? null : graph.Callable?.Input.Contract ?? (graph.Entry.Kind == "Text input" ? graph.Entry.ResponseSchema : null),
                 options = graph
                     .Entry.Routes.Where(r => r.Id != "failed")
-                    .Select(r => new { r.Id, r.Label }),
+                    .Select(r => new { r.Id, r.Label, value = graph.Data != null && graph.Entry.Kind == "Choice" ? r.Id : r.Label }),
             }
             : null;
 
@@ -161,13 +161,14 @@ public sealed class Catalog
     public void RegisterCallable(CallableWorkflow item)
     {
         EnsureConfigurable();
-        if (item.Input?.Contract != null || item.Output?.Contract != null)
+        if (item.Input?.Contract != null || item.Output?.Contract != null || item.Outcomes != null)
         {
             var definitions = NamedTypes.Definitions(Types);
             item = item with
             {
                 Input = item.Input?.Pin(definitions) ?? throw new InvalidDataException("Missing input contract."),
-                Output = item.Output?.Pin(definitions) ?? throw new InvalidDataException("Missing output contract.")
+                Output = item.Output?.Pin(definitions),
+                Outcomes = item.Outcomes == null ? null : WorkflowOutcome.Pin(item.Outcomes, definitions)
             };
         }
         ValidateCallable(item);
@@ -180,11 +181,16 @@ public sealed class Catalog
     {
         if (!WorkflowDesign.Identifier(item.Name) || !WorkflowDesign.Identifier(item.Workflow) ||
             string.IsNullOrEmpty(item.Version) || item.Version.Length > 128 || !item.Version.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
-            string.IsNullOrWhiteSpace(item.Description) || item.Description.Length > 512 || item.Input == null || item.Output == null ||
+            string.IsNullOrWhiteSpace(item.Description) || item.Description.Length > 512 || item.Input == null || (item.Output == null) == (item.Outcomes == null) ||
             item.Grants == null || item.Grants.Length > 128 || item.Grants.Any(g => string.IsNullOrEmpty(g) || !g.Contains('/') || g.Length > 192))
             throw new InvalidDataException("invalid_callable");
         item.Input.CheckSchema();
-        item.Output.CheckSchema();
+        if (item.Outcomes == null) item.Output!.CheckSchema();
+        else
+        {
+            if (item.Input.Type != "schema") throw new InvalidDataException("Named outcomes require a schema-based input contract.");
+            _ = WorkflowOutcome.Pin(item.Outcomes, new Dictionary<string, JsonElement>());
+        }
         if (callables.TryGetValue(item.Binding, out var configured) && configured.Revision != item.Revision)
             throw new InvalidDataException("callable_conflict");
     }
@@ -211,7 +217,7 @@ public sealed class Catalog
         if (field == null || row.Configuration?.GetValueOrDefault(field.Name) is not { ValueKind: JsonValueKind.String } value)
             return null;
         var key = value.GetString()!;
-        return TryCallable(key, out var target) && !target.CompatibilityOnly ? CallableTool(target) :
+        return TryCallable(key, out var target) && !target.CompatibilityOnly ? target.Outcomes == null ? CallableTool(target) : null :
             resources.GetValueOrDefault(key.StartsWith("command:", StringComparison.Ordinal) ? ("command", key[8..]) : ("tool", key))?.Capabilities as ToolDescriptor;
     }
 
@@ -228,14 +234,14 @@ public sealed class Catalog
     }
 
     private static ToolDescriptor CallableTool(CallableWorkflow target) => new(target.Name, target.Version, "workflows", "callable-workflow",
-        target.Input.ToolParameters(), JsonSerializer.SerializeToElement(target.Output.Schema()), "workflow", "delegated", "delegated", 0);
+        target.Input.ToolParameters(), JsonSerializer.SerializeToElement(target.Output!.Schema()), "workflow", "delegated", "delegated", 0);
 
     public IEnumerable<Resource> DiscoverTools(string owner)
     {
         foreach (var resource in Discover(owner))
         {
             if (resource.Capabilities is ToolDescriptor) yield return resource.Type == "command" ? resource with { Id = "command:" + resource.Id } : resource;
-            else if (resource.Capabilities is CallableWorkflow target && !target.CompatibilityOnly)
+            else if (resource.Capabilities is CallableWorkflow target && !target.CompatibilityOnly && target.Outcomes == null)
                 yield return new Resource("workflow", target.Binding, 1, target.Revision, target.Description) { Capabilities = CallableTool(target) };
         }
     }

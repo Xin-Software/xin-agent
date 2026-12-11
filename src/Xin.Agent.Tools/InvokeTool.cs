@@ -71,7 +71,7 @@ public sealed class InvokeTool : ModuleActivity
             var db = context.GetRequiredService<IBlockState>();
             var catalog = context.GetRequiredService<Catalog>();
             if (catalog.DesignFor(db.BlockVersion(context.ExecutionRunId()))?.Data != null &&
-                catalog.TryCallable(receipt.Binding, out var target) && target.Output.Type == "string")
+                catalog.TryCallable(receipt.Binding, out var target) && target.Output?.Type == "string")
                 output = JsonSerializer.Serialize(output);
             var row = Row(context);
             await ResumeChecked(context, row, () => Follow(context, row, output, ["Done"]));

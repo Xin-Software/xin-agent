@@ -474,6 +474,93 @@ def exercise(state):
                 time.sleep(0.05)
             raise AssertionError((rid, expected))
 
+        # Explicit boundaries reuse ordinary callable admission and typed results.
+        for kind, value in [("integer",42),("string","[1,2]"),("boolean",False),("null",None),("object",{"task":"Review"}),("array",[1,2])]:
+            schema={"type":kind}
+            if kind == "array": schema["items"]={"type":"integer"}
+            boundary=dict(id="boundary-"+kind,title="Explicit boundary",start="entry",
+                data=dict(version=2,variables=[],result=schema),
+                callable=dict(description="Return a typed value",input=dict(type="schema",contract=schema),output=dict(type="schema",contract=schema),grants=[]),
+                rows=[dict(id="entry",title="Workflow input",kind="Workflow Input",text="",routes=[route("done","Continue","ret")]),
+                    dict(id="ret",title="Return value",kind="Return",text="",value={"kind":"reference","source":"ports.entry.done"},routes=[route("done","Done","$finish")])])
+            publish_typed(boundary)
+            rid=run("run/submit",workflow=boundary["id"],input={"value":value},idempotencyKey="boundary-"+kind)["runId"]
+            assert await_state(rid,"completed")["result"] == value
+        pinned=op("workflow/manage/get",id="boundary-integer")["published"]
+        caller=dict(id="boundary-caller",title="Call explicit boundary",start="call",
+            data=dict(version=2,variables=[],result={"type":"integer"}),
+            rows=[dict(id="call",title="Call",kind="Call workflow",text="",tools=["workflow:boundary-integer@"+pinned],
+                value={"kind":"literal","value":7},routes=[route("done","Done","$finish")])])
+        publish_typed(caller)
+        rid=run("run/submit",workflow=caller["id"],idempotencyKey="boundary-call")["runId"]
+        assert await_state(rid,"completed")["result"] == 7
+
+        waiting = dict(id="boundary-wait",title="Suspended explicit boundary",start="entry",
+            data=dict(version=2,variables=[],result={"type":"integer"}),
+            callable=dict(description="Return admitted input after a question",input=dict(type="schema",contract={"type":"integer"}),output=dict(type="schema",contract={"type":"integer"}),grants=[]),
+            rows=[dict(id="entry",title="Input",kind="Workflow Input",text="",routes=[route("done","Continue","question")]),
+                dict(id="question",title="Continue?",kind="Text input",text="Input was {{ports.entry.done}}",routes=[route("done","Continue","ret")]),
+                dict(id="ret",title="Return",kind="Return",text="",value={"kind":"reference","source":"ports.entry.done"},routes=[route("done","Done","$finish")])])
+        publish_typed(waiting)
+        caller["id"]="boundary-wait-caller"
+        caller["rows"][0]["tools"]=["workflow:boundary-wait@"+op("workflow/manage/get",id=waiting["id"])["published"]]
+        publish_typed(caller)
+        rid=run("run/submit",workflow=caller["id"],idempotencyKey="boundary-wait-call")["runId"]
+        await_state(rid,"suspended")
+        for _ in range(200):
+            questions=run("interaction/list",runId=rid)
+            if questions: break
+            time.sleep(0.05)
+        assert questions, "Child did not present its question"
+        question=questions[0]
+        assert question["description"] == "Input was 7"
+        for ws in sockets: ws.close()
+        sockets.clear()
+        proc.kill()
+        proc.wait(timeout=20)
+        proc=start()
+        op,run=connect(operator),connect(runner)
+        assert run("interaction/list",runId=rid)[0]["description"] == question["description"]
+        run("interaction/respond",interactionId=question["interactionId"],expectedRevision=1,idempotencyKey="boundary-answer",response="Continue")
+        assert await_state(rid,"completed")["result"] == 7
+
+        # Independent literal option contracts and stable IDs survive a suspended restart.
+        choice = dict(id="typed-choice-ports", title="Typed choices", start="seed",
+            data=dict(version=2, variables=[dict(name="count", scope="run", schema={"type":"integer"})], result={"type":"integer"}),
+            rows=[dict(id="seed", title="Start", kind="Set variable", text="", variable="count", op="set",
+                value={"kind":"literal","value":0}, routes=[route("done","Continue","choose")]),
+                dict(id="choose", title="Choose", kind="Choice", text="Choose an option", routes=[
+                    dict(id="count", label="Forty two", to="assign", output={"schema":{"type":"integer"},"value":42}),
+                    dict(id="skip", label="No value", to="$finish", output={"schema":{"type":"null"},"value":None},
+                        **{"return":{"kind":"literal","value":0}})]),
+                dict(id="assign", title="Use count", kind="Set variable", text="", variable="count", op="set",
+                    value={"kind":"reference","source":"ports.choose.count"},routes=[route("done","Done","$finish")])])
+        publish_typed(choice)
+        for option, expected in [("count",42),("skip",0)]:
+            rid = run("run/submit",workflow=choice["id"],idempotencyKey="choice-"+option)["runId"]
+            await_state(rid,"suspended")
+            question = run("interaction/list",runId=rid)[0]
+            assert question["options"] == ["count","skip"]
+            assert question["optionDescriptors"] == [{"id":"count","label":"Forty two"},{"id":"skip","label":"No value"}]
+            if option == "count":
+                for ws in sockets: ws.close()
+                sockets.clear()
+                proc.kill()
+                proc.wait(timeout=20)
+                proc = start()
+                op, run = connect(operator), connect(runner)
+                assert run("interaction/list",runId=rid)[0]["optionDescriptors"] == question["optionDescriptors"]
+            response = dict(interactionId=question["interactionId"],expectedRevision=1,idempotencyKey="choose-"+option)
+            try: run("interaction/respond",response="Forty two",**response)
+            except ValueError: pass
+            else: raise AssertionError("A display label was accepted as a stable option ID")
+            run("interaction/respond",response=option,**response)
+            assert await_state(rid,"completed")["result"] == expected
+        wrong_choice = json.loads(json.dumps(choice))
+        wrong_choice["id"] = "bad-choice-port"
+        wrong_choice["rows"][2]["value"]["source"] = "ports.choose.skip"
+        assert any("not available" in error for error in findings_for(wrong_choice))
+
         bounded = json.loads((examples / "bounded-comparison.json").read_text())
         publish_typed(bounded)
         rid = run("run/submit", workflow=bounded["id"], idempotencyKey="bounded")[

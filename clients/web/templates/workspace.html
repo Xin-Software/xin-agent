@@ -127,7 +127,7 @@
           {{ else if or (eq $entry.kind "Choice") (eq $entry.kind "Confirmation") }}
             <label
               >{{ $entry.text }}<select name="prompt">
-                {{ range $entry.options }}<option>{{ .label }}</option>{{ end }}
+                {{ range $entry.options }}<option value="{{ .value }}">{{ .label }}</option>{{ end }}
               </select></label
             >{{ if and (eq $entry.kind "Confirmation") (eq .Role "runner") }}
               {{ if .Operator }}
@@ -199,6 +199,10 @@
               />{{ if .responseSchema }}
                 <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty .responseSchema }}"></div>
                 <button>Submit answer</button>
+              {{ else if .optionDescriptors }}
+                {{ range .optionDescriptors }}
+                  <button name="answer" value="{{ .id }}">{{ .label }}</button>
+                {{ end }}
               {{ else if .options }}
                 {{ range .options }}
                   <button name="answer" value="{{ . }}">{{ . }}</button>

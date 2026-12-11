@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Xin.Agent.Persistence.Sqlite/Xin.Agent.Persistence.Sqlite.csproj" />
+    <PackageReference Include="Elsa" Version="3.11.0" />
+    <PackageReference Include="Elsa.Persistence.Dapper" Version="3.11.0" />
+    <PackageReference Include="FluentMigrator.Runner.SQLite" Version="8.0.1" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="$(SqliteBundleVersion)" />
+    <PackageReference Include="SourceGear.sqlite3" Version="$(SqliteNativeVersion)" />
+  </ItemGroup>
+</Project>

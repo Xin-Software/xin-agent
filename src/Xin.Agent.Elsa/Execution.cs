@@ -58,8 +58,12 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                     var client = await runtime.CreateClientAsync(run.RunId);
                     var state = await client.ExportStateAsync(stoppingToken);
                     if (MatchCalls(run, state.Bookmarks) && store.PolicyCurrent(run) && state.SubStatus == WorkflowSubStatus.Suspended && state.DefinitionVersionId == run.WorkflowVersion &&
-                        (state.Bookmarks.Count > 0 && blocks.HaveQuestions(run.RunId, state.Bookmarks.Select(b => b.ActivityInstanceId!)) ||
-                        state.Bookmarks.Count == 1 && state.Bookmarks.Single().ActivityId == store.GateActivity(run))) continue;
+                        (state.Bookmarks.Count > 0 && KnownBookmarks(run, state.Bookmarks) ||
+                        state.Bookmarks.Count == 1 && state.Bookmarks.Single().ActivityId == store.GateActivity(run)))
+                    {
+                        if (SettlementReady(run, state.Bookmarks)) store.Observe(run, "resuming");
+                        continue;
+                    }
                 }
                 store.Observe(run, "uncertain");
             }
@@ -73,9 +77,10 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                     if (!MatchCalls(run, state.Bookmarks)) { store.Observe(run, "uncertain"); continue; }
                     var visits = state.Bookmarks.Select(b => b.ActivityInstanceId!).ToArray();
                     if (store.PolicyCurrent(run) && state.DefinitionVersionId == run.WorkflowVersion && state.SubStatus == WorkflowSubStatus.Suspended &&
-                        visits.Length > 0 && visits.Any(v => calls.Waiting(run.RunId, v)) && blocks.HaveQuestions(run.RunId, visits))
+                        visits.Length > 0 && (visits.Any(v => calls.Waiting(run.RunId, v)) || state.Bookmarks.Any(b => SettlementBookmark(run, b))) && KnownBookmarks(run, state.Bookmarks))
                     {
-                        blocks.WaitQuestions(run, visits);
+                        if (SettlementReady(run, state.Bookmarks)) store.Observe(run, "resuming");
+                        else blocks.WaitQuestions(run, state.Bookmarks.Where(b => !SettlementBookmark(run, b)).Select(b => b.ActivityInstanceId!));
                         continue;
                     }
                     if (store.PolicyCurrent(run) && !store.Ambiguous(run.RunId) && run.SessionId == null &&
@@ -98,6 +103,15 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         catalog.DesignFor(run.WorkflowVersion)?.Data != null
             ? System.Text.Json.JsonSerializer.Serialize(output)
             : output as string;
+
+    private bool SettlementBookmark(Run run, Bookmark bookmark) => bookmark.Name == WorkflowCancellation.SettlementBookmark &&
+        catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id == bookmark.ActivityId && row.Kind == "Wait for settlement") == true;
+
+    private bool KnownBookmarks(Run run, IEnumerable<Bookmark> bookmarks) =>
+        blocks.HaveQuestions(run.RunId, bookmarks.Where(b => !SettlementBookmark(run, b)).Select(b => b.ActivityInstanceId!));
+
+    private bool SettlementReady(Run run, IEnumerable<Bookmark> bookmarks) => bookmarks.Any() && bookmarks.All(b => SettlementBookmark(run, b)) &&
+        !calls.HasUnsettledChildren(run.RunId) && !store.Ambiguous(run.RunId);
 
     private bool MatchCalls(Run run, IEnumerable<Bookmark> bookmarks) =>
         bookmarks.All(b => calls.MatchesBookmark(run.RunId, b.ActivityInstanceId!, b.Id));
@@ -191,9 +205,16 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
             {
                 var visits = state.Bookmarks.Select(b => b.ActivityInstanceId!).ToArray();
                 if (catalog.DesignFor(run.WorkflowVersion) == null && !visits.Any(v => calls.Waiting(run.RunId, v))) break;
-                if (!MatchCalls(run, state.Bookmarks) || !blocks.HaveQuestions(run.RunId, visits)) { store.Observe(run, "uncertain"); return; }
-                var visit = blocks.ResolvedVisit(run.RunId, visits);
-                if (visit == null) { blocks.WaitQuestions(run, visits); return; }
+                if (!MatchCalls(run, state.Bookmarks) || !KnownBookmarks(run, state.Bookmarks)) { store.Observe(run, "uncertain"); return; }
+                var ordinary = state.Bookmarks.Where(b => !SettlementBookmark(run, b)).Select(b => b.ActivityInstanceId!).ToArray();
+                var visit = blocks.ResolvedVisit(run.RunId, ordinary);
+                if (visit == null && SettlementReady(run, state.Bookmarks)) visit = state.Bookmarks.First().ActivityInstanceId;
+                if (visit == null)
+                {
+                    if (state.Bookmarks.Any(b => SettlementBookmark(run, b)) && store.Ambiguous(run.RunId)) { store.Observe(run, "uncertain"); return; }
+                    blocks.WaitQuestions(run, ordinary);
+                    return;
+                }
                 await client.RunInstanceAsync(new RunWorkflowInstanceRequest { BookmarkId = state.Bookmarks.Single(b => b.ActivityInstanceId == visit).Id, Input = input }, ct);
                 state = await client.ExportStateAsync(ct);
             }

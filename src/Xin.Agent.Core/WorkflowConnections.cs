@@ -13,6 +13,18 @@ internal static class WorkflowConnections
             id => id,
             id => rows.Keys.Where(source => forward[source].Contains(id)).ToArray()
         );
+        if (graph.UsesExplicitScheduling)
+        {
+            var degree = predecessors.ToDictionary(p => p.Key, p => p.Value.Length);
+            var ready = new Queue<string>(degree.Where(p => p.Value == 0).Select(p => p.Key));
+            var visited = 0;
+            while (ready.TryDequeue(out var id))
+            {
+                visited++;
+                foreach (var next in forward[id].Distinct()) if (--degree[next] == 0) ready.Enqueue(next);
+            }
+            if (visited != rows.Count) return ["Explicit scheduling currently requires an acyclic graph. Use a qualified explicit Loop once occurrence-scoped values are available."];
+        }
         HashSet<string> Reach(string start, string stop)
         {
             HashSet<string> seen = [];
@@ -30,7 +42,11 @@ internal static class WorkflowConnections
             )
             .ToHashSet();
         facts.UnionWith(graph.Data?.Variables.Select(v => v.Key) ?? []);
-        if (graph.Data != null) facts.UnionWith(rows.Keys.Select(id => "failure." + id));
+        if (graph.Data != null)
+        {
+            facts.UnionWith(rows.Keys.Select(id => "failure." + id));
+            facts.UnionWith(graph.Rows.SelectMany(r => r.Routes.Select(e => TypedWorkflow.PortKey(r, e.Id))));
+        }
         var before = rows.Keys.ToDictionary(
             id => id,
             id => id == graph.Start ? new HashSet<string>() : facts.ToHashSet()
@@ -50,6 +66,7 @@ internal static class WorkflowConnections
             foreach (
                 var join in rows.Keys.Where(id =>
                     predecessors[id].Length > 1
+                    && (!graph.UsesExplicitScheduling || rows[id].Kind == "Join")
                     && id != fork.Id
                     && !Reach(graph.Start, fork.Id).Contains(id)
                 )
@@ -141,6 +158,37 @@ internal static class WorkflowConnections
             }
         } while (changed);
         List<string> errors = [];
+        if (graph.UsesExplicitScheduling)
+        {
+            foreach (var row in graph.Rows)
+            {
+                if (row.Kind == "Race")
+                {
+                    var inputs = new TypedWorkflow(graph, catalog).RaceInputs(row);
+                    if (inputs.Length < 2 || inputs.Select(p => p.Row.Id).Distinct().Count() != inputs.Length)
+                        errors.Add($"{row.Id} · Race requires at least two distinct producer activities, each with one connected outcome.");
+                    var expected = inputs.Select(p => WorkflowOutcome.PortId(row.Id, p.Row.Id)).ToHashSet();
+                    if (!row.Routes.Where(r => r.Id != "failed").Select(r => r.Id).ToHashSet().SetEquals(expected))
+                        errors.Add($"{row.Id} · Add the independently typed Race outcome ports from contract discovery.");
+                    var pending = new Stack<string>(forward[row.Id]);
+                    var checkedPaths = new HashSet<string>();
+                    while (pending.TryPop(out var next))
+                    {
+                        if (!checkedPaths.Add(next) || rows[next].Kind == "Wait for settlement") continue;
+                        if (rows[next].Kind == "Return") errors.Add($"{row.Id} · Race selects a winner but does not settle losing work. Use Wait for settlement before Return.");
+                        foreach (var target in forward[next]) pending.Push(target);
+                    }
+                }
+                if (row.Kind == "Join" && graph.Rows.Any(candidate => candidate.CancellationSources is { Length: > 0 } && Reach(candidate.Id, "").Contains(row.Id)))
+                    errors.Add($"{row.Id} · A cancelled path cannot supply a strict Join token. Use Wait for settlement for cancellation-aware convergence.");
+                if (row.Kind == "Join" && (!groups.TryGetValue(row.Id, out var incoming) || incoming.Count < 2 || incoming.Any(g => g.Length != 1)))
+                    errors.Add($"{row.Id} · Join requires one guaranteed contribution from every parallel branch. Converge conditional alternatives with Merge before Join.");
+                if (row.Kind == "Merge" && concurrent.Any(fork => fork.Value.Count(arm => arm.Contains(row.Id)) > 1))
+                    errors.Add($"{row.Id} · Merge accepts mutually exclusive paths, not concurrent parallel contributions. Use Join to synchronise parallel branches.");
+                if (predecessors[row.Id].Length > 1 && row.Kind is not ("Join" or "Merge" or "Race" or "Wait for settlement"))
+                    errors.Add($"{row.Id} · Multiple execution paths require an explicit Merge for alternatives or Join for parallel branches.");
+            }
+        }
         foreach (var row in graph.Rows)
         {
             inspect?.Invoke(row, before[row.Id]);
@@ -171,7 +219,7 @@ internal static class WorkflowConnections
                         && field is not ("" or "answer" or "result")
                         && !(source.Schema?.ContainsKey(field) == true)
                         && catalog.SelectedTool(source)?.Exposes(field) != true
-                        && !(source.Kind == "Call workflow" && source.Tools is [var binding] && catalog.TryCallable(binding, out var target) && target.Output.Exposes(field))
+                        && !(source.Kind == "Call workflow" && source.Tools is [var binding] && catalog.TryCallable(binding, out var target) && target.Output?.Exposes(field) == true)
                     )
                         errors.Add($"{row.Id} · {source.Title} has no declared field {field}.");
                 }
@@ -220,6 +268,9 @@ internal static class WorkflowConnections
                 )
                     if (rows[id].Routes.Any(r => r.To == "$finish" && r.Value != ""))
                         owners.Add(i);
+            if (graph.HasExplicitBoundary && branches.SelectMany((branch, i) => branch
+                .Where(id => branches.Count(b => b.Contains(id)) == 1 && rows[id].Kind == "Return")).Any())
+                errors.Add($"{forkId} · Return may execute while another parallel branch remains active. Synchronise all branches before Return.");
             if (owners.Count > 1)
                 errors.Add(
                     "Parallel routes return competing replies. Combine their values or finish the other routes without a reply."

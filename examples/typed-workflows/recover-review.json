@@ -37,7 +37,7 @@
           "to": "$finish",
           "return": {
             "kind": "template",
-            "value": "Review failed at {{failure.review.activityId}} ({{failure.review.code}})."
+            "value": "Review failed ({{failure.review.code}}): {{failure.review.message}}"
           }
         }
       ],

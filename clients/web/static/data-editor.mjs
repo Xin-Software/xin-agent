@@ -318,6 +318,7 @@ export function dataEditor({
     refresh,
     after = false,
     any = false,
+    allowAbsent = false,
   ) {
     const type = primary(resolve(s));
     const modes = any
@@ -327,6 +328,8 @@ export function dataEditor({
           "reference",
           ...(type === "string" ? ["template"] : []),
           ...(type === "object" ? ["object"] : []),
+          ...(type === "array" ? ["array"] : []),
+          ...(allowAbsent ? ["optional"] : []),
           "has",
           "require",
           "safe",
@@ -345,6 +348,8 @@ export function dataEditor({
               ? { kind: v, value: "" }
               : v === "object"
                 ? { kind: v, properties: {} }
+                : v === "array"
+                  ? { kind: v, items: [] }
                 : v === "convert"
                   ? {
                       kind: v,
@@ -360,7 +365,7 @@ export function dataEditor({
       { options: [["Choose a value", ""], ...modes] },
     );
     if (!b) return;
-    if (["has", "require", "safe", "coalesce"].includes(b.kind)) {
+    if (["has", "require", "safe", "coalesce", "optional"].includes(b.kind)) {
       const selected = field(
         panel,
         name + " object",
@@ -408,6 +413,7 @@ export function dataEditor({
         .catch((error) => {
           selected.title = error.message;
         });
+      if (b.kind === "optional") panel.append(el("p", "An absent property is omitted. A present null remains null and must be permitted by the contract."));
       if (b.kind === "coalesce")
         binding(
           panel,
@@ -461,21 +467,41 @@ export function dataEditor({
         .catch((error) => {
           control.title = error.message;
         });
+    } else if (b.kind === "array") {
+      (b.items || []).forEach((item, index) => {
+        const box = group(panel, "Input " + (index + 1));
+        binding(box, "Item", resolve(s).items, item, value => {
+          b.items[index] = value; save(b);
+        }, row, refresh, after, false, true);
+        box.append(button("Remove input", () => {
+          b.items.splice(index, 1); save(b); refresh();
+        }));
+        if (index > 0) box.append(button("Move input up", () => {
+          [b.items[index - 1], b.items[index]] = [b.items[index], b.items[index - 1]];
+          save(b); refresh();
+        }));
+      });
+      panel.append(button("Add input", () => {
+        b.items = [...(b.items || []), {kind:"literal", value:initial(resolve(s).items)}];
+        save(b); refresh();
+      }));
+      panel.append(el("p", "Items follow this declared order, independently of execution order. Remove an input to omit it; null is an explicit value."));
     } else if (b.kind === "object") {
-      for (const [key, prop] of Object.entries(resolve(s).properties || {}))
-        binding(
-          group(panel, key),
-          key,
-          prop,
-          b.properties?.[key],
-          (v) => {
-            b.properties = { ...b.properties, [key]: v };
-            save(b);
-          },
-          row,
-          refresh,
-          after,
-        );
+      for (const [key, prop] of Object.entries(resolve(s).properties || {})) {
+        const box = group(panel, key);
+        if (!(resolve(s).required || []).includes(key)) {
+          field(box, "Include " + key, Object.hasOwn(b.properties || {}, key), on => {
+            b.properties ||= {};
+            if (on) b.properties[key] = {kind:"literal", value:initial(prop)};
+            else delete b.properties[key];
+            save(b); refresh();
+          }, {type:"checkbox"});
+          if (!Object.hasOwn(b.properties || {}, key)) continue;
+        }
+        binding(box, key, prop, b.properties?.[key], v => {
+          b.properties = {...b.properties, [key]:v}; save(b);
+        }, row, refresh, after, false, !(resolve(s).required || []).includes(key));
+      }
     } else if (b.kind === "convert") {
       const choices = [["Parse JSON text", "parse-json"]];
       if (type === "string")

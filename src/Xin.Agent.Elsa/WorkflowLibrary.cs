@@ -108,7 +108,7 @@ public sealed class WorkflowLibrary(
     {
         if (WorkflowDesign.ReadContract(definition) is not { } contract) return null;
         var id = Fields.Text(definition, "definitionId", 64)!;
-        var item = new CallableWorkflow(id, id, version, contract.Description, contract.Input, contract.Output, contract.Grants);
+        var item = new CallableWorkflow(id, id, version, contract.Description, contract.Input, contract.Output, contract.Grants, contract.Outcomes);
         catalog.ValidateCallable(item);
         return item;
     }
@@ -347,11 +347,13 @@ public sealed class WorkflowLibrary(
                         {
                             input = left != null && left.Type is not ("object" or "array") ? TypedWorkflow.Comparison(left).Document : typedWorkflow.Input(selected)?.Document,
                             operators = left == null ? null : TypedWorkflow.Operators(left),
-                            output = typedWorkflow.Output(selected).Document,
+                            output = typedWorkflow.IndependentOutputs(selected) ? (JsonElement?)null : typedWorkflow.Output(selected).Document,
+                            outputPorts = typedWorkflow.OutputContracts(selected),
                             configuration = descriptor.Configuration,
                             failure = TypedWorkflow.Failure.Document,
                             inferenceSettings = selected.Kind is "Agent" or "Inference" ? TypedWorkflow.Settings.ToDictionary(k => k.Key, k => k.Value.Document) : null,
-                            outcomes = (descriptor.DynamicExits ? selected.Routes.Select(e => e.Id) : descriptor.Exits).Append("failed").Distinct()
+                            outcomes = typedWorkflow.DeclaredOutcomes(selected).Select(o => o.Id).Append("failed").Distinct(),
+                            declaredOutcomes = typedWorkflow.DeclaredOutcomes(selected)
                         };
                     }
                     var destination = ValueSchema.Compile(p.GetProperty("schema"), NamedTypes.Definitions(catalog.Types, graph.LocalTypes));
@@ -380,7 +382,10 @@ public sealed class WorkflowLibrary(
                     }
                     foreach (var v in graph.Data!.Variables)
                         if (available.Contains(v.Key) || v.InitialValue.ValueKind != JsonValueKind.Undefined) Add(v.Key, ValueSchema.Compile(v.Schema));
-                    foreach (var r in graph.Rows.Where(r => available.Contains(r.Id))) Add(r.Id, typedWorkflow.Output(r));
+                    foreach (var r in graph.Rows)
+                        foreach (var route in r.Routes)
+                            if (available.Contains(TypedWorkflow.PortKey(r, route.Id))) Add(TypedWorkflow.PortKey(r, route.Id), typedWorkflow.Output(r, route.Id));
+                    foreach (var r in graph.Rows.Where(r => !typedWorkflow.IndependentOutputs(r) && available.Contains(r.Id))) Add(r.Id, typedWorkflow.Output(r));
                     foreach (var r in graph.Rows.Where(r => available.Contains("failure." + r.Id))) Add("failure." + r.Id, TypedWorkflow.Failure);
                     return bindings;
                 }
@@ -401,8 +406,8 @@ public sealed class WorkflowLibrary(
                     tools = catalog.ActiveToolGrants.Where(t => catalog.TryCallable(t, out var target)
                         ? catalog.Permits(owner, "workflow/" + target.Name) && catalog.Available(target) && (catalog.Active.GetValueOrDefault(target.Workflow) ?? target.Version) == target.Version
                         : catalog.Permits(owner, t.StartsWith("command:", StringComparison.Ordinal) ? "command/" + t[8..] : "tool/" + t)),
-                    callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Output, inputSchema = c.Input.Schema(), c.Grants }),
-                    callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output.Schema()),
+                    callables = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => new { c.Name, c.Description, c.Version, c.Input, c.Output, c.Outcomes, inputSchema = c.Input.Schema(), c.Grants }),
+                    callableOutputs = catalog.Discover(owner).Select(r => r.Capabilities).OfType<CallableWorkflow>().ToDictionary(c => c.Binding, c => c.Output?.Schema()),
                     resources = catalog.Discover(owner).Select(r => r.Type + "/" + r.Id),
                 };
             if (action == "tool-test-session")

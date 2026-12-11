@@ -1,3 +1,4 @@
+import {relationshipCanvas,connectRelationship,disconnectRelationship} from "./relationships.mjs";
 import {dataEditor} from "./data-editor.mjs";
 import { Graph, activityLabel, templates, fromTemplate } from "./graph.mjs";
 
@@ -321,6 +322,7 @@ export function canvas(
     node.tabIndex = 0;
     node.setAttribute("role", "button");
     node.setAttribute("aria-label", activityLabel(r.kind) + " · " + r.title);
+    node.onclick = () => onSelect(r.id);
     node.onkeydown = (e) => {
       if (e.key === "Enter") onSelect(r.id);
     };
@@ -394,58 +396,14 @@ export async function editor(root, base) {
       title = "",
       choice = supported.includes("Human approval")
         ? "Human approval"
-        : supported[0],
-      provider = catalog.providers?.[0]?.id || "",
-      model = "";
+        : supported[0];
     const f = el("div", null, { class: "panelbox" });
     root.replaceChildren(f);
     f.append(el("h2", "New workflow"));
     field(f, "Workflow ID", "", (v) => (name = v));
     field(f, "Title", "", (v) => (title = v));
-    let ai;
-    field(
-      f,
-      "Template",
-      choice,
-      (v) => {
-        choice = v;
-        ai.hidden = !needsAI();
-      },
-      { options: supported },
-    );
-    const needsAI = () =>
-      templates[choice].some(([k]) => k === "Agent" || k === "Inference");
-    ai = el("section");
-    f.append(ai);
-    ai.hidden = !needsAI();
-    field(ai, "Provider connection", provider, (v) => (provider = v), {
-      options: (catalog.providers || []).map((p) => p.id),
-    });
-    const pick = field(ai, "Model identifier", model, (v) => (model = v), {
-      list: [],
-    });
-    const available = el("p");
-    ai.append(
-      button("Discover models", async () => {
-        try {
-          const found = await rpc(base, "models", { provider });
-          const dl = document.getElementById(pick.getAttribute("list"));
-          dl.replaceChildren(
-            ...(found.models || []).map((m) =>
-              el("option", null, { value: m.id }),
-            ),
-          );
-          available.textContent =
-            found.status +
-            " · " +
-            (found.models || []).length +
-            " models. Select or enter a model identifier.";
-        } catch (e) {
-          available.textContent = e.message;
-        }
-      }),
-      available,
-    );
+    field(f, "Template", choice, v => { choice = v; }, {options:supported});
+    f.append(el("p", "Configure providers, models and assigned tools on each Agent or Inference activity."));
     const notice = el("p");
     if (catalog.dataVersion === 2) {
       const file = el("input", null, {type:"file",accept:".json,application/json"});
@@ -470,15 +428,11 @@ export async function editor(root, base) {
             throw Error(
               "Use a workflow ID of 1–64 letters, digits, underscores or hyphens.",
             );
-          if (needsAI() && (!provider || !model))
-            throw Error("Choose a provider and enter a model.");
           const g = fromTemplate(
             choice,
             name,
             title || name,
             descriptors,
-            provider,
-            model,
           );
           await rpc(base, "save", {
             id: name,
@@ -505,10 +459,34 @@ export async function editor(root, base) {
     dirty = true;
     feedback("Unsaved changes");
   }
+  let relationshipMode = "execution", paintingGeneration = 0;
   function paint() {
+    const currentPaint = ++paintingGeneration;
     const fresh = surface.cloneNode(false);
     surface.replaceWith(fresh);
     surface = fresh;
+    if (relationshipMode !== "execution") {
+      const mode=relationshipMode;
+      Promise.all(graph.document.rows.map(async row=>[row.id,mode==="data" ? await rpc(base,"contracts",{design:graph.document,activity:row.id}).catch(()=>({})) : {}])).then(entries=>{
+        if(currentPaint!==paintingGeneration)return;
+        df=relationshipCanvas(surface,graph,Object.fromEntries(entries),mode,positions,select,
+          async (target,input,source)=>{
+            try {
+              if(mode==="data") {
+                const options=await rpc(base,"bindings",{design:graph.document,activity:target,schema:input.schema});
+                if(currentPaint!==paintingGeneration)return;
+                const selected=options.find(option=>option.source===source);
+                if(!selected?.compatible)throw Error("This output is unavailable or incompatible with the destination input. Correct the execution path, add Join, or use an explicit conversion.");
+              }
+              connectRelationship(graph.row(target),input.id,source,mode);changed();inspect();
+            } catch(error) {feedback(error.message,true);} finally {paint();}
+          },
+          (target,input,source)=>{disconnectRelationship(graph.row(target),input.id,source,mode);changed();inspect();paint();},
+          (id,pos)=>{positions[id]=pos;try{localStorage.setItem(layoutKey,JSON.stringify(positions));}catch{}});
+      });
+      return;
+    }
+    surface.classList.remove("relationships","data","cancellation");
     df = canvas(
       surface,
       graph,
@@ -653,6 +631,8 @@ export async function editor(root, base) {
       graph.document.title = v;
       changed();
     });
+    if(graph.document.data) field(bar,"Canvas relationships",relationshipMode,value=>{relationshipMode=value;paint();},
+      {options:[["Execution","execution"],["Typed data","data"],["Cancellation","cancellation"]]});
     const publish = button("Publish", () => review("publish"));
     publish.classList.add("primary");
     bar.append(
@@ -760,8 +740,13 @@ export async function editor(root, base) {
   function contract() {
     panel.replaceChildren(el("h2", "Callable contract"));
     const doc = graph.document;
-    if (doc.data) typedEditor().schema(panel,"Workflow result type",doc.data.result,v=>{doc.data.result=v;changed();},contract);
-    field(
+    const explicitBoundary = doc.rows.some(r => r.kind === "Workflow Input");
+    if (explicitBoundary) {
+      if (doc.scheduling === "explicit") panel.append(el("p", "Use Parallel to start branches, Join to wait for them, and Merge to converge alternatives. Use Loop with a pinned callable body for repetition."));
+      else panel.append(button("Use explicit scheduling",()=>{doc.scheduling="explicit";changed();contract();}));
+    }
+    if (doc.data && !explicitBoundary) typedEditor().schema(panel,"Workflow result type",doc.data.result,v=>{doc.data.result=v;changed();},contract);
+    if (!doc.rows.some(r => r.kind === "Workflow Input")) field(
       panel,
       "Expose as callable workflow",
       !!doc.callable,
@@ -785,11 +770,31 @@ export async function editor(root, base) {
       c.description = v;
       changed();
     });
-    for (const k of ["input", "output"]) {
+    if (explicitBoundary && !c.outcomes) panel.append(button("Use named terminal outcomes", () => {
+      c.outcomes = [{id:"done",label:"Done",schema:structuredClone(c.output.contract)}];
+      delete c.output;
+      delete doc.data.result;
+      for (const row of doc.rows.filter(r => r.kind === "Return")) row.outcome = "done";
+      changed();contract();
+    }));
+    if (c.outcomes) {
+      panel.append(el("h3", "Terminal outcomes"), el("p", "Each Return selects a declared outcome. Labels may change without changing connected ports."));
+      for (const outcome of c.outcomes) {
+        const box = group(panel, outcome.label);
+        field(box, "Outcome label", outcome.label, value => {outcome.label=value;changed();});
+        typedEditor().schema(box,"Outcome type",outcome.schema,value=>{outcome.schema=value;changed();},contract);
+        box.append(button("Remove outcome",()=>{c.outcomes=c.outcomes.filter(o=>o.id!==outcome.id);changed();contract();}));
+      }
+      panel.append(button("Add terminal outcome",()=>{
+        c.outcomes.push({id:crypto.randomUUID(),label:"New outcome",schema:{type:"null"}});
+        changed();contract();
+      }));
+    }
+    for (const k of c.outcomes ? ["input"] : ["input", "output"]) {
       panel.append(
         el("h3", k === "input" ? "Input parameters" : "Output fields"),
       );
-      if (c[k].type === "schema") typedEditor().schema(panel,k+" type",c[k].contract,v=>{c[k].contract=v;changed();},contract);
+      if (c[k].type === "schema") typedEditor().schema(panel,k+" type",c[k].contract,v=>{c[k].contract=v;if(explicitBoundary && k === "output") doc.data.result=structuredClone(v);changed();},contract);
       else schemaFields(panel, c[k], () => { changed(); contract(); });
     }
     field(
@@ -911,6 +916,39 @@ export async function editor(root, base) {
         panel.append(el("p", "No tools are available to this connection. Check tool registration and grants in Resources."));
       }
     }
+    if (r.kind === "Join" || r.kind === "Merge") panel.append(el("p", r.kind === "Join"
+      ? "Waits for every expected parallel execution path. Merge conditional alternatives before they enter a Join."
+      : "Continues from one mutually exclusive execution path. Use Join for parallel paths."));
+    if (["Join","Merge"].includes(r.kind) && graph.document.scheduling !== "explicit")
+      panel.append(el("p","Enable explicit scheduling in Contract before publishing this activity."));
+    if (typed && ["Construct Object", "Construct Array", "Convert", "Fallback", "Format text"].includes(r.kind)) {
+      const schema = r.kind === "Format text" ? {type:"string"} : r.responseSchema;
+      if (r.kind !== "Format text") typedEditor().schema(panel,"Result contract",schema || {type:r.kind === "Construct Object" ? "object" : r.kind === "Construct Array" ? "array" : "string"},v=>{set("responseSchema",v);inspect();},inspect);
+      if (schema) typedEditor().binding(panel,"Value",schema,r.value,v=>set("value",v),r,inspect);
+      panel.append(el("p", "Consumes available values when execution reaches this activity. Use Join to synchronise parallel producers."));
+    }
+    if (typed && graph.document.scheduling === "explicit") {
+      const sources = graph.document.rows.filter(source => ["Cancel", "Race"].includes(source.kind) && source.id !== r.id);
+      if (!["Workflow Input", "Return", "Join", "Merge", "Parallel", "Wait for settlement"].includes(r.kind))
+        field(panel, "Cancellation subscriptions", r.cancellationSources || [], selected => {
+          if (selected.length) r.cancellationSources = selected; else delete r.cancellationSources;
+          changed();paint();
+        }, {multiple:true, options:sources.map(source => [source.title, source.id])});
+      if (["Cancel", "Race"].includes(r.kind)) panel.append(el("p", "Cancellation source: " + r.id + ". Signals best-effort cancellation only to explicitly subscribed activities. Completed effects are not undone."));
+      if (r.kind === "Wait for settlement") panel.append(el("p", "Continues once outstanding execution and child operations have settled. A cancellation request alone is not settlement; uncertain effects prevent successful completion."));
+      if (r.kind === "Race") panel.append(el("p", "Selects the first connected producer completion, preserves its typed value, and signals subscribed activities. Use Wait for settlement before Return. Connect producers, then add their outcome ports below."));
+    }
+    if (typed && r.kind === "Workflow Input") {
+      panel.append(el("p", "Produces the declared workflow input. Edit its type in Contract."));
+    }
+    if (typed && r.kind === "Return") {
+      panel.append(el("p", "Completes the selected terminal outcome. Return does not wait for or cancel other work."));
+      const outcomes = graph.document.callable?.outcomes;
+      if (outcomes) field(panel,"Terminal outcome",r.outcome || "",value=>{set("outcome",value);inspect();},
+        {options:[["Select an outcome",""],...outcomes.map(o=>[o.label,o.id])]});
+      const schema = outcomes ? outcomes.find(o=>o.id===r.outcome)?.schema : graph.document.callable?.output?.contract || graph.document.data.result;
+      if (schema) typedEditor().binding(panel,"Return value",schema,r.value,v=>set("value",v),r,inspect);
+    }
     if (typed && d.human)
       typedEditor().binding(panel,"Question",{type:"string"},r.value || {kind:"template",value:r.text},
         v=>{r.text="";set("value",v);},r,inspect);
@@ -943,7 +981,7 @@ export async function editor(root, base) {
     }
     if (typed && fields.includes("model"))
       typedEditor().binding(panel,"Prompt",{type:"string"},r.value,v=>set("value",v),r,inspect);
-    if (typed && r.kind==="Call workflow" && r.tools?.length) {
+    if (typed && ["Call workflow","Loop"].includes(r.kind) && r.tools?.length) {
       const input=catalog.callables[r.tools[0]]?.input;
       if (input) typedEditor().binding(panel,"Workflow input",input.contract || input,r.value,v=>set("value",v),r,inspect);
     }
@@ -1083,7 +1121,7 @@ export async function editor(root, base) {
         { type: "checkbox" },
       );
     if (fields.includes("tools")) {
-      const callable = r.kind === "Call workflow" || r.kind === "Inference";
+      const callable = ["Call workflow", "Inference", "Loop"].includes(r.kind);
       field(
         panel,
         "Tools and callable revisions",
@@ -1097,6 +1135,10 @@ export async function editor(root, base) {
             }
             for (const key of Object.keys(r.toolArguments || {}))
               if (!v.includes(key)) delete r.toolArguments[key];
+            if (r.toolAssignmentIds) {
+              for (const key of Object.keys(r.toolAssignmentIds)) if (!v.includes(key)) delete r.toolAssignmentIds[key];
+              for (const key of v) r.toolAssignmentIds[key] ||= crypto.randomUUID();
+            }
           }
           set("tools", v);
           inspect();
@@ -1117,7 +1159,7 @@ export async function editor(root, base) {
             el("p", "Resources: " + (c.grants || []).join(", ")),
             el(
               "pre",
-              JSON.stringify({ input: c.input, output: c.output }, null, 2),
+              JSON.stringify({ input: c.input, output: c.output, outcomes: c.outcomes }, null, 2),
             ),
           );
         }
@@ -1201,10 +1243,40 @@ export async function editor(root, base) {
         }
       }
     }
+    if (typed && r.kind === "Loop") {
+      const body = catalog.callables?.[r.tools?.[0]];
+      field(panel, "Repeat outcome", r.repeatOutcome || "", value=>{set("repeatOutcome", value);inspect();},
+        {options:[["Select a repeat outcome", ""],...(body?.outcomes || []).map(outcome=>[outcome.label,outcome.id])]});
+      panel.append(el("p", "Elsa repeats the pinned body workflow. The repeat outcome supplies the next input. Other outcomes complete the Loop. Body variables and outputs are local to each iteration; carry state explicitly through the repeat value."));
+    }
+    if (typed && r.kind === "Inference" && !r.toolAssignmentIds) panel.append(button("Project callable outcome ports",()=>{
+      r.toolAssignmentIds=Object.fromEntries((r.tools || []).map(key=>[key,crypto.randomUUID()]));
+      changed();inspect();
+    }));
+    const projected = typed && (r.kind === "Race" || r.kind === "Inference" && r.toolAssignmentIds ||
+      ["Call workflow", "Loop"].includes(r.kind) && catalog.callables?.[r.tools?.[0]]?.outcomes);
+    if (projected) {
+      const ports = el("div");panel.append(ports);
+      rpc(base,"contracts",{design:graph.document,activity:r.id}).then(result=>{
+        if (!ports.isConnected) return;
+        const declared=result.declaredOutcomes || [];
+        ports.append(el("p", r.kind === "Race" ? "Race ports use each connected producer's independent contract." : "Callable ports use the pinned revision's independent outcome contracts."));
+        for (const outcome of declared) {
+          ports.append(el("p",outcome.label+" · "+JSON.stringify(outcome.schema)));
+          if (!r.routes.some(route=>route.id===outcome.id)) ports.append(button("Add port: "+outcome.label,()=>{
+            r.routes.push({id:outcome.id,label:outcome.label,to:null});changed();paint();inspect();
+          }));
+        }
+        for (const route of r.routes.filter(route=>route.id!=="failed" && !declared.some(o=>o.id===route.id))) {
+          ports.append(el("p","Obsolete port: "+route.label+". Reconnect its consumers before removing it."),
+            button("Remove obsolete port: "+route.label,()=>{r.routes=r.routes.filter(x=>x!==route);changed();paint();inspect();}));
+        }
+      }).catch(error=>ports.append(el("p",error.message)));
+    }
     panel.append(el("h3", "Outcome routes"));
-    if (typed && !r.routes.some(x=>x.id==="failed"))
+    if (typed && r.kind !== "Return" && !r.routes.some(x=>x.id==="failed"))
       panel.append(button("Add failure route",()=>{r.routes.push({id:"failed",label:"Failed",to:null});changed();paint();inspect();}));
-    for (const [i, x] of r.routes.entries()) {
+    for (const [i, x] of (r.kind === "Return" ? [] : r.routes).entries()) {
       const box = group(
         panel,
         x.label +
@@ -1237,9 +1309,30 @@ export async function editor(root, base) {
           ],
         },
       );
+      if (typed && r.kind === "Choice" && x.id !== "failed") {
+        const controls = typedEditor();
+        if (!x.output) {
+          box.append(button("Declare option value", () => {
+            x.output = {schema:{type:"string"}, value:""};
+            changed(); inspect();
+          }));
+        } else {
+          controls.schema(box, "Option type", x.output.schema, schema => {
+            x.output.schema = schema;
+            changed();
+          }, inspect);
+          box.append(button("Initialise option value for selected type", () => {
+            x.output.value = controls.initial(x.output.schema);
+            changed(); inspect();
+          }));
+          controls.literal(box, "Option value", x.output.schema, x.output.value, value => {
+            x.output.value = value; changed();
+          }, inspect);
+        }
+      }
       if (typed && x.to==="$finish") {
         field(box,"Return activity output",!x.return,use=>{
-          if (use) delete x.return; else x.return={kind:"reference",source:r.id};
+          if (use) delete x.return; else x.return={kind:"reference",source:`ports.${r.id}.${x.id}`};
           changed();inspect();
         },{type:"checkbox"});
         if (x.return) typedEditor().binding(box,"Return",graph.document.data.result,x.return,v=>{x.return=v;changed();},r,inspect,x.id);
@@ -1294,6 +1387,7 @@ export async function editor(root, base) {
             id: crypto.randomUUID().slice(0, 8),
             label: "New outcome",
             to: null,
+            ...(typed && r.kind === "Choice" ? {output:{schema:{type:"string"},value:""}} : {}),
           });
           changed();
           paint();
@@ -1301,8 +1395,9 @@ export async function editor(root, base) {
         }),
       );
     const actions = group(panel, "Block actions");
-    actions.append(
+    if (r.kind !== "Workflow Input") actions.append(
       button("Set as entry", () => {
+        if (graph.document.rows.some(row => row.kind === "Workflow Input")) return;
         graph.document.start = r.id;
         changed();
         paint();
@@ -1367,6 +1462,10 @@ export async function editor(root, base) {
   for (const d of descriptors) {
     const label = activityLabel(d.kind);
     const b = button(label, () => {
+      if (d.kind === "Workflow Input" && graph.document.rows.some(row => row.kind === "Workflow Input")) {
+        select(graph.document.rows.find(row => row.kind === "Workflow Input").id);
+        return;
+      }
       const r = graph.add(d.kind);
       changed();
       paint();

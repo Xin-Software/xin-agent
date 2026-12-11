@@ -1,0 +1,195 @@
+{
+  "id": "cancel-race",
+  "title": "Typed race",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Race two answers",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "null"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "text",
+        "label": "Text",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "id": "count",
+        "label": "Count",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "fork",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "fork",
+      "title": "Fork",
+      "kind": "Parallel",
+      "text": "",
+      "routes": [
+        {
+          "id": "text",
+          "label": "Text",
+          "to": "text",
+          "value": null
+        },
+        {
+          "id": "count",
+          "label": "Count",
+          "to": "count",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "text",
+      "title": "Text",
+      "kind": "Text input",
+      "text": "Enter text",
+      "cancellationSources": [
+        "race"
+      ],
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "race",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "count",
+      "title": "Count",
+      "kind": "Text input",
+      "text": "Enter count",
+      "responseSchema": {
+        "type": "integer"
+      },
+      "cancellationSources": [
+        "race"
+      ],
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "race",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "race",
+      "title": "Race",
+      "kind": "Race",
+      "text": "",
+      "routes": [
+        {
+          "id": "2a8965fe67fdd77b5c683739eec0c39987e61545b04f4ecb68483f2f7ab45848",
+          "label": "Text",
+          "to": "settle-text",
+          "value": null
+        },
+        {
+          "id": "9b78faa7bdd6022f07389b7afc4d7ae68dc9da76649488eb24bf690ed0454905",
+          "label": "Count",
+          "to": "settle-count",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "settle-text",
+      "title": "Settle-Text",
+      "kind": "Wait for settlement",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Settled",
+          "to": "return-text",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "settle-count",
+      "title": "Settle-Count",
+      "kind": "Wait for settlement",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Settled",
+          "to": "return-count",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "return-text",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "outcome": "text",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish",
+          "value": null
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.race.2a8965fe67fdd77b5c683739eec0c39987e61545b04f4ecb68483f2f7ab45848"
+      }
+    },
+    {
+      "id": "return-count",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "outcome": "count",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish",
+          "value": null
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.race.9b78faa7bdd6022f07389b7afc4d7ae68dc9da76649488eb24bf690ed0454905"
+      }
+    }
+  ]
+}

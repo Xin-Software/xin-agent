@@ -39,6 +39,29 @@ public sealed class InvocationTests : IDisposable
     }
 
     [Fact]
+    public void ExternalPollingProjectionIsIndependentOfRunOutcomeColumns()
+    {
+        store.CreateExternalIntent(parent.RunId, "contract-revision");
+        store.ExternalAccepted(parent.RunId, "remote-operation");
+        store.Observe(parent, "suspended");
+        var operation = store.DueExternal();
+        Assert.NotNull(operation);
+        Assert.Equal(parent.RunId, operation.Value.Run.RunId);
+        Assert.Null(operation.Value.Run.Outcome);
+        Assert.Equal("remote-operation", operation.Value.Id);
+        Assert.Equal("contract-revision", operation.Value.Revision);
+    }
+
+    [Fact]
+    public void TerminalReceiptIsIdempotentButCannotChangeItsOutcomeOrVisit()
+    {
+        store.SetReply(parent.RunId, "return-visit", "accepted");
+        store.SetReply(parent.RunId, "return-visit", "accepted");
+        Assert.Throws<InvalidDataException>(() => store.SetReply(parent.RunId, "return-visit", "rejected"));
+        Assert.Throws<InvalidDataException>(() => store.SetReply(parent.RunId, "other-visit", "accepted"));
+    }
+
+    [Fact]
     public void StructuredContractsValidateNestedResultsAndRejectUnexpectedFields()
     {
         var fields = new Dictionary<string, System.Text.Json.JsonElement>
@@ -106,6 +129,25 @@ public sealed class InvocationTests : IDisposable
         Assert.True(store.MatchesBookmark(parent.RunId, "another-visit", "human"));
         Assert.False(store.Waiting(parent.RunId, "visit"));
         Assert.Equal(2, store.Events("owner", parent.RunId, 0, eventType: "tool.completed").Count);
+    }
+
+    [Theory]
+    [InlineData("completed", false)]
+    [InlineData("failed", false)]
+    [InlineData("cancelled", false)]
+    [InlineData("interrupted", true)]
+    [InlineData("uncertain", true)]
+    public void ReturnSettlementDistinguishesTerminalChildrenFromUnresolvedEffects(string state, bool unsettled)
+    {
+        Assert.False(store.HasUnsettledChildren(parent.RunId));
+        store.BeginCalls(parent.RunId, "visit", "bookmark", [new("direct", target.Binding, "value")]);
+        Assert.True(store.HasUnsettledChildren(parent.RunId));
+        store.WaitQuestions(parent, ["visit"]);
+        var child = store.Next()!.Value.Run;
+        Assert.True(store.HasUnsettledChildren(parent.RunId));
+        store.Observe(child, state, state == "completed" ? "value" : null);
+        Assert.Equal(unsettled, store.HasUnsettledChildren(parent.RunId));
+        Assert.False(store.HasUnsettledChildren(child.RunId));
     }
 
     [Fact]

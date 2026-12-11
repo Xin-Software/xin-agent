@@ -9,5 +9,6 @@
     <InternalsVisibleTo Include="Xin.Agent.Tools" />
     <!-- Bootstrap binds principals and seals the deployment policy before admission. -->
     <InternalsVisibleTo Include="Xin.Agent.Hosting" />
+    <InternalsVisibleTo Include="Xin.Agent.Tests" />
   </ItemGroup>
 </Project>

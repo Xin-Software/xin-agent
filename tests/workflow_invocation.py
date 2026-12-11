@@ -84,6 +84,7 @@ def publish(api, graph, revision=0):
         revision=revision,
         published=basis,
         design=graph,
+        **({"dataVersion": 2} if graph.get("data") else {}),
     )
     errors = api(
         "workflow/manage/check",

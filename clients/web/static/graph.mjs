@@ -30,6 +30,8 @@ export class Graph {
     exit.to = target;
   }
   add(kind) {
+    if (kind === "Workflow Input" && this.document.rows.some(r => r.kind === kind))
+      throw Error("A workflow has exactly one Workflow Input.");
     const d = this.descriptors.get(kind);
     if (!d) throw Error("Activity unavailable");
     const id = crypto.randomUUID().slice(0, 8);
@@ -50,12 +52,27 @@ export class Graph {
       row.configuration = Object.fromEntries(
         d.configuration.map((f) => [f.name, f.default]),
       );
-    if (this.document.data) row.text = "";
+    if (this.document.data) {
+      row.text = "";
+      if (["Construct Object", "Construct Array", "Convert", "Fallback", "Format text"].includes(kind)) {
+        if (kind !== "Format text") row.responseSchema = kind === "Construct Object"
+          ? {type:"object",properties:{},required:[],additionalProperties:false}
+          : kind === "Construct Array" ? {type:"array",items:{type:"string"}} : {type:"string"};
+        row.value = kind === "Construct Object" ? {kind:"object",properties:{}}
+          : kind === "Construct Array" ? {kind:"array",items:[]}
+          : kind === "Format text" ? {kind:"template",value:""}
+          : kind === "Fallback" ? {kind:"coalesce",source:"",property:"",fallback:{kind:"literal",value:""}}
+          : {kind:"convert",to:"json-text",from:{kind:"literal",value:""}};
+      }
+      if (kind === "Choice")
+        for (const route of row.routes) route.output = {schema:{type:"string"},value:""};
+    }
     if (!this.document.rows.length) this.document.start = id;
     this.document.rows.push(row);
     return row;
   }
   remove(id) {
+    if (this.row(id)?.kind === "Workflow Input") throw Error("Workflow Input cannot be removed.");
     this.document.rows = this.document.rows.filter((r) => r.id !== id);
     for (const row of this.document.rows)
       for (const exit of row.routes) if (exit.to === id) exit.to = null;
@@ -64,6 +81,8 @@ export class Graph {
 }
 export const templates = {
   Blank: [],
+  "Workflow Input and Return": [],
+  "Parallel questions": [],
   "Typed workflow": [],
   "Typed counter": [["Set variable","Increment retry count",""],["Condition","Reached the threshold?",""]],
   "Human approval": [
@@ -87,6 +106,27 @@ export const templates = {
 };
 export function fromTemplate(name, id, title, descriptors, provider, model) {
   const g = new Graph({ id, title, start: "", rows: [] }, descriptors);
+  if (name === "Workflow Input and Return" || name === "Parallel questions") {
+    g.document.scheduling = "explicit";
+    g.document.data = {version:2,variables:[]};
+    g.document.callable = {description:"Return the supplied value",input:{type:"schema",contract:{type:"string"}},outcomes:[{id:"done",label:"Done",schema:{type:"string"}}],grants:[]};
+    const entry = g.add("Workflow Input");
+    const exit = g.add("Return");
+    entry.routes[0].to = exit.id;
+    exit.value = {kind:"reference",source:`ports.${entry.id}.done`};
+    exit.outcome = "done";
+    if (name === "Parallel questions") {
+      const fork=g.add("Parallel"), left=g.add("Text input"), right=g.add("Text input"), join=g.add("Join");
+      Object.assign(left,{title:"Left answer",text:"Left answer?"});
+      Object.assign(right,{title:"Right answer",text:"Right answer?"});
+      entry.routes[0].to=fork.id;
+      fork.routes[0].to=left.id;fork.routes[1].to=right.id;
+      left.routes[0].to=join.id;right.routes[0].to=join.id;
+      join.routes[0].to=exit.id;
+      exit.value={kind:"template",value:`Left: {{ports.${left.id}.done}}; right: {{ports.${right.id}.done}}`};
+    }
+    return g;
+  }
   let previous;
   for (const [kind, label, text] of templates[name]) {
     const row = g.add(kind);

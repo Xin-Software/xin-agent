@@ -131,7 +131,7 @@ If a provider proposes multiple callable invocations in one typed Inference resp
 
 The review confirmed that Inference previously copied receipt wire text into its output and lacked a callable-to-output publication check. Workflow-owned arguments were also shared across an entire row. The changes above reuse the existing callable codec, structural validator, Elsa bookmark and invocation ledger. No database migration is needed.
 
-The closed failure object still contains `code`, `activityId` and `message`. Recognised conversion, tool-output, resource-denial and child failures receive fixed descriptions. Existing codes retain their meaning. Diagnostic text contains no arguments, credentials or provider exception text. Use the authorised run trace for visit evidence. A failure description carries no retry guarantee. Provider outcome uncertainty continues through the existing accounting and recovery path. Richer machine-readable diagnostic fields require a versioned failure contract.
+The closed failure object contains required `code` and `message` strings and optional `evidence` with `runId` and `visitId`. Recognised conversion, tool-output, resource-denial and child failures receive fixed descriptions. Existing codes retain their meaning. Diagnostic text contains no arguments, credentials or provider exception text. Use the authorised run trace for visit evidence. A failure description carries no retry guarantee. Provider outcome uncertainty continues through the existing accounting and recovery path. Evidence identifiers do not confer access to execution data.
 
 Publish `optional-approval.json` and `collection-review.json` first. The `governed-reviews.json` example includes both exact revisions from qualification. If local tool revisions yield different child hashes, select the two locally published revisions and configure their argument ownership in the inspector. In the visual editor the equivalent setup is to select both callables and open each argument ownership panel. Both children receive the trusted approval mode. Only the collection reviewer receives the workflow-selected collection. The model supplies the proposed description and sees only the wrappers.
 
@@ -154,7 +154,7 @@ The end-to-end ranges overlapped (47.45–78.57 ms and 48.72–86.96 ms). These 
 
 ### Failure, comparison and optional data
 
-Connect a `failed` outcome to a recovery activity or a terminal return. On this edge, `failure.ACTIVITY` contains `code`, `activityId` and a safe `message`. Codes include `contract_invalid`, `activity_failed` and `child_failed`. The contract makes no retryability promise. On a success edge the activity ID exposes its ordinary typed output. At a merge, the validator intersects the values guaranteed on each alternative incoming edge. Re-entering an activity in a loop replaces its prior outcome guarantee. Unresolved external intents and interrupted descendants use the existing uncertainty machinery. A valid application rejection or process exit code remains an ordinary result.
+Connect a `failed` outcome to a recovery activity or a terminal return. On this edge, `failure.ACTIVITY` contains `code`, a safe `message` and optional scoped `evidence`. Codes include `contract_invalid`, `activity_failed` and `child_failed`. The contract makes no retryability promise. On a success edge the activity ID exposes its ordinary typed output. At a merge, the validator intersects the values guaranteed on each alternative incoming edge. Re-entering an activity in a loop replaces its prior outcome guarantee. Unresolved external intents and interrupted descendants use the existing uncertainty machinery. A valid application rejection or process exit code remains an ordinary result.
 
 Scalar equality compares JSON values. Integers and fractional numbers share the portable numeric domain for comparisons. Ordering requires non-null numeric operands. Bounds and enum membership still constrain assignment. `isNull` and `isNotNull` inspect a nullable reference without a right operand. Conditions support neither object ordering nor structural object equality.
 
@@ -227,3 +227,120 @@ The workflow measurements used ten warm runs per representation in the current r
 | Stored block value payload | 79 bytes | 79 bytes |
 
 The two execution modes run in the same binary. These measurements do not isolate schema compilation from other work or measure the total size of a SQLite database. These figures describe candidate 518a245.
+
+
+### Outcome-specific ports: first implementation increment
+
+Typed Choice options declare `output: {schema: ..., value: ...}` on each non-failure route. Values are literals with native JSON types. Schemas may reference local or global types and are resolved with the published revision. No common Choice result schema is inferred. Bind an option through `ports.ACTIVITY.OPTION`, optionally followed by required object-property paths. Publication rejects consumers on other branches and incompatible contracts. Other activities also expose outcome-addressed aliases through the same binding discovery API.
+
+Human responses select stable option IDs. `options` lists those IDs and `optionDescriptors` supplies editable display labels. Labels never determine a value or its type. The editor provides per-option schema and literal controls. Changing a schema retains the configured value for validation rather than silently converting it.
+
+This increment still uses the existing run-value store and execution projection. Port addresses are views of the existing authoritative output, not separate copied values. Native occurrence-scoped memory, universal template adoption, token scheduling and cancellation subscriptions remain subsequent implementation work described in workflow-port-design.md. The later increments below add explicit boundaries and named callable outcomes. Historical workflow removal is not yet complete. Do not interpret this increment as qualification of those mechanisms.
+
+
+### Explicit Workflow Input and Return
+
+The `Workflow Input and Return` template creates one Workflow Input and one Return, connected through the independently declared schema-based callable contract. Input emits the admitted value at `ports.ACTIVITY.done`; object properties are accessible through the existing typed property bindings. The Input cannot be duplicated or removed through the editor and publication rejects any second entry or route back into Input.
+
+Return consumes a typed `value` binding and completes its selected declared terminal outcome. It does not edit the public contract. Multiple mutually exclusive Returns may implement that same contract. Explicit-boundary workflows must route all terminal paths through Return. Publication rejects Return within an unsynchronised parallel branch; runtime checks native queued/running work and bookmarks plus existing child and uncertainty evidence. A cancellation request is not sufficient for successful completion. Return neither waits for outstanding work nor cancels it.
+
+The initial boundary projection used the single-output callable protocol. The named outcome extension below is now the default for the Input/Return template. Universal conversion of all templates remains outstanding. The old boundary-less templates have not yet been removed. See [implementation progress](workflow-port-implementation.md) for qualification scope and remaining work.
+
+
+### Named terminal outcomes and callable projections
+
+The public contract declares `callable.input` and `callable.outcomes`, without `callable.output` or `data.result`. Each outcome has a stable `id`, editable `label` and shared `schema`. Between one and sixteen outcomes may be declared. Definitions and named references are resolved and pinned with the workflow revision. `Return.outcome` selects the outcome ID and its `value` binding must satisfy that outcome's schema. Changing Return does not create or modify public outcomes.
+
+For example:
+
+```json
+{
+  "description": "Review a proposal",
+  "input": {"type": "schema", "contract": {"type": "string"}},
+  "outcomes": [
+    {"id": "clarify", "label": "Clarification required", "schema": {"type": "string"}},
+    {"id": "absent", "label": "Not found", "schema": {"type": "null"}}
+  ],
+  "grants": []
+}
+```
+
+Call Workflow projects each selected child's outcome as an independently typed port. Inference uses `toolAssignmentIds`, a map from each configured pinned callable binding to a stable assignment ID. Its `response` port carries the declared model response type (String by default); each assigned child's terminal outcome has a separate port. The one-request, at-most-one-call rule remains. Child values do not have to satisfy the direct response schema, and no extra model turn reconciles them. Dynamic tool selection may narrow the configured set, but cannot introduce another callable or change its declared ports.
+
+Use `workflow/manage/contracts` → `declaredOutcomes` to obtain port IDs, labels and schemas. IDs are deterministic SHA-256 encodings of the assignment/outcome ID tuple (the activity ID serves as the assignment for deterministic calls). Consumers should obtain them through discovery rather than derive them from labels. Retain the assignment ID when deliberately updating its pinned callable revision. Removed outcomes and incompatible changed contracts invalidate affected connections. The editor flags obsolete routes and adds missing ports on explicit author action; it does not silently delete consumers. The current map permits one assignment per callable binding on an activity.
+
+Typed bindings use `ports.ACTIVITY.PORT`, with ordinary execution routes selecting the same port ID. The selected value is available only on that outcome's execution path; a whole-activity binding is rejected for independent outcomes. The existing counter-based scheduling and single authoritative block-value store remain in use in this increment.
+
+Run responses and child invocation receipts expose `outcome` independently of `result`/`output`. The existing atomic reply receipt stores the terminal outcome, rejects competing Return visits or outcome changes, and supports duplicate delivery of the same selection. Child result validation uses that exact outcome and its pinned schema. Null remains JSON null, and JSON-looking strings remain strings.
+
+Agent continues its iterative model loop and receives a logical `{ "outcome": "clarify", "value": "[1,2]" }` result, associated with the original model call ID. Deterministic calls and Inference expose the value directly on the selected port; authors do not unpack an envelope. An application outcome called rejected/absent is a completed invocation. Execution faults, cancellation and uncertainty retain their separate handling.
+
+The named form is available through Call Workflow and assigned Agent/Inference callables. Generic Invoke Tool still has a single-output descriptor and therefore does not advertise named-outcome workflows; use Call Workflow for these. The transitional single-output form still executes while the remaining historical paths and templates are removed. There is no migration subsystem. Single-output Inference without assignment IDs retains its old validation; opting into port projection separates its response from callable results.
+
+The Contract inspector edits outcomes independently; Return selects one and shows the corresponding typed binding editor. The Input/Return template starts with a String input and named String `done` outcome. [named-outcomes.json](../examples/typed-workflows/named-outcomes.json) demonstrates Object, String and Null outcomes selected through an ordinary Choice.
+
+### Explicit scheduling: Parallel, Merge and Join
+
+New Input/Return and Parallel questions templates declare `scheduling: "explicit"`. This selects Elsa's native token-based flowchart execution for that published revision. `Parallel` activates its declared branches. `Merge` converges mutually exclusive alternatives; `Join` waits for all expected parallel contributions. Neither Merge nor Join resolves data dependencies or accepts a data input; their completion value is Null. Ordinary activities read their configured typed bindings only when execution reaches them.
+
+Publication currently supports acyclic, structured fork/join regions. Parallel branches must all reach their corresponding Join, with one incoming contribution per branch. Converge conditional alternatives through Merge before entering Join. Multiple incoming activity predecessors require an explicit Merge or Join. Parallel paths entering Merge, alternatives entering strict Join, unavailable branch-specific data, premature Return, concurrent variable access and unstructured cycles are rejected. Some overlapping or partially synchronised fork shapes are conservatively rejected; nest Parallel/Join regions to make the expected contributors explicit.
+
+Loops are deliberately unavailable in this mode until native occurrence-scoped values and authority are implemented. The existing activity-keyed run storage must not silently supply a previous iteration's value or retain an unrelated iteration's restrictions. This restriction does not introduce a custom loop scheduler or correlation mechanism.
+
+The compiler pins native `Cascade` metadata for ordinary/alternative convergence and `Merge` metadata for strict Join. Import verifies the metadata against the public scheduling contract. A small execution-pipeline adapter selects the native mode on each workflow's own execution context; it does not change process-wide Elsa flags. The mode is persisted by Elsa and restored from the immutable revision. Definitions without this field retain counter-based execution during the remaining historical-path cleanup.
+
+A connected `failed` route remains an ordinary recovery path and may rejoin its parallel region. An unhandled failure faults native execution; it does not emit a synthetic unconnected completion and leave Join waiting for an impossible arrival. Existing fault/uncertainty classification, child cancellation, interaction invalidation and durable side-effect evidence remain authoritative. No retry is inferred from a failure or cancellation.
+
+The **Parallel questions** template and [parallel-join.json](../examples/typed-workflows/parallel-join.json) demonstrate two human responses followed by strict Join and Return. Resource restrictions are intersected across the contributing paths, while Merge retains the selected path's restrictions. Data availability does not independently activate an activity.
+
+## Deterministic construction and formatting activities
+
+The catalogue now includes five separate activities:
+
+| Activity | Input binding | Result contract |
+|---|---|---|
+| Construct Object | `kind: object`, individually bound `properties` | Object `responseSchema` |
+| Construct Array | `kind: array`, ordered `items` bindings | Array `responseSchema` |
+| Format text | `kind: template` | String |
+| Convert | `kind: convert` | Declared `responseSchema` |
+| Fallback | `kind: coalesce` | Declared `responseSchema` |
+
+These activities consume data when their execution connection activates them. They do not wait for data or synchronise producers. Use Join before consuming parallel results. Required input availability and compatibility are checked by the same publication validator used for other activity bindings. Constructed values and conversion results are validated at runtime; invalid conversion can follow the ordinary `failed` outcome.
+
+Array order is the declared `items` order, never producer completion order. Each item can be a literal, reference, construction or supported explicit conversion. The inspector supports adding, removing and reordering these inputs. Object construction lets authors include or omit optional properties. Omission does not insert null.
+
+Within an optional object property or an array item, `{"kind":"optional","source":"ports.lookup.done","property":"summary"}` explicitly omits that contribution when the property is absent (including when the parent is null). A present null is retained and requires a nullable destination contract. This operation is rejected for required properties and standalone activity inputs. It differs from `safe`, which deliberately maps absence to null, and `coalesce`, which supplies a fallback for absent or null values. Array omission compacts the result while retaining the relative declared order of present items.
+
+[construct-values.json](../examples/typed-workflows/construct-values.json) is an editable reference with an integer counter, explicit conversion, ordered array construction, a durable human question, text formatting and object construction. The result retains false, zero and null and omits the undeclared optional contribution.
+
+## Native run-value checkpoint
+
+Explicit scheduling graphs store run variables and produced activity values through Elsa's persisted workflow properties. Presence is represented by an actual key, independently of zero, false, null or empty text. Outcome IDs are stored separately from the logical value; port aliases are derived read views, not additional authoritative mutable values. Bindings reject an outcome that was not produced.
+
+Xin retains immutable invocation input, transactional session staging, execution evidence, resource scopes and invocation receipts. Explicit graphs no longer write run variables, activity values or routed input copies into `block_values`. Session initialisation and successful-run commit retain their existing transaction semantics. A transient serialization adapter still supplies the existing binding/configuration APIs; it does not change JSON value types or persist another mutable copy.
+
+Trusted callable arguments are resolved once before an Agent/Inference occurrence's first model request and persisted in its native configured-row checkpoint. Dynamic selection is applied first; excluded callables receive no binding configuration. Child admission retains the resulting arguments in its existing durable receipt. Model attempts to supply workflow-owned fields remain errors.
+
+This storage change applies to the current explicit acyclic mode. It does **not** qualify lexical loop scopes, per-iteration authority or cancellation-source occurrence lifetimes. Those remain required before enabling explicit Loop/Race. Earlier non-explicit paths still use their existing store pending their removal; this is not a completed typed-only migration or compatibility commitment.
+
+## Best-effort cancellation and settlement
+
+Explicitly scheduled workflows can configure `cancellationSources` on eligible activities. Each entry is the stable activity ID of a `Cancel` or `Race` source in the same pinned invocation. This is a configuration relationship, not a JSON data value or an authority grant. Sources may be referenced before they run. Duplicate, unknown, self and boundary subscriptions are rejected.
+
+`Cancel` latches its signal in Elsa's persisted workflow state and requests cancellation only of subscribers. Pending/suspended native activity contexts and bookmarks are cancelled through Elsa. Associated human questions are closed; admitted child invocations receive cancellation through the existing parent-child dispatcher. A later subscriber observes the latch before dispatch. Signals in a Loop body belong to that child invocation and cannot cancel another iteration.
+
+Cancellation is **best effort**. In particular, Elsa's foreground scheduler awaits an activity's work: a sibling signal does not promise to pre-empt an already running provider or tool request. A completed operation stays completed. No retry, rollback, stopped-process guarantee or resolution of an uncertain side effect follows from a cancellation request.
+
+`Race` accepts completions from at least two distinct producers, with one connected outcome per producer. It persists the first processed winner and signals its subscriptions. Each producer projects an independent result port, with stable identity derived from Race and producer IDs. Arrival order is native execution order, not wall-clock timestamps. Later arrivals do not replace the winner. Race uses native Cascade activation, not Elsa's ancestor-cancelling Race merge mode.
+
+Use `Wait for settlement` before Return after Race. This activity bookmarks until native work and child operations have settled. It does not infer success from a cancellation request; uncertainty and interrupted children prevent successful Return. Cancelled branches cannot provide a strict Join token, so publication rejects a strict Join downstream of a cancellable branch. Use settlement for cancellation-aware convergence. Settlement is invocation-wide, so unrelated ongoing work is awaited rather than cancelled.
+
+## Native callable Loop
+
+`Loop` selects one pinned callable body, an initial typed `value`, and `repeatOutcome`. The repeat outcome must be assignable to the body's input contract. It supplies the next iteration's input; all other terminal outcomes become independently typed Loop output ports. There must be at least one terminal outcome besides repeat.
+
+Elsa's native `While` and its structured body own repetition. Every iteration admits a fresh ordinary child invocation. Body outputs and workflow variables are therefore iteration-local; values cross iterations only through the explicit repeat payload. Session state retains its documented session lifetime. The same callable revision is used after restart and for all later iterations, even if a new body revision is published. The enclosing invocation's authority remains in force; body-local restrictions do not accumulate into unrelated next iterations. This design uses a callable body rather than an inline cyclic canvas region.
+
+## Relationship canvas
+
+The editor's Canvas relationships selector defaults to Execution and also offers Typed data and Cancellation. Data edges project direct `value` references and constructed object property bindings. Cancellation edges project the same `cancellationSources` edited in the inspector. There is no independently persisted Drawflow relationship graph. Data connections consult the server's availability and compatibility discovery before assignment; publication remains authoritative. Templates, conversions and deeper expression bindings remain editable in the typed inspector.

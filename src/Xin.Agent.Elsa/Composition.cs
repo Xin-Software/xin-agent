@@ -114,7 +114,13 @@ public sealed class CallWorkflow : WorkflowBlock
         var calls = context.GetRequiredService<IWorkflowInvocations>();
         var receipt = calls.Consume(context.ExecutionRunId(), context.Id).Single();
         if (receipt.State == "completed")
-            await ResumeChecked(context, Row(context), () => Follow(context, Row(context), receipt.Output!, ["done"]));
+        {
+            var row = Row(context);
+            var catalog = context.GetRequiredService<Catalog>();
+            if (!catalog.TryCallable(receipt.Binding, out var target)) throw new InvalidDataException("callable_unavailable");
+            var outcome = target.Outcomes == null ? "done" : WorkflowOutcome.PortId(row.Id, receipt.Outcome ?? throw new InvalidDataException("missing_callable_outcome"));
+            await ResumeChecked(context, row, () => Follow(context, row, receipt.Output!, [outcome]));
+        }
         else
             await Fail(context, Row(context), "child_" + receipt.State);
     }

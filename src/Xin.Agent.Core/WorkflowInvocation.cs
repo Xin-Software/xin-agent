@@ -173,11 +173,26 @@ public sealed record CallValue(
     }
 }
 
+public sealed record WorkflowOutcome(string Id, string Label, JsonElement Schema)
+{
+    internal static WorkflowOutcome[] Pin(WorkflowOutcome[] outcomes, IReadOnlyDictionary<string, JsonElement> definitions)
+    {
+        if (outcomes.Length is < 1 or > 16 || outcomes.Any(o => o == null || !WorkflowDesign.Identifier(o.Id) || string.IsNullOrWhiteSpace(o.Label) || o.Label.Length > 256) ||
+            outcomes.Select(o => o.Id).Distinct().Count() != outcomes.Length)
+            throw new InvalidDataException("Declare 1–16 unique terminal outcomes with stable IDs and labels.");
+        return outcomes.Select(o => o with { Schema = ValueSchema.Compile(o.Schema, definitions).Document }).ToArray();
+    }
+
+    public static string PortId(string assignment, string outcome) =>
+        Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] { assignment, outcome })));
+}
+
 public sealed record CallableContract(
     string Description,
     CallValue Input,
-    CallValue Output,
-    string[] Grants
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? Output,
+    string[] Grants,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowOutcome[]? Outcomes = null
 );
 
 public sealed record CallableWorkflow(
@@ -186,10 +201,30 @@ public sealed record CallableWorkflow(
     string Version,
     string Description,
     CallValue Input,
-    CallValue Output,
-    string[] Grants
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallValue? Output,
+    string[] Grants,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowOutcome[]? Outcomes = null
 )
 {
+    internal ValueSchema OutcomeSchema(string? outcome) => ValueSchema.Compile(Outcomes?.SingleOrDefault(o => o.Id == outcome)?.Schema
+        ?? throw new InvalidDataException("Unknown callable terminal outcome."));
+
+    internal void ValidateResult(string? outcome, string value)
+    {
+        if (Outcomes == null) { Output!.Validate(value); return; }
+        if (value.Length > 8192) throw new InvalidDataException("call_value_limit");
+        OutcomeSchema(outcome).Validate(JsonSerializer.Deserialize<JsonElement>(value));
+    }
+
+    internal object DecodeResult(string? outcome, string value)
+    {
+        ValidateResult(outcome, value);
+        return Outcomes == null ? Output!.Decode(value) : JsonSerializer.Deserialize<JsonElement>(value);
+    }
+
+    internal object ModelResult(string? outcome, string value) => Outcomes == null ? DecodeResult(outcome, value) :
+        JsonSerializer.SerializeToElement(new { outcome, value = DecodeResult(outcome, value) });
+
     internal bool CompatibilityOnly { get; init; }
     [JsonIgnore]
     public string Binding => (CompatibilityOnly ? "legacy:" : "workflow:") + Name + "@" + Version;
@@ -273,12 +308,15 @@ public sealed record Invocation(
 {
     [JsonIgnore]
     public bool InvalidOutput { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Outcome { get; init; }
 }
 
 public interface IWorkflowInvocations
 {
     bool HistoricalChild(string parent, string visit);
     bool HasCalls(string parent);
+    bool HasUnsettledChildren(string parent);
     bool IsChild(string run);
     IReadOnlyList<Invocation> BeginCalls(
         string parent,

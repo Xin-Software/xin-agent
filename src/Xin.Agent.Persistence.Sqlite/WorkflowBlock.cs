@@ -6,23 +6,38 @@ namespace Xin.Agent.Persistence.Sqlite;
 
 public sealed partial class RunStore
 {
+    public void CancelVisit(string run, string visit) => writer.Write(() =>
+    {
+        if (writer.Exec("UPDATE block_questions SET state='cancelled' WHERE run=$0 AND id=$1 AND state IN ('staged','pending')", run, visit) > 0)
+            journal.Append(run, "interaction.cancelled", new { interactionId = visit });
+        foreach (var child in writer.Rows("SELECT child,state FROM invocations JOIN runs ON id=child WHERE parent=$0 AND visit=$1 AND state IN ('queued','running','resuming','suspended')",
+            r => (Id: r.GetString(0), State: r.GetString(1)), run, visit))
+        {
+            CloseInteraction(child.Id, "cancelled");
+            Change(child.Id, child.State == "queued" ? "cancelled" : "cancelling");
+            writer.AfterCommit(() => Active.Signal(child.Id));
+        }
+        // The cancelled parent activity must not consume a late result. Descendant settlement
+        // remains independently tracked by HasUnsettledChildren, including uncertain effects.
+        writer.Exec("UPDATE invocations SET consumed=1 WHERE parent=$0 AND visit=$1", run, visit);
+        return 0;
+    });
+
     public string BlockVersion(string run)
     {
         lock (writer.Sync)
             return (string)writer.Scalar("SELECT version FROM runs WHERE id=$0", run)!;
     }
 
-    public void SetReply(string run, string visit) =>
+    public void SetReply(string run, string visit, string? outcome = null) =>
         writer.Write(() =>
         {
-            if (
-                writer.Exec("INSERT OR IGNORE INTO block_values VALUES($0,'reply.visit',$1)", run, visit)
-                    == 0
-                && writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name='reply.visit'", run)
-                    as string
-                    != visit
-            )
-                throw new InvalidDataException("competing_replies");
+            var inserted = writer.Exec("INSERT OR IGNORE INTO block_values VALUES($0,'reply.visit',$1)", run, visit);
+            var priorVisit = writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name='reply.visit'", run) as string;
+            var priorOutcome = writer.Scalar("SELECT value FROM block_values WHERE run=$0 AND name='reply.outcome'", run) as string;
+            if (priorVisit != visit) throw new InvalidDataException("competing_replies");
+            if (inserted == 0 && priorOutcome != outcome) throw new InvalidDataException("terminal_outcome_conflict");
+            if (outcome != null) writer.Exec("INSERT OR IGNORE INTO block_values VALUES($0,'reply.outcome',$1)", run, outcome);
             return 0;
         });
 
@@ -52,13 +67,7 @@ public sealed partial class RunStore
                 ?? throw new InvalidDataException("Uninitialised arithmetic operand.");
             var left = JsonSerializer.Deserialize<JsonElement>(current);
             schema.Validate(left, variable.Key);
-            TypedWorkflow.Primitive(schema.Type).Validate(operand, variable.Key);
-            var a = left.GetDecimal();
-            var b = operand.GetDecimal();
-            var sum = a + b;
-            if (Units(a) + Units(b) != Units(sum))
-                throw new InvalidDataException("Addition exceeds the supported decimal precision.");
-            operand = JsonSerializer.SerializeToElement(sum);
+            operand = TypedWorkflow.Add(left, operand, schema.Type);
         }
         schema.Validate(operand, variable.Key);
         var output = operand.GetRawText();
@@ -67,17 +76,6 @@ public sealed partial class RunStore
         writer.Exec("UPDATE block_visits SET output=$2 WHERE run=$0 AND visit=$1", run, visit, output);
         return output;
     });
-
-    // Compare exact integer coefficients at the common 28-digit decimal scale.
-    private static System.Numerics.BigInteger Units(decimal value)
-    {
-        Span<int> bits = stackalloc int[4];
-        decimal.GetBits(value, bits);
-        var mantissa = ((System.Numerics.BigInteger)(uint)bits[2] << 64) |
-            ((System.Numerics.BigInteger)(uint)bits[1] << 32) | (uint)bits[0];
-        var units = mantissa * System.Numerics.BigInteger.Pow(10, 28 - ((bits[3] >> 16) & 255));
-        return bits[3] < 0 ? -units : units;
-    }
 
     public void PutBlockValue(string run, string key, string value) =>
         writer.Write(() =>
@@ -213,6 +211,9 @@ public sealed partial class RunStore
             )
             {
                 ResponseSchema = r.GetString(2) == "text" ? Catalog.DesignFor(r.GetString(11))?.Rows.SingleOrDefault(x => x.Id == r.GetString(10))?.ResponseSchema : null,
+                OptionDescriptors = r.GetString(2) == "choice" && Catalog.UsesTypedData(r.GetString(11))
+                    ? Catalog.DesignFor(r.GetString(11))?.Rows.SingleOrDefault(x => x.Id == r.GetString(10))?.Routes
+                        .Where(e => e.Id != "failed").Select(e => new DecisionOption(e.Id, e.Label)).ToArray() : null,
                 Question = r.GetString(3),
                 Choices = JsonSerializer.Deserialize<string[]>(r.GetString(5)),
             },

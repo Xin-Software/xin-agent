@@ -1,0 +1,96 @@
+{
+  "id": "typed-choice-ports",
+  "title": "Typed choices",
+  "start": "seed",
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "count",
+        "scope": "run",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "result": {
+      "type": "integer"
+    }
+  },
+  "rows": [
+    {
+      "id": "seed",
+      "title": "Start",
+      "kind": "Set variable",
+      "text": "",
+      "variable": "count",
+      "op": "set",
+      "value": {
+        "kind": "literal",
+        "value": 0
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "choose",
+          "value": null
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "title": "Choose",
+      "kind": "Choice",
+      "text": "Choose an option",
+      "routes": [
+        {
+          "id": "count",
+          "label": "Forty two",
+          "to": "assign",
+          "output": {
+            "schema": {
+              "type": "integer"
+            },
+            "value": 42
+          }
+        },
+        {
+          "id": "skip",
+          "label": "No value",
+          "to": "$finish",
+          "output": {
+            "schema": {
+              "type": "null"
+            },
+            "value": null
+          },
+          "return": {
+            "kind": "literal",
+            "value": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "assign",
+      "title": "Use count",
+      "kind": "Set variable",
+      "text": "",
+      "variable": "count",
+      "op": "set",
+      "value": {
+        "kind": "reference",
+        "source": "ports.choose.count"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish",
+          "value": null
+        }
+      ]
+    }
+  ]
+}

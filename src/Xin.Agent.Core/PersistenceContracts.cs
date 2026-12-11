@@ -98,6 +98,7 @@ public interface IRunDispatch
 public interface IBlockState
 {
     string BlockVersion(string run);
+    void CancelVisit(string run, string visit);
     int BeginVisit(string run, string visit, WorkflowRow row);
     Dictionary<string, string> BlockValues(string run);
     void BlockEvent(string run, string block, string visit, string type, object data);
@@ -107,8 +108,8 @@ public interface IBlockState
     void PutBlockValue(string run, string key, string value);
     void VisitInput(string visit, string field, string value);
     void VisitOutput(string visit, string output);
-    void SetReply(string run, string visit);
-    void RouteInput(string run, string source, string target, string value, string[]? grants);
+    void SetReply(string run, string visit, string? outcome = null);
+    void RouteInput(string run, string source, string target, string value, string[]? grants, bool persistValue = true);
     string QuestionAnswer(string visit);
     bool HaveQuestions(string run, IEnumerable<string> visits);
     string? ResolvedVisit(string run, IEnumerable<string> visits);

@@ -32,7 +32,7 @@ public abstract class CallableModelActivity : ModuleActivity
     ) =>
         (
             await context.GetRequiredService<IWorkflowModel>().Invoke(Row(context), input, context),
-            "done"
+            Row(context).Kind == "Inference" && Row(context).ToolAssignmentIds != null ? "response" : "done"
         );
 
     private async ValueTask Turn(
@@ -60,7 +60,7 @@ public abstract class CallableModelActivity : ModuleActivity
                         target.Name,
                         target.Description,
                         ModelParameters(target.Input, row.ArgumentsFor(grant)),
-                        JsonSerializer.SerializeToElement(target.Output.Schema())
+                        target.Outcomes == null ? JsonSerializer.SerializeToElement(target.Output!.Schema()) : null
                     )
                 );
             }
@@ -116,7 +116,7 @@ public abstract class CallableModelActivity : ModuleActivity
         {
             var text = response.LastOrDefault()?.Text ?? "";
             model.ValidateResult(row, text);
-            await Follow(c, row, text, ["done"]);
+            await Follow(c, row, text, [row.Kind == "Inference" && row.ToolAssignmentIds != null ? "response" : "done"]);
             return;
         }
         if (row.Kind == "Inference" && pending.Length > 1 && catalog.UsesTypedData(c.GetRequiredService<IBlockState>().BlockVersion(run)))
@@ -138,7 +138,7 @@ public abstract class CallableModelActivity : ModuleActivity
                 {
                     var db = c.GetRequiredService<IBlockState>();
                     var typed = new TypedWorkflow(catalog.DesignFor(db.BlockVersion(run))!, catalog);
-                    var values = db.BlockValues(run);
+                    var values = WorkflowValues.Read(c);
                     var fields = args.Deserialize<Dictionary<string, JsonElement>>() ?? throw new InvalidDataException("invalid_tool_arguments");
                     if (bound.Keys.Any(fields.ContainsKey))
                         throw new InvalidDataException("workflow_bound_argument");
@@ -198,7 +198,13 @@ public abstract class CallableModelActivity : ModuleActivity
                 {
                     if (receipts is not [var receipt] || !catalog.TryCallable(receipt.Binding, out var target))
                         throw new InvalidDataException("invalid_inference_receipt");
-                    var value = JsonSerializer.SerializeToElement(target.Output.Decode(receipt.Output!));
+                    var value = JsonSerializer.SerializeToElement(target.DecodeResult(receipt.Outcome, receipt.Output!));
+                    if (row.ToolAssignmentIds != null)
+                    {
+                        var assignment = row.ToolAssignmentIds.GetValueOrDefault(receipt.Binding) ?? throw new InvalidDataException("unknown_callable_assignment");
+                        await Follow(c, row, value.GetRawText(), [WorkflowOutcome.PortId(assignment, receipt.Outcome ?? "done")]);
+                        return;
+                    }
                     var response = row.ResponseSchema == null
                         ? value.ValueKind == JsonValueKind.String ? value.GetString()! : throw new InvalidDataException("expected_string_response")
                         : value.GetRawText();
@@ -226,7 +232,7 @@ public abstract class CallableModelActivity : ModuleActivity
                         new FunctionResultContent(
                             ProviderCallId(r),
                             r.State == "failed" ? new { error = "child_failed" } : c.GetRequiredService<Catalog>().TryCallable(r.Binding, out var target)
-                                ? target.Output.Decode(r.Output!) : throw new InvalidDataException("callable_unavailable")
+                                ? target.ModelResult(r.Outcome, r.Output!) : throw new InvalidDataException("callable_unavailable")
                         )
                 )
                 .ToList();
