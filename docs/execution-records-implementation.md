@@ -1,6 +1,6 @@
 # First-class execution records
 
-Status: production consolidation implemented and pushed to `dev`. Complete local qualification and hosted qualification passed for code candidate `7f8873a`. The approved ownership decision supersedes the native-history recommendation in `execution-history-investigation.md`. That investigation remains historical source evidence. Comparison baseline: `6460a25eed62f17e7c4f51a6ae70d582565c76bb`; operational separation and initial records were committed as `541482c` and `333d3e3`.
+Status: production consolidation implemented and pushed to `dev`. The original consolidation qualified code candidate `7f8873a`; the review refinements below passed complete local and hosted qualification at `ad77281`. The approved ownership decision supersedes the native-history recommendation in `execution-history-investigation.md`. That investigation remains historical source evidence. Comparison baseline: `6460a25eed62f17e7c4f51a6ae70d582565c76bb`; operational separation and initial records were committed as `541482c` and `333d3e3`.
 
 ## Ownership and schema
 
@@ -99,6 +99,22 @@ Public provenance and background phases now have small domain records, including
 
 One payload capture function now owns decoded-secret redaction, the 64 KiB bound and availability classification for activity, tool and model evidence. Activity execution, mandatory accounting and receipts remain outside that function. Future category selection can be added at this boundary; category-specific capture, sensitive-content policy, Context selection and independent category retention remain future work. This round adds no workflow/activity configuration, retention scheduler or new storage system.
 
-Qualification results for this refinement are recorded below once executed. No new performance benefit is claimed; this round closes correctness and public-contract findings rather than changing persistence scheduling or storage architecture. Native ARM64 server execution remains a separate deployment requirement.
+Qualification results for this refinement are recorded below. No new performance benefit is claimed; this round closes correctness and public-contract findings rather than changing persistence scheduling or storage architecture. Native ARM64 server execution remains a separate deployment requirement.
 
 Model reservation also invalidates executions sharing the root call budget: `execution/metrics.remainingCalls` exposes that shared budget on descendants and siblings. Settlement invalidates ancestors for inclusive usage; optional model evidence remains local. This is projection-specific invalidation, not general ancestor or tree propagation.
+
+
+### Refinement qualification
+
+Code candidate: `ad77281` (runtime changes in `3fb7eac`, qualification consumer adjustments in `ad77281`).
+
+- Complete local `scripts/qualify.sh`: passed, exit 0, including 185 Release .NET tests, framework/native-memory probes, service recovery, all workflow suites, modules, administration, registered tools, x64/ARM64 cross-packages, installer failure/preservation checks and native x64 user-systemd sandbox.
+- Focused checks: parent/direct-child and callable-tool state invalidation; nested interaction/usage projection; shared-budget sibling invalidation; absence of unrelated evidence invalidation; transactional rollback; real SSE and WebSocket reconnect reconciliation; REST/RPC record parity and OpenAPI/RPC field consistency. All passed.
+- Native serialization-failure qualification confirms a non-null prior successful checkpoint, unchanged checkpoint observation, later activity observations, accurate unsuccessful execution status and unchanged authoritative native working values/declarations. Corruption and failed-restoration preservation tests remain included.
+- Local Go tests, six JavaScript graph tests and the full Chromium authoring/inspection/restart journey passed. The Go inspector consumes the structured JSON fields directly; it requires no second DTO conversion layer.
+- An initial local driver run caught test assertions that counted now-null provenance fields as observations. Those consumers were corrected to test non-null observations; the final complete rerun passed. Hosted run `48880366334` was cancelled and superseded, not counted as successful qualification.
+
+No additional schema reset is needed beyond the existing schema-6 cutover. No performance improvement is claimed for this refinement. Category-specific evidence capture, sensitive-content policy and category retention remain future work. Native ARM64 .NET server execution remains unqualified; cross-publishing and native ARM64 Go qualification are separate results.
+
+
+Hosted qualification: [run 48880604864](https://github.com/Xin-Software/xin-agent/actions/runs/48880604864), code candidate `ad77281`, passed all qualification jobs: complete server driver; native Linux x64 and ARM64 Go race/JavaScript/package/installer jobs; packaged-server and packaged-client Chromium journeys. The release job was correctly skipped on `dev`. Native ARM64 .NET server execution was not performed. The subsequent report-only commit does not change the qualified code.
