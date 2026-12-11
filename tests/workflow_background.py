@@ -99,10 +99,22 @@ def exercise(state):
                 if stored:break
                 time.sleep(.03)
             else:raise AssertionError("No native completion receipt persisted")
-        with host(state,False,binary=BINARY) as api:
-            if not cancelled:answer(api,pending(api,rid,1)[0])
+        with host(state,False,binary=BINARY,args=() if cancelled else ("--pause-background-completion",)) as api:
+            if not cancelled:
+                for _ in range(200):
+                    if (state/"background-ready").exists():break
+                    time.sleep(.02)
+                else:raise AssertionError("Native completion did not reach the pre-commit barrier")
+                answer(api,pending(api,rid,1)[0])
+                # A distinct resume must not read/overwrite this still-uncommitted state.
+                time.sleep(.2)
+                (state/"background-release").touch()
             final=finish(api,rid,"cancelled" if cancelled else "completed")
-            if not cancelled:assert final["result"]=={"left":"unused","right":"unused"},final
+            if not cancelled:
+                assert final["result"]=={"left":"unused","right":"unused"},final
+                trace=api("execution/trace",runId=rid)
+                assert sum(e["type"]=="block.routed" and e.get("activityId")=="right" for e in trace)==1,trace
+                assert sum(e["type"]=="cancellation.requested" for e in trace)==1,trace
             starts=[e for e in api("execution/trace",runId=rid) if e["type"]=="activity.started" and e.get("activityId")=="left"]
             assert len(starts)==1,starts
     print("Background native faults and interrupted cancellation recovery passed")

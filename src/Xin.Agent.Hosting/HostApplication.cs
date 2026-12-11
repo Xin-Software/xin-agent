@@ -142,7 +142,11 @@ public static class HostApplication
         var elsa = builder.Services.CreateModule();
         elsa.Configure<Elsa.Common.Features.MediatorFeature>();
         elsa.Configure<Elsa.Workflows.Features.FlowchartFeature>();
-        elsa.Configure<Elsa.Workflows.Runtime.Features.DefaultWorkflowRuntimeFeature>();
+        // Native instance locks serialize dispatcher and background-bookmark resumes before
+        // either loads state. The local client alone permits competing checkpoint writes.
+        elsa.Configure<Elsa.Workflows.Runtime.Distributed.Features.DistributedRuntimeFeature>();
+        builder.Services.Configure<Elsa.Common.DistributedHosting.DistributedLockingOptions>(options =>
+            options.AllowLocalLockProviderInDistributedRuntime = true); // Xin remains a single-host SQLite server.
         elsa.UseWorkflows(w => w.WithDefaultWorkflowExecutionPipeline().WithDefaultActivityExecutionPipeline());
         elsa.AddActivity<Elsa.Workflows.Activities.Workflow>();
         elsa.AddActivity<Elsa.Workflows.Activities.Sequence>();

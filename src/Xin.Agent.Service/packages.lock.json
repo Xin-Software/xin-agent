@@ -214,6 +214,27 @@
           "FluentMigrator": "7.2.0"
         }
       },
+      "Elsa.Resilience": {
+        "type": "Transitive",
+        "resolved": "3.11.0",
+        "contentHash": "hgTwjfGhQbqNkQPdmfcA7fEBKWhPxUjBWNMcC1ouLPhR6fpjAstxZVemZtJz3ZkOwvu9EZ1uvLW6ygSzK7gQ3w==",
+        "dependencies": {
+          "Elsa.Api.Common": "3.11.0",
+          "Elsa.Resilience.Core": "3.11.0",
+          "Elsa.Workflows.Runtime": "3.11.0",
+          "Polly": "8.6.6"
+        }
+      },
+      "Elsa.Resilience.Core": {
+        "type": "Transitive",
+        "resolved": "3.11.0",
+        "contentHash": "iMZj+yh+APXDYPIogw/bpftk3NoEY6mcIqrN5GGPuhoASrhKrJU0jmstlIexdhQcc75ORy8GSRQiWSwOPo54KA==",
+        "dependencies": {
+          "Elsa.Workflows.Core": "3.11.0",
+          "Polly": "8.6.6",
+          "Polly.Extensions": "8.6.6"
+        }
+      },
       "Elsa.Tenants": {
         "type": "Transitive",
         "resolved": "3.11.0",
@@ -262,6 +283,18 @@
           "Elsa.Workflows.Management": "3.11.0",
           "Open.Linq.AsyncExtensions": "1.2.0",
           "ThrottleDebounce": "2.0.2"
+        }
+      },
+      "Elsa.Workflows.Runtime.Distributed": {
+        "type": "Transitive",
+        "resolved": "3.11.0",
+        "contentHash": "dS4Orqkt1SQlJQTAlA9kKcEAL0eep7XhWZKhyXPeYcB8xVmp/Cx1PAzu7wwi+lj7oFPTXX+2UcFlKb5Rc0/Ckg==",
+        "dependencies": {
+          "DistributedLock.FileSystem": "1.0.3",
+          "Elsa.Resilience": "3.11.0",
+          "Elsa.Workflows.Runtime": "3.11.0",
+          "Open.Linq.AsyncExtensions": "1.2.0",
+          "Polly": "8.6.6"
         }
       },
       "FastEndpoints": {
@@ -670,6 +703,27 @@
           "OpenTelemetry": "1.21.0"
         }
       },
+      "Polly": {
+        "type": "Transitive",
+        "resolved": "8.6.6",
+        "contentHash": "czKHYJ6uGowPijuZt4kgF4njfGvWxVZ8mKBcrZ9iEtwDe9HKdF0ug6p6TwUG8EHuuufgbDU//rSBFebt5/0Fyw==",
+        "dependencies": {
+          "Polly.Core": "8.6.6"
+        }
+      },
+      "Polly.Core": {
+        "type": "Transitive",
+        "resolved": "8.6.6",
+        "contentHash": "lCBL9mmhF9TZxHG3beVRkyjlLohkIC464xIAq7J7Y59C+z42hmsdUaeCKl2SIAYertOUU5TeBXyQDLDQGIKePQ=="
+      },
+      "Polly.Extensions": {
+        "type": "Transitive",
+        "resolved": "8.6.6",
+        "contentHash": "hUhiTVtJud5PhVmt6bnns164wn5BPLzdzXIu09aZOHf/1NiHYgL+wzpQpvj00Fhcp0OYnFaVMcolMYQjxtVKrg==",
+        "dependencies": {
+          "Polly.Core": "8.6.6"
+        }
+      },
       "Scrutor": {
         "type": "Transitive",
         "resolved": "7.0.0",
@@ -797,6 +851,7 @@
         "type": "Project",
         "dependencies": {
           "Elsa.Persistence.Dapper": "[3.11.0, )",
+          "Elsa.Workflows.Runtime.Distributed": "[3.11.0, )",
           "FluentMigrator.Runner.SQLite": "[8.0.1, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",

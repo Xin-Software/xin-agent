@@ -4,8 +4,11 @@
     "kernel": "7.3.6-300.fc45.x86_64",
     "sdk": "11.0.101",
     "configuration": "Release",
-    "tieredCompilation": false,
-    "cpu": "Intel(R) Core(TM) i5-8400 CPU @ 2.80GHz"
+    "cpu": "Intel(R) Core(TM) i5-8400 CPU @ 2.80GHz",
+    "checkpointTieredCompilation": false,
+    "hostTieredCompilation": "default",
+    "candidateHostRuntime": "Elsa 3.11 native instance locking; file locks; single host",
+    "benchmarkIsolation": "Checkpoint test filtered alone; no concurrent qualification workload during final candidate samples"
   },
   "baselineCheckpoint": [
     {
@@ -1151,59 +1154,59 @@
       "checkpointBytes": 2852,
       "samples": [
         {
-          "msPerOperation": 0.0007900000000000001,
+          "msPerOperation": 0.00097,
           "allocatedBytesPerOperation": 22,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45890424,
-          "rssBytes": 221626368
+          "heapBytes": 2699200,
+          "rssBytes": 119422976
         },
         {
-          "msPerOperation": 0.00109,
+          "msPerOperation": 0.0010999999999999998,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45572856,
-          "rssBytes": 217673728
+          "heapBytes": 2699768,
+          "rssBytes": 115466240
         },
         {
-          "msPerOperation": 0.00097,
+          "msPerOperation": 0.00073,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45576432,
-          "rssBytes": 212066304
+          "heapBytes": 2699864,
+          "rssBytes": 113598464
         },
         {
-          "msPerOperation": 0.00101,
+          "msPerOperation": 0.0006000000000000001,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45571904,
-          "rssBytes": 210690048
+          "heapBytes": 2699960,
+          "rssBytes": 113639424
         },
         {
-          "msPerOperation": 0.0009400000000000001,
+          "msPerOperation": 0.0006100000000000001,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45566904,
-          "rssBytes": 190341120
+          "heapBytes": 2700056,
+          "rssBytes": 113684480
         }
       ]
     },
@@ -1214,59 +1217,59 @@
       "checkpointBytes": 2852,
       "samples": [
         {
-          "msPerOperation": 0.030180000000000002,
+          "msPerOperation": 0.0256,
           "allocatedBytesPerOperation": 7480,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45701168,
-          "rssBytes": 190644224
+          "heapBytes": 2781128,
+          "rssBytes": 113852416
         },
         {
-          "msPerOperation": 0.029809999999999996,
+          "msPerOperation": 0.025729999999999996,
           "allocatedBytesPerOperation": 7480,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45688792,
-          "rssBytes": 190889984
+          "heapBytes": 2781280,
+          "rssBytes": 113979392
         },
         {
-          "msPerOperation": 0.029110000000000004,
+          "msPerOperation": 0.02486,
           "allocatedBytesPerOperation": 7480,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45715744,
-          "rssBytes": 191176704
+          "heapBytes": 2781376,
+          "rssBytes": 114106368
         },
         {
-          "msPerOperation": 0.02898,
+          "msPerOperation": 0.02412,
           "allocatedBytesPerOperation": 7480,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45759632,
-          "rssBytes": 191463424
+          "heapBytes": 2788960,
+          "rssBytes": 114233344
         },
         {
-          "msPerOperation": 0.029709999999999997,
+          "msPerOperation": 0.02367,
           "allocatedBytesPerOperation": 7480,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45745816,
-          "rssBytes": 191844352
+          "heapBytes": 2789056,
+          "rssBytes": 114360320
         }
       ]
     },
@@ -1277,59 +1280,59 @@
       "checkpointBytes": 2852,
       "samples": [
         {
-          "msPerOperation": 0.11209,
+          "msPerOperation": 0.09712,
           "allocatedBytesPerOperation": 23088,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45999680,
-          "rssBytes": 192491520
+          "heapBytes": 2949088,
+          "rssBytes": 114626560
         },
         {
           "msPerOperation": 0.1052,
-          "allocatedBytesPerOperation": 23144,
-          "collections": [
-            0,
-            0,
-            0
-          ],
-          "heapBytes": 45957368,
-          "rssBytes": 192868352
-        },
-        {
-          "msPerOperation": 0.11291999999999999,
-          "allocatedBytesPerOperation": 23116,
-          "collections": [
-            0,
-            0,
-            0
-          ],
-          "heapBytes": 45979360,
-          "rssBytes": 193359872
-        },
-        {
-          "msPerOperation": 0.09758,
           "allocatedBytesPerOperation": 23088,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45994360,
-          "rssBytes": 193536000
+          "heapBytes": 2949176,
+          "rssBytes": 114868224
         },
         {
-          "msPerOperation": 0.10799,
+          "msPerOperation": 0.10593999999999999,
           "allocatedBytesPerOperation": 23088,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 45986840,
-          "rssBytes": 193400832
+          "heapBytes": 2957496,
+          "rssBytes": 115109888
+        },
+        {
+          "msPerOperation": 0.10296000000000001,
+          "allocatedBytesPerOperation": 23088,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 2949368,
+          "rssBytes": 115331072
+        },
+        {
+          "msPerOperation": 0.08829000000000001,
+          "allocatedBytesPerOperation": 23088,
+          "collections": [
+            0,
+            0,
+            0
+          ],
+          "heapBytes": 2954424,
+          "rssBytes": 115367936
         }
       ]
     },
@@ -1340,59 +1343,59 @@
       "checkpointBytes": 132900,
       "samples": [
         {
-          "msPerOperation": 0.00108,
+          "msPerOperation": 0.00065,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46397576,
-          "rssBytes": 191557632
+          "heapBytes": 3485560,
+          "rssBytes": 118038528
         },
         {
-          "msPerOperation": 0.00099,
+          "msPerOperation": 0.0005499999999999999,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46392912,
-          "rssBytes": 191488000
+          "heapBytes": 3485712,
+          "rssBytes": 118038528
         },
         {
-          "msPerOperation": 0.0009400000000000001,
+          "msPerOperation": 0.00054,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46402056,
-          "rssBytes": 191668224
+          "heapBytes": 3485808,
+          "rssBytes": 118038528
         },
         {
-          "msPerOperation": 0.00099,
+          "msPerOperation": 0.0005499999999999999,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46385576,
-          "rssBytes": 191807488
+          "heapBytes": 3485904,
+          "rssBytes": 118038528
         },
         {
-          "msPerOperation": 0.0009299999999999999,
+          "msPerOperation": 0.00054,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46382832,
-          "rssBytes": 191979520
+          "heapBytes": 3486000,
+          "rssBytes": 118042624
         }
       ]
     },
@@ -1403,59 +1406,59 @@
       "checkpointBytes": 132900,
       "samples": [
         {
-          "msPerOperation": 0.08260999999999999,
+          "msPerOperation": 0.08549,
           "allocatedBytesPerOperation": 251320,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49150320,
-          "rssBytes": 193069056
+          "heapBytes": 5988136,
+          "rssBytes": 118874112
         },
         {
-          "msPerOperation": 0.05817,
+          "msPerOperation": 0.05084999999999999,
           "allocatedBytesPerOperation": 251320,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49038216,
-          "rssBytes": 193368064
+          "heapBytes": 5988288,
+          "rssBytes": 118874112
         },
         {
-          "msPerOperation": 0.08244,
+          "msPerOperation": 0.08993,
           "allocatedBytesPerOperation": 251320,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49072096,
-          "rssBytes": 193744896
+          "heapBytes": 5988384,
+          "rssBytes": 118874112
         },
         {
-          "msPerOperation": 0.06357,
+          "msPerOperation": 0.0489,
           "allocatedBytesPerOperation": 251320,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 48962280,
-          "rssBytes": 194052096
+          "heapBytes": 5988480,
+          "rssBytes": 118992896
         },
         {
-          "msPerOperation": 0.08199,
+          "msPerOperation": 0.08832,
           "allocatedBytesPerOperation": 251320,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49086336,
-          "rssBytes": 194408448
+          "heapBytes": 5988576,
+          "rssBytes": 118992896
         }
       ]
     },
@@ -1466,59 +1469,59 @@
       "checkpointBytes": 132900,
       "samples": [
         {
-          "msPerOperation": 0.22025999999999998,
+          "msPerOperation": 0.20292,
           "allocatedBytesPerOperation": 145008,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 48791312,
-          "rssBytes": 193396736
+          "heapBytes": 5593384,
+          "rssBytes": 119824384
         },
         {
-          "msPerOperation": 0.23450000000000001,
+          "msPerOperation": 0.21267,
           "allocatedBytesPerOperation": 145008,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 48724056,
-          "rssBytes": 194383872
+          "heapBytes": 5596448,
+          "rssBytes": 121151488
         },
         {
-          "msPerOperation": 0.14516,
+          "msPerOperation": 0.13499,
           "allocatedBytesPerOperation": 145008,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 48678328,
-          "rssBytes": 194531328
+          "heapBytes": 5593664,
+          "rssBytes": 121171968
         },
         {
-          "msPerOperation": 0.24085,
+          "msPerOperation": 0.13174,
           "allocatedBytesPerOperation": 145008,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 48822328,
-          "rssBytes": 194461696
+          "heapBytes": 5593760,
+          "rssBytes": 121171968
         },
         {
-          "msPerOperation": 0.25583,
+          "msPerOperation": 0.13005,
           "allocatedBytesPerOperation": 145008,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49106064,
-          "rssBytes": 196866048
+          "heapBytes": 5593856,
+          "rssBytes": 121171968
         }
       ]
     },
@@ -1529,59 +1532,59 @@
       "checkpointBytes": 22620,
       "samples": [
         {
-          "msPerOperation": 0.0009299999999999999,
+          "msPerOperation": 0.00065,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46732392,
-          "rssBytes": 199634944
+          "heapBytes": 3840944,
+          "rssBytes": 124616704
         },
         {
-          "msPerOperation": 0.0009299999999999999,
+          "msPerOperation": 0.00067,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46744512,
-          "rssBytes": 195575808
+          "heapBytes": 3841096,
+          "rssBytes": 120713216
         },
         {
-          "msPerOperation": 0.00095,
+          "msPerOperation": 0.00076,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46778552,
-          "rssBytes": 193781760
+          "heapBytes": 3841192,
+          "rssBytes": 120713216
         },
         {
-          "msPerOperation": 0.00099,
+          "msPerOperation": 0.00115,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46795088,
-          "rssBytes": 192040960
+          "heapBytes": 3841288,
+          "rssBytes": 119382016
         },
         {
-          "msPerOperation": 0.00095,
+          "msPerOperation": 0.00065,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 46792600,
-          "rssBytes": 192172032
+          "heapBytes": 3841384,
+          "rssBytes": 118755328
         }
       ]
     },
@@ -1592,59 +1595,59 @@
       "checkpointBytes": 22620,
       "samples": [
         {
-          "msPerOperation": 0.17237,
+          "msPerOperation": 0.13893,
           "allocatedBytesPerOperation": 53400,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 47589608,
-          "rssBytes": 192806912
+          "heapBytes": 4382504,
+          "rssBytes": 119193600
         },
         {
-          "msPerOperation": 0.17215,
+          "msPerOperation": 0.13186,
           "allocatedBytesPerOperation": 53400,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 47531600,
-          "rssBytes": 193675264
+          "heapBytes": 4383208,
+          "rssBytes": 119521280
         },
         {
-          "msPerOperation": 0.18561,
+          "msPerOperation": 0.13127,
           "allocatedBytesPerOperation": 53400,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 47602688,
-          "rssBytes": 194646016
+          "heapBytes": 4382416,
+          "rssBytes": 119824384
         },
         {
-          "msPerOperation": 0.16819,
+          "msPerOperation": 0.11545000000000001,
           "allocatedBytesPerOperation": 53400,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 47524560,
-          "rssBytes": 195497984
+          "heapBytes": 4383400,
+          "rssBytes": 119848960
         },
         {
-          "msPerOperation": 0.15642,
+          "msPerOperation": 0.11499,
           "allocatedBytesPerOperation": 53400,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 47460816,
-          "rssBytes": 196190208
+          "heapBytes": 4383496,
+          "rssBytes": 119848960
         }
       ]
     },
@@ -1655,59 +1658,59 @@
       "checkpointBytes": 22620,
       "samples": [
         {
-          "msPerOperation": 0.78736,
+          "msPerOperation": 0.74617,
           "allocatedBytesPerOperation": 186640,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49421608,
-          "rssBytes": 195219456
+          "heapBytes": 5786432,
+          "rssBytes": 119013376
         },
         {
-          "msPerOperation": 0.8175399999999999,
+          "msPerOperation": 0.6695,
           "allocatedBytesPerOperation": 186640,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49878392,
-          "rssBytes": 198242304
+          "heapBytes": 5781592,
+          "rssBytes": 119074816
         },
         {
-          "msPerOperation": 0.67774,
-          "allocatedBytesPerOperation": 186677,
+          "msPerOperation": 0.67604,
+          "allocatedBytesPerOperation": 186640,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49365864,
-          "rssBytes": 198451200
+          "heapBytes": 5781688,
+          "rssBytes": 119078912
         },
         {
-          "msPerOperation": 0.79579,
-          "allocatedBytesPerOperation": 186836,
+          "msPerOperation": 0.6626299999999999,
+          "allocatedBytesPerOperation": 186640,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49758968,
-          "rssBytes": 198537216
+          "heapBytes": 5781784,
+          "rssBytes": 119078912
         },
         {
-          "msPerOperation": 0.69244,
-          "allocatedBytesPerOperation": 186789,
+          "msPerOperation": 0.6677,
+          "allocatedBytesPerOperation": 186640,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 49063912,
-          "rssBytes": 197976064
+          "heapBytes": 5781880,
+          "rssBytes": 119078912
         }
       ]
     },
@@ -1718,59 +1721,59 @@
       "checkpointBytes": 1063004,
       "samples": [
         {
-          "msPerOperation": 0.00095,
+          "msPerOperation": 0.00059,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 52702640,
-          "rssBytes": 244686848
+          "heapBytes": 9093880,
+          "rssBytes": 142819328
         },
         {
-          "msPerOperation": 0.00099,
+          "msPerOperation": 0.0006100000000000001,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 52695000,
-          "rssBytes": 241311744
+          "heapBytes": 9089840,
+          "rssBytes": 142835712
         },
         {
-          "msPerOperation": 0.00104,
+          "msPerOperation": 0.00052,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 52702216,
-          "rssBytes": 241504256
+          "heapBytes": 9089936,
+          "rssBytes": 140730368
         },
         {
-          "msPerOperation": 0.00108,
+          "msPerOperation": 0.00064,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 52704072,
-          "rssBytes": 241704960
+          "heapBytes": 9090032,
+          "rssBytes": 140779520
         },
         {
-          "msPerOperation": 0.00103,
+          "msPerOperation": 0.00057,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 52702912,
-          "rssBytes": 209395712
+          "heapBytes": 9090128,
+          "rssBytes": 140832768
         }
       ]
     },
@@ -1781,59 +1784,59 @@
       "checkpointBytes": 1063004,
       "samples": [
         {
-          "msPerOperation": 1.32037,
+          "msPerOperation": 0.9992699999999999,
           "allocatedBytesPerOperation": 2117912,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 74643728,
-          "rssBytes": 229638144
+          "heapBytes": 30265328,
+          "rssBytes": 145776640
         },
         {
-          "msPerOperation": 0.60605,
+          "msPerOperation": 0.4373,
           "allocatedBytesPerOperation": 2117912,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 74812392,
-          "rssBytes": 230670336
+          "heapBytes": 30265480,
+          "rssBytes": 145907712
         },
         {
-          "msPerOperation": 1.28776,
+          "msPerOperation": 0.50564,
           "allocatedBytesPerOperation": 2117912,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 75524696,
-          "rssBytes": 230539264
+          "heapBytes": 30265576,
+          "rssBytes": 146038784
         },
         {
-          "msPerOperation": 0.63185,
+          "msPerOperation": 0.44889,
           "allocatedBytesPerOperation": 2117912,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 74536720,
-          "rssBytes": 223928320
+          "heapBytes": 30265672,
+          "rssBytes": 146169856
         },
         {
-          "msPerOperation": 1.31426,
+          "msPerOperation": 0.5201,
           "allocatedBytesPerOperation": 2117912,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 75991032,
-          "rssBytes": 225746944
+          "heapBytes": 30273968,
+          "rssBytes": 146309120
         }
       ]
     },
@@ -1844,59 +1847,59 @@
       "checkpointBytes": 1063004,
       "samples": [
         {
-          "msPerOperation": 2.19266,
+          "msPerOperation": 1.5622,
           "allocatedBytesPerOperation": 1218896,
           "collections": [
             2,
             0,
             0
           ],
-          "heapBytes": 64380224,
-          "rssBytes": 235421696
+          "heapBytes": 17906400,
+          "rssBytes": 155082752
         },
         {
-          "msPerOperation": 1.8869900000000002,
+          "msPerOperation": 1.7631299999999999,
           "allocatedBytesPerOperation": 1218896,
           "collections": [
             2,
             0,
             0
           ],
-          "heapBytes": 63144120,
-          "rssBytes": 241618944
+          "heapBytes": 17820488,
+          "rssBytes": 155844608
         },
         {
-          "msPerOperation": 1.82412,
+          "msPerOperation": 1.2315,
           "allocatedBytesPerOperation": 1218896,
           "collections": [
             2,
             0,
             0
           ],
-          "heapBytes": 64403872,
-          "rssBytes": 243081216
+          "heapBytes": 17812136,
+          "rssBytes": 155856896
         },
         {
-          "msPerOperation": 1.6263200000000002,
+          "msPerOperation": 1.24508,
           "allocatedBytesPerOperation": 1218896,
           "collections": [
             2,
             0,
             0
           ],
-          "heapBytes": 63928816,
-          "rssBytes": 237199360
+          "heapBytes": 17812232,
+          "rssBytes": 155856896
         },
         {
-          "msPerOperation": 1.9388,
+          "msPerOperation": 1.22065,
           "allocatedBytesPerOperation": 1218896,
           "collections": [
             2,
             0,
             0
           ],
-          "heapBytes": 62605992,
-          "rssBytes": 238546944
+          "heapBytes": 17812328,
+          "rssBytes": 155856896
         }
       ]
     },
@@ -1907,59 +1910,59 @@
       "checkpointBytes": 90972,
       "samples": [
         {
-          "msPerOperation": 0.00099,
+          "msPerOperation": 0.00075,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 56619872,
-          "rssBytes": 219914240
+          "heapBytes": 11523416,
+          "rssBytes": 148242432
         },
         {
-          "msPerOperation": 0.00104,
+          "msPerOperation": 0.0006100000000000001,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 56617672,
-          "rssBytes": 215863296
+          "heapBytes": 11523568,
+          "rssBytes": 145850368
         },
         {
-          "msPerOperation": 0.0009400000000000001,
+          "msPerOperation": 0.0006799999999999999,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 56603936,
-          "rssBytes": 211939328
+          "heapBytes": 11523664,
+          "rssBytes": 141824000
         },
         {
-          "msPerOperation": 0.00112,
+          "msPerOperation": 0.0005499999999999999,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 56609760,
-          "rssBytes": 208871424
+          "heapBytes": 11519568,
+          "rssBytes": 139849728
         },
         {
-          "msPerOperation": 0.00102,
+          "msPerOperation": 0.00071,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 56617008,
-          "rssBytes": 208904192
+          "heapBytes": 11519664,
+          "rssBytes": 139890688
         }
       ]
     },
@@ -1970,59 +1973,59 @@
       "checkpointBytes": 90972,
       "samples": [
         {
-          "msPerOperation": 0.5231,
+          "msPerOperation": 0.46833,
           "allocatedBytesPerOperation": 211944,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 58866584,
-          "rssBytes": 205344768
+          "heapBytes": 13644648,
+          "rssBytes": 130936832
         },
         {
-          "msPerOperation": 0.53309,
+          "msPerOperation": 0.46226,
           "allocatedBytesPerOperation": 211944,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 58862976,
-          "rssBytes": 205864960
+          "heapBytes": 13647016,
+          "rssBytes": 131276800
         },
         {
-          "msPerOperation": 0.5485599999999999,
+          "msPerOperation": 0.46607000000000004,
           "allocatedBytesPerOperation": 211944,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 58982368,
-          "rssBytes": 206610432
+          "heapBytes": 13644976,
+          "rssBytes": 131629056
         },
         {
-          "msPerOperation": 0.54677,
+          "msPerOperation": 0.45929000000000003,
           "allocatedBytesPerOperation": 211944,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 59700240,
-          "rssBytes": 208543744
+          "heapBytes": 13644768,
+          "rssBytes": 131837952
         },
         {
-          "msPerOperation": 0.54836,
+          "msPerOperation": 0.46525,
           "allocatedBytesPerOperation": 211944,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 59381488,
-          "rssBytes": 209719296
+          "heapBytes": 13650200,
+          "rssBytes": 132132864
         }
       ]
     },
@@ -2033,59 +2036,59 @@
       "checkpointBytes": 90972,
       "samples": [
         {
-          "msPerOperation": 3.35457,
-          "allocatedBytesPerOperation": 760140,
-          "collections": [
-            1,
-            0,
-            0
-          ],
-          "heapBytes": 60496160,
-          "rssBytes": 216072192
-        },
-        {
-          "msPerOperation": 3.5024299999999995,
-          "allocatedBytesPerOperation": 760410,
-          "collections": [
-            2,
-            0,
-            0
-          ],
-          "heapBytes": 58314168,
-          "rssBytes": 216776704
-        },
-        {
-          "msPerOperation": 3.1307300000000002,
-          "allocatedBytesPerOperation": 760196,
-          "collections": [
-            1,
-            0,
-            0
-          ],
-          "heapBytes": 60759568,
-          "rssBytes": 218578944
-        },
-        {
-          "msPerOperation": 3.2204900000000003,
-          "allocatedBytesPerOperation": 760634,
-          "collections": [
-            2,
-            0,
-            0
-          ],
-          "heapBytes": 55770800,
-          "rssBytes": 217288704
-        },
-        {
-          "msPerOperation": 3.1999500000000003,
+          "msPerOperation": 2.99345,
           "allocatedBytesPerOperation": 760112,
           "collections": [
             1,
             0,
             0
           ],
-          "heapBytes": 56493048,
-          "rssBytes": 218865664
+          "heapBytes": 14537288,
+          "rssBytes": 137707520
+        },
+        {
+          "msPerOperation": 2.77409,
+          "allocatedBytesPerOperation": 760112,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 13938648,
+          "rssBytes": 138203136
+        },
+        {
+          "msPerOperation": 2.74625,
+          "allocatedBytesPerOperation": 760112,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 14037144,
+          "rssBytes": 135933952
+        },
+        {
+          "msPerOperation": 2.72114,
+          "allocatedBytesPerOperation": 760112,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 14008928,
+          "rssBytes": 135933952
+        },
+        {
+          "msPerOperation": 2.7402100000000003,
+          "allocatedBytesPerOperation": 760112,
+          "collections": [
+            1,
+            0,
+            0
+          ],
+          "heapBytes": 14016528,
+          "rssBytes": 135933952
         }
       ]
     },
@@ -2096,59 +2099,59 @@
       "checkpointBytes": 4252508,
       "samples": [
         {
-          "msPerOperation": 0.00107,
+          "msPerOperation": 0.00069,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 67295928,
-          "rssBytes": 250880000
+          "heapBytes": 28257256,
+          "rssBytes": 184160256
         },
         {
-          "msPerOperation": 0.00097,
+          "msPerOperation": 0.00065,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 67296080,
-          "rssBytes": 250880000
+          "heapBytes": 28257408,
+          "rssBytes": 180469760
         },
         {
-          "msPerOperation": 0.00088,
+          "msPerOperation": 0.00074,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 67296176,
-          "rssBytes": 246861824
+          "heapBytes": 28257504,
+          "rssBytes": 180523008
         },
         {
-          "msPerOperation": 0.001,
+          "msPerOperation": 0.00073,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 67296272,
-          "rssBytes": 242864128
+          "heapBytes": 28257600,
+          "rssBytes": 180576256
         },
         {
-          "msPerOperation": 0.00092,
+          "msPerOperation": 0.00073,
           "allocatedBytesPerOperation": 16,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 67296368,
-          "rssBytes": 242024448
+          "heapBytes": 28257696,
+          "rssBytes": 180629504
         }
       ]
     },
@@ -2159,59 +2162,59 @@
       "checkpointBytes": 4252508,
       "samples": [
         {
-          "msPerOperation": 5.2341299999999995,
+          "msPerOperation": 4.63202,
           "allocatedBytesPerOperation": 8518760,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 152471256,
-          "rssBytes": 301486080
+          "heapBytes": 113442680,
+          "rssBytes": 231927808
         },
         {
-          "msPerOperation": 4.93228,
+          "msPerOperation": 3.98735,
           "allocatedBytesPerOperation": 8518760,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 152482472,
-          "rssBytes": 318828544
+          "heapBytes": 113439848,
+          "rssBytes": 249180160
         },
         {
-          "msPerOperation": 4.89713,
+          "msPerOperation": 3.99074,
           "allocatedBytesPerOperation": 8518760,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 152482520,
-          "rssBytes": 319188992
+          "heapBytes": 113442480,
+          "rssBytes": 249372672
         },
         {
-          "msPerOperation": 4.94747,
+          "msPerOperation": 3.94161,
           "allocatedBytesPerOperation": 8518760,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 152474520,
-          "rssBytes": 319541248
+          "heapBytes": 113440040,
+          "rssBytes": 249401344
         },
         {
-          "msPerOperation": 4.918229999999999,
+          "msPerOperation": 3.91463,
           "allocatedBytesPerOperation": 8518760,
           "collections": [
             0,
             0,
             0
           ],
-          "heapBytes": 152482760,
-          "rssBytes": 319909888
+          "heapBytes": 113440136,
+          "rssBytes": 249401344
         }
       ]
     },
@@ -2222,59 +2225,59 @@
       "checkpointBytes": 4252508,
       "samples": [
         {
-          "msPerOperation": 6.04739,
+          "msPerOperation": 5.97919,
           "allocatedBytesPerOperation": 4913520,
           "collections": [
             7,
             5,
             0
           ],
-          "heapBytes": 97965688,
-          "rssBytes": 283471872
+          "heapBytes": 58939616,
+          "rssBytes": 237715456
         },
         {
-          "msPerOperation": 5.80884,
+          "msPerOperation": 5.5245,
           "allocatedBytesPerOperation": 4913520,
           "collections": [
             7,
             5,
             0
           ],
-          "heapBytes": 97957928,
-          "rssBytes": 277467136
+          "heapBytes": 58941616,
+          "rssBytes": 232222720
         },
         {
-          "msPerOperation": 5.45016,
+          "msPerOperation": 5.19205,
           "allocatedBytesPerOperation": 4913520,
           "collections": [
             7,
             5,
             0
           ],
-          "heapBytes": 97958192,
-          "rssBytes": 279576576
+          "heapBytes": 58939864,
+          "rssBytes": 233218048
         },
         {
-          "msPerOperation": 5.33861,
+          "msPerOperation": 5.34875,
           "allocatedBytesPerOperation": 4913520,
           "collections": [
             7,
             5,
             0
           ],
-          "heapBytes": 97958368,
-          "rssBytes": 252006400
+          "heapBytes": 58942848,
+          "rssBytes": 208818176
         },
         {
-          "msPerOperation": 5.69775,
+          "msPerOperation": 5.23477,
           "allocatedBytesPerOperation": 4913520,
           "collections": [
             7,
             5,
             0
           ],
-          "heapBytes": 97968168,
-          "rssBytes": 254869504
+          "heapBytes": 58940024,
+          "rssBytes": 209846272
         }
       ]
     }
@@ -2285,24 +2288,24 @@
       "persistedBytes": 1069273,
       "samples": [
         {
-          "ms": 7.705215,
-          "allocatedBytes": 2407148
+          "ms": 7.28278,
+          "allocatedBytes": 2401894
         },
         {
-          "ms": 7.14751,
-          "allocatedBytes": 2404461
+          "ms": 6.8963149999999995,
+          "allocatedBytes": 2404470
         },
         {
-          "ms": 7.22007,
-          "allocatedBytes": 2401836
+          "ms": 7.077344999999999,
+          "allocatedBytes": 2404470
         },
         {
-          "ms": 7.332299999999999,
-          "allocatedBytes": 2404308
+          "ms": 7.1008,
+          "allocatedBytes": 2404466
         },
         {
-          "ms": 7.5275549999999996,
-          "allocatedBytes": 2404219
+          "ms": 6.929080000000001,
+          "allocatedBytes": 2404470
         }
       ]
     },
@@ -2311,24 +2314,24 @@
       "persistedBytes": 1058991,
       "samples": [
         {
-          "ms": 2.836475,
-          "allocatedBytes": 2356759
+          "ms": 2.688185,
+          "allocatedBytes": 2356742
         },
         {
-          "ms": 2.908435,
-          "allocatedBytes": 2358794
+          "ms": 2.50556,
+          "allocatedBytes": 2356746
         },
         {
-          "ms": 3.0905750000000003,
-          "allocatedBytes": 2358785
+          "ms": 2.55382,
+          "allocatedBytes": 2357704
         },
         {
-          "ms": 3.2030749999999997,
-          "allocatedBytes": 2361170
+          "ms": 2.763815,
+          "allocatedBytes": 2357704
         },
         {
-          "ms": 3.10153,
-          "allocatedBytes": 2358080
+          "ms": 2.769755,
+          "allocatedBytes": 2357734
         }
       ]
     }
@@ -2871,57 +2874,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 420.97530100727454,
-          "traceSpanMs": 384.872,
-          "workflowStateBytes": 3688,
+          "wallMs": 420.7995390170254,
+          "traceSpanMs": 412.403,
+          "workflowStateBytes": 3689,
           "checkpointBytes": 1502,
           "databaseBytes": 2172800,
           "memory": [
             {
-              "VmRSS": "143000 kB",
-              "VmHWM": "143000 kB"
+              "VmRSS": "145680 kB",
+              "VmHWM": "145680 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.1478310469538,
-          "traceSpanMs": 98.344,
+          "wallMs": 103.26520603848621,
+          "traceSpanMs": 101.424,
           "workflowStateBytes": 3689,
           "checkpointBytes": 1502,
           "databaseBytes": 3177768,
           "memory": [
             {
-              "VmRSS": "142204 kB",
-              "VmHWM": "142492 kB"
+              "VmRSS": "145024 kB",
+              "VmHWM": "145100 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 102.86499402718619,
-          "traceSpanMs": 93.56299999999999,
-          "workflowStateBytes": 3689,
+          "wallMs": 103.05049899034202,
+          "traceSpanMs": 96.327,
+          "workflowStateBytes": 3688,
           "checkpointBytes": 1502,
           "databaseBytes": 4215624,
           "memory": [
             {
-              "VmRSS": "142396 kB",
-              "VmHWM": "142492 kB"
+              "VmRSS": "145336 kB",
+              "VmHWM": "145336 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.32436196040362,
-          "traceSpanMs": 98.137,
+          "wallMs": 103.12538401922211,
+          "traceSpanMs": 74.66499999999999,
           "workflowStateBytes": 3689,
           "checkpointBytes": 1502,
           "databaseBytes": 5209568,
           "memory": [
             {
-              "VmRSS": "145376 kB",
-              "VmHWM": "145376 kB"
+              "VmRSS": "145692 kB",
+              "VmHWM": "145692 kB"
             }
           ]
         }
@@ -2934,57 +2937,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 421.115965989884,
-          "traceSpanMs": 388.309,
-          "workflowStateBytes": 48041,
+          "wallMs": 471.0961180389859,
+          "traceSpanMs": 420.684,
+          "workflowStateBytes": 48040,
           "checkpointBytes": 41822,
           "databaseBytes": 2432096,
           "memory": [
             {
-              "VmRSS": "143268 kB",
-              "VmHWM": "143268 kB"
+              "VmRSS": "145572 kB",
+              "VmHWM": "145572 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.90235105296597,
-          "traceSpanMs": 101.745,
-          "workflowStateBytes": 48041,
+          "wallMs": 154.76330200908706,
+          "traceSpanMs": 104.872,
+          "workflowStateBytes": 48040,
           "checkpointBytes": 41822,
           "databaseBytes": 3692240,
           "memory": [
             {
-              "VmRSS": "143292 kB",
-              "VmHWM": "143292 kB"
+              "VmRSS": "145116 kB",
+              "VmHWM": "145116 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.80591597640887,
-          "traceSpanMs": 98.22200000000001,
-          "workflowStateBytes": 48039,
+          "wallMs": 154.6821240335703,
+          "traceSpanMs": 106.32600000000001,
+          "workflowStateBytes": 48041,
           "checkpointBytes": 41822,
           "databaseBytes": 5574184,
           "memory": [
             {
-              "VmRSS": "143876 kB",
-              "VmHWM": "143876 kB"
+              "VmRSS": "148212 kB",
+              "VmHWM": "148212 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 104.07944495091215,
-          "traceSpanMs": 75.84100000000001,
-          "workflowStateBytes": 48039,
+          "wallMs": 103.81403099745512,
+          "traceSpanMs": 78.638,
+          "workflowStateBytes": 48041,
           "checkpointBytes": 41822,
           "databaseBytes": 5668392,
           "memory": [
             {
-              "VmRSS": "146820 kB",
-              "VmHWM": "146820 kB"
+              "VmRSS": "149112 kB",
+              "VmHWM": "149112 kB"
             }
           ]
         }
@@ -3021,57 +3024,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 382.2132719797082,
-          "traceSpanMs": 361.41,
-          "workflowStateBytes": 2579,
+          "wallMs": 419.4222000078298,
+          "traceSpanMs": 391.18199999999996,
+          "workflowStateBytes": 2580,
           "checkpointBytes": 783,
           "databaseBytes": 1810432,
           "memory": [
             {
-              "VmRSS": "142892 kB",
-              "VmHWM": "142892 kB"
+              "VmRSS": "145152 kB",
+              "VmHWM": "145152 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.19548798725009,
-          "traceSpanMs": 62.142999999999994,
-          "workflowStateBytes": 2577,
+          "wallMs": 103.09392696944997,
+          "traceSpanMs": 63.41,
+          "workflowStateBytes": 2580,
           "checkpointBytes": 783,
           "databaseBytes": 2481848,
           "memory": [
             {
-              "VmRSS": "143272 kB",
-              "VmHWM": "143272 kB"
+              "VmRSS": "145472 kB",
+              "VmHWM": "145472 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 102.81844699056819,
-          "traceSpanMs": 66.58200000000001,
-          "workflowStateBytes": 2578,
+          "wallMs": 103.10941800707951,
+          "traceSpanMs": 74.423,
+          "workflowStateBytes": 2580,
           "checkpointBytes": 783,
           "databaseBytes": 3157408,
           "memory": [
             {
-              "VmRSS": "140796 kB",
-              "VmHWM": "142700 kB"
+              "VmRSS": "143028 kB",
+              "VmHWM": "144808 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.03514398401603,
-          "traceSpanMs": 57.471000000000004,
+          "wallMs": 103.06457499973476,
+          "traceSpanMs": 56.300000000000004,
           "workflowStateBytes": 2580,
           "checkpointBytes": 783,
           "databaseBytes": 3853448,
           "memory": [
             {
-              "VmRSS": "141852 kB",
-              "VmHWM": "142700 kB"
+              "VmRSS": "144120 kB",
+              "VmHWM": "144808 kB"
             }
           ]
         }
@@ -3084,57 +3087,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 378.0548340291716,
-          "traceSpanMs": 359.065,
-          "workflowStateBytes": 22739,
+          "wallMs": 421.73544701654464,
+          "traceSpanMs": 392.78200000000004,
+          "workflowStateBytes": 22740,
           "checkpointBytes": 16911,
           "databaseBytes": 1929792,
           "memory": [
             {
-              "VmRSS": "142808 kB",
-              "VmHWM": "142808 kB"
+              "VmRSS": "145388 kB",
+              "VmHWM": "145388 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 104.21663499437273,
-          "traceSpanMs": 63.003,
-          "workflowStateBytes": 22740,
+          "wallMs": 104.12225499749184,
+          "traceSpanMs": 67.538,
+          "workflowStateBytes": 22738,
           "checkpointBytes": 16911,
           "databaseBytes": 2728808,
           "memory": [
             {
-              "VmRSS": "143520 kB",
-              "VmHWM": "143520 kB"
+              "VmRSS": "147772 kB",
+              "VmHWM": "147772 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.93316601403058,
-          "traceSpanMs": 64.61699999999999,
-          "workflowStateBytes": 22740,
+          "wallMs": 103.92507503274828,
+          "traceSpanMs": 66.61,
+          "workflowStateBytes": 22739,
           "checkpointBytes": 16911,
           "databaseBytes": 3531968,
           "memory": [
             {
-              "VmRSS": "143976 kB",
-              "VmHWM": "143976 kB"
+              "VmRSS": "148260 kB",
+              "VmHWM": "148260 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.98873296799138,
-          "traceSpanMs": 63.859,
-          "workflowStateBytes": 22740,
+          "wallMs": 104.15948397712782,
+          "traceSpanMs": 66.361,
+          "workflowStateBytes": 22738,
           "checkpointBytes": 16911,
           "databaseBytes": 4355608,
           "memory": [
             {
-              "VmRSS": "141664 kB",
-              "VmHWM": "143320 kB"
+              "VmRSS": "146776 kB",
+              "VmHWM": "147576 kB"
             }
           ]
         }
@@ -3147,57 +3150,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 419.6687070070766,
-          "traceSpanMs": 372.165,
-          "workflowStateBytes": 3089,
+          "wallMs": 422.2786669852212,
+          "traceSpanMs": 399.082,
+          "workflowStateBytes": 3090,
           "checkpointBytes": 1093,
           "databaseBytes": 2041080,
           "memory": [
             {
-              "VmRSS": "143116 kB",
-              "VmHWM": "143116 kB"
+              "VmRSS": "144980 kB",
+              "VmHWM": "144980 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.24125899933279,
-          "traceSpanMs": 76.589,
-          "workflowStateBytes": 3089,
+          "wallMs": 103.75998198287562,
+          "traceSpanMs": 76.212,
+          "workflowStateBytes": 3090,
           "checkpointBytes": 1093,
           "databaseBytes": 2926640,
           "memory": [
             {
-              "VmRSS": "140580 kB",
-              "VmHWM": "142324 kB"
+              "VmRSS": "145380 kB",
+              "VmHWM": "145380 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.02502301055938,
-          "traceSpanMs": 88.927,
-          "workflowStateBytes": 3090,
+          "wallMs": 103.35802100598812,
+          "traceSpanMs": 88.53999999999999,
+          "workflowStateBytes": 3089,
           "checkpointBytes": 1093,
           "databaseBytes": 3820392,
           "memory": [
             {
-              "VmRSS": "142928 kB",
-              "VmHWM": "142928 kB"
+              "VmRSS": "143884 kB",
+              "VmHWM": "144748 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.29602798447013,
-          "traceSpanMs": 63.63,
+          "wallMs": 103.11407299013808,
+          "traceSpanMs": 68.14,
           "workflowStateBytes": 3090,
           "checkpointBytes": 1093,
-          "databaseBytes": 5144032,
+          "databaseBytes": 5148152,
           "memory": [
             {
-              "VmRSS": "143460 kB",
-              "VmHWM": "143460 kB"
+              "VmRSS": "144132 kB",
+              "VmHWM": "144748 kB"
             }
           ]
         }
@@ -3210,57 +3213,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 420.96323298756033,
-          "traceSpanMs": 382.213,
-          "workflowStateBytes": 31313,
+          "wallMs": 423.1970089604147,
+          "traceSpanMs": 409.048,
+          "workflowStateBytes": 31314,
           "checkpointBytes": 25285,
           "databaseBytes": 2201592,
           "memory": [
             {
-              "VmRSS": "145280 kB",
-              "VmHWM": "145280 kB"
+              "VmRSS": "145792 kB",
+              "VmHWM": "145792 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 104.0282030007802,
-          "traceSpanMs": 79.29799999999999,
-          "workflowStateBytes": 31314,
+          "wallMs": 103.85393898468465,
+          "traceSpanMs": 85.042,
+          "workflowStateBytes": 31312,
           "checkpointBytes": 25285,
           "databaseBytes": 3264144,
           "memory": [
             {
-              "VmRSS": "145828 kB",
-              "VmHWM": "145828 kB"
+              "VmRSS": "143616 kB",
+              "VmHWM": "145180 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.92256098566577,
-          "traceSpanMs": 79.687,
+          "wallMs": 103.89604297233745,
+          "traceSpanMs": 91.81,
           "workflowStateBytes": 31314,
           "checkpointBytes": 25285,
           "databaseBytes": 4330768,
           "memory": [
             {
-              "VmRSS": "146352 kB",
-              "VmHWM": "146352 kB"
+              "VmRSS": "145508 kB",
+              "VmHWM": "145508 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 106.0106449876912,
-          "traceSpanMs": 72.327,
-          "workflowStateBytes": 31314,
+          "wallMs": 103.818928997498,
+          "traceSpanMs": 67.304,
+          "workflowStateBytes": 31312,
           "checkpointBytes": 25285,
           "databaseBytes": 5459448,
           "memory": [
             {
-              "VmRSS": "144224 kB",
-              "VmHWM": "145628 kB"
+              "VmRSS": "145736 kB",
+              "VmHWM": "145736 kB"
             }
           ]
         }
@@ -3273,57 +3276,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 425.1862359815277,
-          "traceSpanMs": 413.07500000000005,
-          "workflowStateBytes": 4108,
+          "wallMs": 470.7724619656801,
+          "traceSpanMs": 424.39700000000005,
+          "workflowStateBytes": 4110,
           "checkpointBytes": 1713,
           "databaseBytes": 2465224,
           "memory": [
             {
-              "VmRSS": "145576 kB",
-              "VmHWM": "145576 kB"
+              "VmRSS": "145684 kB",
+              "VmHWM": "145684 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 154.11018498707563,
-          "traceSpanMs": 123.586,
-          "workflowStateBytes": 4110,
+          "wallMs": 154.2236419627443,
+          "traceSpanMs": 120.324,
+          "workflowStateBytes": 4109,
           "checkpointBytes": 1713,
           "databaseBytes": 3779096,
           "memory": [
             {
-              "VmRSS": "144664 kB",
-              "VmHWM": "145012 kB"
+              "VmRSS": "144940 kB",
+              "VmHWM": "145056 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 164.76424899883568,
-          "traceSpanMs": 107.489,
+          "wallMs": 153.7256859592162,
+          "traceSpanMs": 108.467,
           "workflowStateBytes": 4110,
           "checkpointBytes": 1713,
-          "databaseBytes": 5189088,
+          "databaseBytes": 5184992,
           "memory": [
             {
-              "VmRSS": "147080 kB",
-              "VmHWM": "147080 kB"
+              "VmRSS": "145104 kB",
+              "VmHWM": "145104 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 103.99115202017128,
-          "traceSpanMs": 102.285,
+          "wallMs": 112.42616601521149,
+          "traceSpanMs": 106.31400000000001,
           "workflowStateBytes": 4110,
           "checkpointBytes": 1713,
           "databaseBytes": 5266912,
           "memory": [
             {
-              "VmRSS": "147836 kB",
-              "VmHWM": "147836 kB"
+              "VmRSS": "148644 kB",
+              "VmHWM": "148644 kB"
             }
           ]
         }
@@ -3336,57 +3339,57 @@
       "samples": [
         {
           "warmup": true,
-          "wallMs": 474.5340119698085,
-          "traceSpanMs": 421.726,
+          "wallMs": 471.521514991764,
+          "traceSpanMs": 449.038,
           "workflowStateBytes": 48462,
           "checkpointBytes": 42033,
           "databaseBytes": 2724544,
           "memory": [
             {
-              "VmRSS": "142696 kB",
-              "VmHWM": "144268 kB"
+              "VmRSS": "145460 kB",
+              "VmHWM": "147136 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 205.7138499803841,
-          "traceSpanMs": 144.119,
+          "wallMs": 154.63167696725577,
+          "traceSpanMs": 116.24900000000001,
           "workflowStateBytes": 48462,
           "checkpointBytes": 42033,
           "databaseBytes": 4293568,
           "memory": [
             {
-              "VmRSS": "148088 kB",
-              "VmHWM": "148088 kB"
+              "VmRSS": "147908 kB",
+              "VmHWM": "147908 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 269.6808179607615,
-          "traceSpanMs": 227.32,
+          "wallMs": 155.2964389557019,
+          "traceSpanMs": 126.09400000000001,
           "workflowStateBytes": 48462,
           "checkpointBytes": 42033,
-          "databaseBytes": 5541392,
+          "databaseBytes": 5537296,
           "memory": [
             {
-              "VmRSS": "149268 kB",
-              "VmHWM": "149268 kB"
+              "VmRSS": "151476 kB",
+              "VmHWM": "151476 kB"
             }
           ]
         },
         {
           "warmup": false,
-          "wallMs": 104.4111360097304,
-          "traceSpanMs": 99.353,
-          "workflowStateBytes": 48462,
+          "wallMs": 154.95039301458746,
+          "traceSpanMs": 114.82199999999999,
+          "workflowStateBytes": 48461,
           "checkpointBytes": 42033,
           "databaseBytes": 5664272,
           "memory": [
             {
-              "VmRSS": "150236 kB",
-              "VmHWM": "150236 kB"
+              "VmRSS": "156664 kB",
+              "VmHWM": "156664 kB"
             }
           ]
         }
