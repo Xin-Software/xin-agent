@@ -1,6 +1,6 @@
 # First-class execution records
 
-Status: production consolidation implemented; final qualification is in progress. The approved ownership decision supersedes the native-history recommendation in `execution-history-investigation.md`. That investigation remains historical source evidence. Comparison baseline: `6460a25eed62f17e7c4f51a6ae70d582565c76bb`; operational separation and initial records were committed as `541482c` and `333d3e3`.
+Status: production consolidation implemented and pushed to `dev`. Complete local qualification and hosted qualification passed for code candidate `7f8873a`. The approved ownership decision supersedes the native-history recommendation in `execution-history-investigation.md`. That investigation remains historical source evidence. Comparison baseline: `6460a25eed62f17e7c4f51a6ae70d582565c76bb`; operational separation and initial records were committed as `541482c` and `333d3e3`.
 
 ## Ownership and schema
 
@@ -71,4 +71,20 @@ Focused local x64 journeys passed functional propagation/recovery, mixed unsucce
 
 A second in-progress driver reached background qualification, but its newly strengthened Race metadata assertion ran against binaries built before that metadata addition; it is not counted as a final pass.
 
-The first full driver passed through native-memory corruption, scheduling, functional propagation, background recovery and loops, then stopped at an obsolete transcript assertion expecting a journal event label. The assertion was updated to the settled tool record. Final full-driver, packaged browser and hosted candidate results will be recorded below when completed. Native ARM64 .NET execution is not available locally; cross-publication is not hardware qualification.
+The first full driver passed through native-memory corruption, scheduling, functional propagation, background recovery and loops, then stopped at an obsolete transcript assertion expecting a journal event label. The assertion was updated to the settled tool record. Final full-driver, packaged browser and hosted candidate results are recorded below. Native ARM64 .NET execution is not available locally; cross-publication is not hardware qualification.
+
+
+### Final local candidate
+
+Code candidate `7f8873a` (consolidation `7274623` plus the advertised record-page limit) is pushed to `dev`. The local full driver completed successfully (`/tmp/xin-record-frozen-qualification.log`), including 176 Release .NET tests, locked builds/restores, framework fixtures, all service/workflow/recovery journeys, module authoring, administration, registered tools, x64/ARM64 cross-packages, installers and native x64 user-systemd checks. The later capability-field rename and child uncertain-timestamp correction are covered by the hosted build; local package builds also include them.
+
+The rebuilt Go client passed Go tests and all six JavaScript tests. The full Chromium journey passed (`/tmp/xin-record-frozen-browser.log`), including child confirmation after server restart, model request/response inspection and port evidence. Local native x64 web packaging and installer checks passed. Local Go race testing remains unavailable without a C compiler; hosted native x64 and ARM64 web jobs passed race tests, packaging and installer checks.
+
+Hosted run `48866059619` was intentionally cancelled after the final capability-field correction. Replacement run [48866218717](https://github.com/Xin-Software/xin-agent/actions/runs/48866218717) qualifies `7f8873a`; all four qualification jobs passed: framework, native x64 web, native ARM64 web, and packaged Chromium. The release job was correctly skipped on `dev`. No release or merge to main has been performed.
+
+
+### Completion and limits
+
+Hosted [48866218717](https://github.com/Xin-Software/xin-agent/actions/runs/48866218717) passed on exact code revision `7f8873ac48b2427f8e1be0a9e255eff8169bef2e`. The packaged-browser job successfully exercised the formerly failing child-confirmation restart journey. Subsequent commits update documentation only.
+
+Remaining limitations are explicit: native ARM64 .NET execution was not performed; registered function calls expose their owning model attempt but not an exact provider call ID; evidence retention is an explicit expiry command rather than a scheduled policy engine; optional user-content capture is not a general sensitive-content classifier; and the performance probe does not establish allocation, GC, physical-write, model/tool throughput or notification-latency improvements. No Context implementation, runtime introspection catalogue or unrelated release work was added.

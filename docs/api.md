@@ -34,7 +34,7 @@ Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native
 | interaction/get | interactionId | Current decision and revision |
 | interaction/respond | interactionId, expectedRevision, response, idempotencyKey | Persisted decision |
 | resource/list | {} | Available resource metadata |
-| execution/metrics | runId | Current user-defined metrics |
+| execution/metrics | runId | Execution budget, usage and incompleteness snapshot |
 | execution/history | workflow, optional limit (1–32) | Owned historical outcomes |
 | execution/annotate | runId, note | Attributed append-only note |
 | usage/get | runId | Calls, reservations, reported tokens and unsettled count |
