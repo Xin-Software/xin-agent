@@ -197,18 +197,6 @@ public sealed partial class RunStore : IWorkflowInvocations
                     parent,
                     new("workflow", target.Name, 1, target.Revision, target.Description)
                 );
-                var edge = new
-                {
-                    root,
-                    parent,
-                    child = child.RunId,
-                    visit,
-                    call.Key,
-                    target.Binding,
-                    depth,
-                };
-                if (tools)
-                    writer.Changed(parent);
                 writer.Changed(parent);
                 writer.Changed(child.RunId);
             }

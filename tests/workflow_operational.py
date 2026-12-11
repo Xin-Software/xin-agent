@@ -83,7 +83,7 @@ def exercise(state):
         except (RuntimeError, ValueError): pass
         else: raise AssertionError("A cancelled question accepted a stale response")
         trace=records(api,cancelled_run)
-        assert sum("cancellationSettlement" in (e["provenance"] or {}) for e in trace)==1
+        assert sum((e["provenance"] or {}).get("cancellationSettlement") is not None for e in trace)==1
         assert sum(e["resultCase"]=="cancelled" and e["behavior"]=="propagated" for e in trace)==2
     with host(state,True) as api:
         # A failure and a cooperatively cancelled branch both reach strict Join.
@@ -96,7 +96,7 @@ def exercise(state):
         mixed_run=api("run/submit",workflow=mixed["id"],input={"value":True},idempotencyKey="mixed")["runId"]
         assert finish(api,mixed_run,"failed")["state"]=="failed"
         trace=records(api,mixed_run)
-        evidence=[e for e in trace if "contributions" in (e["provenance"] or {}) and e.get("activityId")=="join"]
+        evidence=[e for e in trace if (e["provenance"] or {}).get("contributions") is not None and e.get("activityId")=="join"]
         assert len(evidence)==1,evidence
         # Occurrence provenance carries all contributing cases; the terminal result preserves the failure.
         assert 'cancelled' in json.dumps(evidence) and 'failure' in json.dumps(evidence),evidence
@@ -110,7 +110,7 @@ def exercise(state):
         recovered_run=api("run/submit",workflow=recovery["id"],input={"value":True},idempotencyKey="mixed-recovery")["runId"]
         assert finish(api,recovered_run)["result"]==7
         recovery_trace=records(api,recovered_run)
-        recovery_inputs=[e for e in recovery_trace if "contributions" in (e["provenance"] or {}) and e.get("activityId")=="recover"]
+        recovery_inputs=[e for e in recovery_trace if (e["provenance"] or {}).get("contributions") is not None and e.get("activityId")=="recover"]
         assert 'cancelled' in json.dumps(recovery_inputs) and 'failure' in json.dumps(recovery_inputs),recovery_inputs
         merged=copy.deepcopy(mixed);merged["id"]="mixed-merge-join"
         next(r for r in merged["rows"] if r["id"]=="fork")["routes"][0]["to"]="choose"

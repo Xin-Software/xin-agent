@@ -92,6 +92,7 @@ public interface IBlockState
     int BeginVisit(string run, string visit, WorkflowRow row);
     string? BlockValue(string run, string name);
     void BlockEvent(string run, string block, string visit, string type, object data);
+    void RecordOperationalResult(string run, string visit, UnsuccessfulCase resultCase, bool produced, OperationalOrigin origin);
     void StageQuestion(string run, string visit, string block, string kind, string title, string description, string[] choices);
     string AssignTypedVariable(string run, string visit, WorkflowVariable variable, JsonElement operand, bool add);
     void PutBlockValue(string run, string key, string value);

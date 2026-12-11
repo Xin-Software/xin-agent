@@ -39,6 +39,108 @@ public sealed class InvocationTests : IDisposable
     }
 
     [Fact]
+    public void ProjectionInvalidationFollowsStatusInteractionsAndInclusiveUsage()
+    {
+        store.BeginCalls(parent.RunId, "visit", "bookmark", [new("tool", target.Binding, "\"child\"")], true);
+        store.WaitQuestions(parent, ["visit"]);
+        long Revision(string run) => store.RecordChange("owner", run).Revision;
+        var before = Revision(parent.RunId);
+        var child = store.Next()!.Value.Run;
+        Assert.True(Revision(parent.RunId) > before);
+        Assert.Equal("running", Assert.Single(store.ToolInvocations("owner", parent.RunId).Items).Status);
+        store.BeginCalls(child.RunId, "nested", "nested-bookmark", [new("nested", target.Binding, "\"grandchild\"")]);
+        store.WaitQuestions(child, ["nested"]);
+        var grandchild = store.Next()!.Value.Run;
+        before = Revision(parent.RunId);
+        var childBefore = Revision(child.RunId);
+        store.Observe(grandchild, "suspended");
+        Assert.True(Revision(child.RunId) > childBefore);
+        Assert.Equal(before, Revision(parent.RunId)); // Grandchild status is not a root child projection.
+        store.ResumeOperation(grandchild.RunId);
+        store.Observe(store.Get("owner", grandchild.RunId), "running");
+        grandchild = store.Get("owner", grandchild.RunId);
+        store.StageQuestion(grandchild.RunId, "question", "ask", "Confirmation", "Proceed?", "", ["approve", "reject"]);
+        before = Revision(parent.RunId);
+        store.WaitQuestions(grandchild, ["question"]);
+        Assert.True(Revision(parent.RunId) > before); // Root interaction query includes descendants.
+        Assert.Contains(store.Interactions("owner", run: parent.RunId), q => q.InteractionId == "question");
+        before = Revision(parent.RunId);
+        store.Respond("owner", "owner", "question", "approve", 1, "response");
+        Assert.True(Revision(parent.RunId) > before);
+        store.Observe(store.Get("owner", grandchild.RunId), "running");
+        grandchild = store.Get("owner", grandchild.RunId);
+        before = Revision(parent.RunId);
+        var attempt = store.Reserve(grandchild.RunId, 4, 4);
+        Assert.True(Revision(parent.RunId) > before);
+        before = Revision(parent.RunId);
+        store.Settle(grandchild.RunId, attempt, 2, 2);
+        Assert.True(Revision(parent.RunId) > before);
+        Assert.Equal(2, store.GetUsage("owner", parent.RunId).ReportedInput);
+        before = Revision(parent.RunId);
+        store.RecordActivity(grandchild.RunId, "activity", "observation", "activity.started");
+        Assert.Equal(before, Revision(parent.RunId)); // Ordinary descendant evidence is not projected.
+    }
+
+    [Fact]
+    public void SharedRemainingCallBudgetInvalidatesSiblingMetricsButEvidenceDoesNot()
+    {
+        store.BeginCalls(parent.RunId, "visit", "bookmark", [new("left", target.Binding, "\"left\""), new("right", target.Binding, "\"right\"")]);
+        store.WaitQuestions(parent, ["visit"]);
+        var left = store.Next()!.Value.Run;
+        var right = store.Next()!.Value.Run;
+        var before = store.RecordChange("owner", right.RunId).Revision;
+        var remaining = store.Snapshot(right.RunId).RemainingCalls;
+        var attempt = store.Reserve(left.RunId, 4, 4);
+        Assert.Equal(before + 1, store.RecordChange("owner", right.RunId).Revision);
+        Assert.Equal(remaining - 1, store.Snapshot(right.RunId).RemainingCalls);
+        before = store.RecordChange("owner", right.RunId).Revision;
+        store.Accounting.RecordModelResponse(left.RunId, attempt, [new("assistant", "value")]);
+        Assert.Equal(before, store.RecordChange("owner", right.RunId).Revision);
+    }
+
+    [Theory]
+    [InlineData("suspended")]
+    [InlineData("resuming")]
+    [InlineData("cancelling")]
+    [InlineData("cancelled")]
+    [InlineData("failed")]
+    [InlineData("uncertain")]
+    public void CallableToolStatusInvalidatesItsParent(string status)
+    {
+        store.BeginCalls(parent.RunId, "visit", "bookmark", [new("tool", target.Binding, "\"child\"")], true);
+        store.WaitQuestions(parent, ["visit"]);
+        var child = store.Next()!.Value.Run;
+        var before = store.RecordChange("owner", parent.RunId).Revision;
+        store.Observe(child, status);
+        Assert.True(store.RecordChange("owner", parent.RunId).Revision > before);
+        Assert.Equal(status, Assert.Single(store.ToolInvocations("owner", parent.RunId).Items).Status);
+        Assert.Equal(status, Assert.Single(store.ChildInvocations("owner", parent.RunId).Items).State);
+    }
+
+    [Fact]
+    public void ParentRevisionAndChildStatusRollbackTogether()
+    {
+        store.BeginCalls(parent.RunId, "visit", "bookmark", [new("tool", target.Binding, "\"child\"")], true);
+        store.WaitQuestions(parent, ["visit"]);
+        var child = store.Next()!.Value.Run;
+        var before = store.RecordChange("owner", parent.RunId);
+        var childBefore = store.RecordChange("owner", child.RunId);
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + Path.Combine(directory.FullName, "xin.db"));
+        db.Open();
+        using var command = db.CreateCommand();
+        command.CommandText = "CREATE TRIGGER reject_revision BEFORE UPDATE OF record_revision ON runs BEGIN SELECT RAISE(ABORT,'fault'); END;";
+        command.ExecuteNonQuery();
+        Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => store.Observe(child, "suspended"));
+        Assert.Equal(before, store.RecordChange("owner", parent.RunId));
+        Assert.Equal(childBefore, store.RecordChange("owner", child.RunId));
+        command.CommandText = "DROP TRIGGER reject_revision";
+        command.ExecuteNonQuery();
+        store.Observe(child, "suspended");
+        Assert.Equal(before.Revision + 1, store.RecordChange("owner", parent.RunId).Revision);
+        Assert.Equal("suspended", Assert.Single(store.ToolInvocations("owner", parent.RunId).Items).Status);
+    }
+
+    [Fact]
     public void ExternalPollingProjectionIsIndependentOfRunOutcomeColumns()
     {
         store.CreateExternalIntent(parent.RunId, "contract-revision");

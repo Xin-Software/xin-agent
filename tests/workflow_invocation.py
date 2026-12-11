@@ -64,6 +64,7 @@ def host(state, ai, *, binary=None, args=(), crashed=False, configuration=None):
             api = lambda method, **params: request(ws, method, params)
             api.base = f"http://127.0.0.1:{port}"
             api.runner_token = env["XIN_RUNNER_TOKEN"]
+            api.operator_token = token
             api.pid = proc.pid
             yield api
         finally:

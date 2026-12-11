@@ -82,6 +82,8 @@ def serialization_failure(state):
         question=pending(api,run,1)[0]
         original=working_state(state,run)
         history_before=native_history_count(state,run)
+        checkpoint_before=api("execution/detail",executionId=run)["nativeCheckpointObservedAt"]
+        occurrences_before={r["id"]: r for r in records(api,run)}
         (state/"fail-save").touch()
         answer(api,question)
         import time
@@ -91,6 +93,12 @@ def serialization_failure(state):
             time.sleep(.05)
         else: raise AssertionError(result)
         assert (state/"fail-save.observed").exists(), "serialization fault was not exercised"
+        execution=api("execution/detail",executionId=run)
+        assert execution["nativeCheckpointObservedAt"]==checkpoint_before, execution
+        assert execution["status"] in ("failed","interrupted","uncertain"), execution
+        assert execution["resultCase"] != "success", execution
+        observations=records(api,run)
+        assert any(r != occurrences_before.get(r["id"]) for r in observations), observations
     assert working_state(state,run)==original, "failed save overwrote durable values"
     print("Native serialization failure preserves authoritative persisted state; history records", history_before, "->", native_history_count(state,run))
 

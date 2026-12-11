@@ -57,16 +57,13 @@ public sealed partial class RunStore
     public void EndLocalCall(string run, string call, bool completed, object? evidence = null) => writer.Write(() =>
     {
         var original = captureEvidence && evidence != null ? JsonSerializer.SerializeToElement(evidence, JsonSerializerOptions.Web) : (JsonElement?)null;
-        var body = original is { } value ? JsonSerializer.Serialize(Catalog.Secrets.Redact(value), JsonSerializerOptions.Web) : null;
-        var availability = !captureEvidence ? "notCaptured" : body == null ? "unavailable"
-            : Encoding.UTF8.GetByteCount(body) > 65536 ? "truncated" : body == original!.Value.GetRawText() ? "available" : "redacted";
-        if (availability == "truncated") body = null;
+        var captured = EvidenceCapture.Capture(captureEvidence, Catalog.Secrets, original);
         writer.Exec("""
             UPDATE local_calls SET done=$2,
                 settled=CASE WHEN $2 OR (intent=0 AND NOT EXISTS(SELECT 1 FROM tool_approvals WHERE call=local_calls.id)) THEN $3 END,
                 status=CASE WHEN $2 THEN 'completed' WHEN intent=1 OR EXISTS(SELECT 1 FROM tool_approvals WHERE call=local_calls.id) THEN 'uncertain' ELSE 'failed' END,result=$4,evidence_availability=$5
             WHERE run=$0 AND id=$1 AND done=0
-            """, run, call, completed, Now(), body, availability);
+            """, run, call, completed, Now(), captured.Body, captured.Availability);
         writer.Changed(run);
         return 0;
     });

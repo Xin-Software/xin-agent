@@ -212,7 +212,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         }
         if (interaction.Options.Length != 0 && !interaction.Options.Contains(response)) throw new ApiError(422, "invalid_choice");
         writer.Exec("UPDATE block_questions SET answer=$1,state='resolved',key=$2,actor=$3 WHERE id=$0", id, response, key, actor);
-        writer.Changed(interaction.RunId);
+        writer.DescendantProjectionChanged(interaction.RunId);
         if ((string?)writer.Scalar("SELECT state FROM runs WHERE id=$0", interaction.RunId) == "suspended") Change(interaction.RunId, "resuming");
         return Questions(owner, id, null).Single();
 
@@ -303,7 +303,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     private void CloseInteraction(string run, string state)
     {
         if (writer.Exec("UPDATE block_questions SET state=$1 WHERE run=$0 AND state IN ('staged','pending')", run, state) > 0)
-            writer.Changed(run);
+            writer.DescendantProjectionChanged(run);
     }
 
     private void Change(string id, string state, string? result = null)
@@ -322,9 +322,6 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (state is "completed" or "failed" or "uncertain" or "cancelled" or "interrupted" &&
             writer.Scalar("SELECT parent FROM invocations WHERE child=$0", id) is string parent)
         {
-            writer.Changed(parent);
-            if (writer.Scalar("SELECT 1 FROM invocations WHERE child=$0 AND tool=1", id) != null)
-                writer.Changed(parent);
             var parentState = writer.Scalar("SELECT state FROM runs WHERE id=$0", parent) as string;
             if (state is ("uncertain" or "interrupted") && parentState is ("failed" or "cancelled"))
                 Change(parent, "uncertain");
@@ -333,7 +330,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         }
         if (state is "resuming" or "cancelling" or "suspended") writer.AfterCommit(Wake);
         Observability.Transitions.Add(1, new KeyValuePair<string, object?>("state", state));
-        writer.Changed(id);
+        writer.ChildProjectionChanged(id);
     }
 
     private static Run ReadRun(SqliteDataReader r)

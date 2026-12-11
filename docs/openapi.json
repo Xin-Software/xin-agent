@@ -648,6 +648,513 @@
             "type": "object"
           }
         }
+      },
+      "EvidenceReference": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "visitId"
+        ],
+        "additionalProperties": false
+      },
+      "OperationalOrigin": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "sourceId",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "OriginObservation": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/OperationalOrigin"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "UnsuccessfulContribution": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string"
+          },
+          "case": {
+            "enum": [
+              "failure",
+              "cancelled"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "case",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "InputContributions": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnsuccessfulContribution"
+            }
+          }
+        },
+        "required": [
+          "inputs"
+        ],
+        "additionalProperties": false
+      },
+      "RecoveryObservation": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "RaceWinner": {
+        "type": "object",
+        "properties": {
+          "visit": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "port": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "visit",
+          "source",
+          "port"
+        ],
+        "additionalProperties": false
+      },
+      "CancellationObservation": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaceWinner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "winner"
+        ],
+        "additionalProperties": false
+      },
+      "CompactionObservation": {
+        "type": "object",
+        "properties": {
+          "omittedMessages": {
+            "type": "integer"
+          },
+          "beforeBytes": {
+            "type": "integer"
+          },
+          "afterBytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "omittedMessages",
+          "beforeBytes",
+          "afterBytes"
+        ],
+        "additionalProperties": false
+      },
+      "OccurrenceProvenance": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OriginObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contributions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InputContributions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecoveryObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancellationRequest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CancellationObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancellationSettlement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CancellationObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompactionObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "origin",
+          "contributions",
+          "recovery",
+          "cancellationRequest",
+          "cancellationSettlement",
+          "compaction"
+        ],
+        "additionalProperties": false
+      },
+      "PhaseObservation": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "observedAt",
+          "durationMs"
+        ],
+        "additionalProperties": false
+      },
+      "BackgroundPhases": {
+        "type": "object",
+        "properties": {
+          "dispatch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhaseObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhaseObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhaseObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dispatch",
+          "background",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "EffectiveModelBinding": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "maxOutputTokens": {
+            "type": "integer"
+          },
+          "contextBytes": {
+            "type": "integer"
+          },
+          "reasoning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "providerOptions": {}
+        },
+        "required": [
+          "provider",
+          "model",
+          "revision",
+          "maxOutputTokens",
+          "contextBytes",
+          "reasoning",
+          "temperature",
+          "providerOptions"
+        ],
+        "additionalProperties": false
+      },
+      "ActivityOccurrence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "executionId": {
+            "type": "string"
+          },
+          "activityId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "resultCase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "behavior": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observedDurationMs": {
+            "type": "number"
+          },
+          "activations": {
+            "type": "integer"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccurrenceProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phases": {
+            "$ref": "#/components/schemas/BackgroundPhases"
+          },
+          "modelBinding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectiveModelBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "executionId",
+          "activityId",
+          "title",
+          "number",
+          "status",
+          "resultCase",
+          "behavior",
+          "outcomes",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "observedDurationMs",
+          "activations",
+          "provenance",
+          "phases",
+          "modelBinding"
+        ],
+        "additionalProperties": false
+      },
+      "OccurrencePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityOccurrence"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -1917,7 +2424,7 @@
     "/v1/executions/{id}": {
       "get": {
         "summary": "Execution detail",
-        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics. nativeCheckpointObservedAt is the latest observed successful native checkpoint, not a watermark for current record revisions or proof that subsequent activity observations are durable in native working state.",
         "parameters": [
           {
             "name": "id",
@@ -1971,7 +2478,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Record, bounded page or SSE stream"
+            "description": "Record, bounded page or SSE stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccurrencePage"
+                }
+              }
+            }
           },
           "404": {
             "description": "Unknown or inaccessible execution"
@@ -2003,7 +2517,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Record, bounded page or SSE stream"
+            "description": "Record, bounded page or SSE stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityOccurrence"
+                }
+              }
+            }
           },
           "404": {
             "description": "Unknown or inaccessible execution"

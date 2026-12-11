@@ -8,7 +8,7 @@ public sealed partial class RunStore
     public void CancelVisit(string run, string visit) => writer.Write(() =>
     {
         if (writer.Exec("UPDATE block_questions SET state='cancelled' WHERE run=$0 AND id=$1 AND state IN ('staged','pending')", run, visit) > 0)
-            writer.Changed(run);
+            writer.DescendantProjectionChanged(run);
         foreach (var child in writer.Rows("SELECT child,state FROM invocations JOIN runs ON id=child WHERE parent=$0 AND visit=$1 AND state IN ('queued','running','resuming','suspended')",
             r => (Id: r.GetString(0), State: r.GetString(1)), run, visit))
         {
@@ -37,6 +37,7 @@ public sealed partial class RunStore
             if (priorVisit != visit) throw new InvalidDataException("competing_replies");
             if (inserted == 0 && priorOutcome != outcome) throw new InvalidDataException("terminal_outcome_conflict");
             if (outcome != null) writer.Exec("INSERT OR IGNORE INTO block_values VALUES($0,'reply.outcome',$1)", run, outcome);
+            writer.ChildProjectionChanged(run);
             return 0;
         });
 
@@ -65,15 +66,12 @@ public sealed partial class RunStore
         return output;
     });
 
-    public void PutBlockValue(string run, string key, string value) =>
-        writer.Write(() =>
-            writer.Exec(
-                "INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)",
-                run,
-                key,
-                Catalog.Secrets.Redact(value)
-            )
-        );
+    public void PutBlockValue(string run, string key, string value) => writer.Write(() =>
+    {
+        var count = writer.Exec("INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)", run, key, Catalog.Secrets.Redact(value));
+        if (key is "reply.outcome" or "reply.operation") writer.ChildProjectionChanged(run);
+        return count;
+    });
 
     public string? BlockValue(string run, string name)
     {
@@ -165,7 +163,7 @@ public sealed partial class RunStore
                         run.RunId
                     ) > 0
                 )
-                    writer.Changed(run.RunId);
+                    writer.DescendantProjectionChanged(run.RunId);
             Change(run.RunId, ResolvedVisit(run.RunId, visits) == null ? "suspended" : "resuming");
             return 0;
         });

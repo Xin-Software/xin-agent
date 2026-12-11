@@ -5,7 +5,12 @@ namespace Xin.Agent.Persistence.Sqlite;
 internal sealed class SqliteAccounting(SqliteWriteContext writer, ExecutionLimits limits, Func<string, bool> policyCurrent, Catalog catalog, bool captureEvidence) : IResourceAccounting
 {
     public ExecutionLimits Limits { get; } = limits;
-    public void SetReason(string run, string reason) => writer.Write(() => writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,$1)", run, reason));
+    public void SetReason(string run, string reason) => writer.Write(() =>
+    {
+        var inserted = writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,$1)", run, reason);
+        if (inserted != 0) writer.Changed(run);
+        return inserted;
+    });
 
     public void RecordCompaction(string run, int omittedMessages, int beforeBytes, int afterBytes) => writer.Write(() =>
     {
@@ -31,12 +36,8 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, ExecutionLimit
     private void CaptureModelEvidence(string attempt, string direction, IReadOnlyList<PromptPart>? parts)
     {
         var original = captureEvidence && parts != null ? JsonSerializer.SerializeToElement(parts, JsonSerializerOptions.Web) : (JsonElement?)null;
-        var body = original is { } value ? JsonSerializer.Serialize(catalog.Secrets.Redact(value), JsonSerializerOptions.Web) : null;
-        var availability = !captureEvidence ? "notCaptured" : body == null ? "unavailable"
-            : System.Text.Encoding.UTF8.GetByteCount(body) > 65536 ? "truncated"
-            : body == original!.Value.GetRawText() ? "available" : "redacted";
-        if (availability == "truncated") body = null;
-        writer.Exec("INSERT INTO model_evidence VALUES($0,$1,$2,$3) ON CONFLICT(attempt,direction) DO NOTHING", attempt, direction, availability, body);
+        var evidence = EvidenceCapture.Capture(captureEvidence, catalog.Secrets, original);
+        writer.Exec("INSERT INTO model_evidence VALUES($0,$1,$2,$3) ON CONFLICT(attempt,direction) DO NOTHING", attempt, direction, evidence.Availability, evidence.Body);
     }
 
     internal void InitializeUsage() => writer.Write(() => writer.Exec("""
@@ -103,7 +104,7 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, ExecutionLimit
         writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved',$4,$5,$6,NULL,$7,$8,NULL,NULL)", id, run, inputCap, outputCap,
             block?.Run == run ? block?.Block : null, visit, DateTimeOffset.UtcNow.ToString("O"), Setting("provider"), Setting("model"));
         CaptureModelEvidence(id, "request", prompt);
-        writer.Changed(run);
+        writer.SharedCallBudgetChanged(run);
         return id;
     });
 
@@ -130,7 +131,7 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, ExecutionLimit
             writer.Exec("UPDATE attempts SET state='uncertain',input=$2,output=$3 WHERE run=$0 AND id=$1 AND state='reserved'", run, attempt, input, output);
         writer.Exec("UPDATE attempts SET settled=$2,duration=$3,finish=$4 WHERE run=$0 AND id=$1", run, attempt,
             settled ? DateTimeOffset.UtcNow.ToString("O") : null, elapsedMs, finish == null ? null : catalog.Secrets.Redact(finish));
-        writer.Changed(run);
+        writer.DescendantProjectionChanged(run);
         return settled;
     });
 }

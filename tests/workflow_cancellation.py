@@ -52,7 +52,7 @@ def exercise(state):
             completed=finish(api,run,"cancelled" if mode=="cancelled" else "completed" if mode=="first-success" else "failed")
             if mode=="first-success":assert completed["result"]==8 and completed["outcome"]=="text",completed
             trace=records(api,run)
-            assert sum("cancellationRequest" in (e["provenance"] or {}) for e in trace)==(2 if mode=="cancelled" else 1),trace
+            assert sum((e["provenance"] or {}).get("cancellationRequest") is not None for e in trace)==(2 if mode=="cancelled" else 1),trace
             with sqlite3.connect(state/"elsa.db") as db:
                 snapshot=json.loads(db.execute("SELECT WorkflowState FROM WorkflowInstances WHERE Id=?",(run,)).fetchone()[0])
             winner=json.loads(snapshot["properties"]["Xin:Race:race"])
@@ -74,7 +74,7 @@ def exercise(state):
             states={q["title"].lower():q["state"] for q in api("interaction/list",runId=run)}
             assert states[key]=="resolved" and states["count" if key=="text" else "text"]=="cancelled",states
             trace=records(api,run)
-            assert sum("cancellationRequest" in (e["provenance"] or {}) for e in trace)==1,trace
+            assert sum((e["provenance"] or {}).get("cancellationRequest") is not None for e in trace)==1,trace
             loser=next(x for x in restored if x["interactionId"]!=q["interactionId"])
             try:api("interaction/respond",interactionId=loser["interactionId"],expectedRevision=1,idempotencyKey="late",response=1 if key=="text" else "late")
             except ValueError:pass

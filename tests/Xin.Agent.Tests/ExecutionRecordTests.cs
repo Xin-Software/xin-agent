@@ -25,7 +25,7 @@ public sealed class ExecutionRecordTests : IDisposable
         store.RecordActivity(run, "activity", "occurrence", "activity.started");
         store.RecordActivity(run, "activity", "occurrence", "activity.waiting", 2);
         store.RecordActivity(run, "activity", "occurrence", "activity.started");
-        store.BlockEvent(run, "activity", "occurrence", "operation.propagated_failure", new { value = new { code = "original", message = "Safe", evidence = new { visitId = "origin" } } });
+        store.RecordOperationalResult(run, "occurrence", UnsuccessfulCase.Failure, false, new("original", "Safe", null, new(run, "origin")));
         store.BlockEvent(run, "activity", "occurrence", "block.routed", new { exit = "operational" });
         store.RecordActivity(run, "activity", "occurrence", "activity.operational_failure", 3);
         var record = Assert.Single(store.Occurrences("owner", run).Items);
@@ -36,7 +36,7 @@ public sealed class ExecutionRecordTests : IDisposable
         Assert.Equal(5, record.ObservedDurationMs);
         Assert.Equal(["operational"], record.Outcomes);
         Assert.NotNull(record.CompletedAt);
-        Assert.Equal("origin", record.Provenance!.Value.GetProperty("origin").GetProperty("value").GetProperty("evidence").GetProperty("visitId").GetString());
+        Assert.Equal("origin", record.Provenance!.Origin!.Value.Evidence!.VisitId);
     }
 
     [Fact]

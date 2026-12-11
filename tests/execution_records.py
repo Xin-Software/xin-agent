@@ -34,7 +34,7 @@ def exercise(state):
             assert not any(o['activityId'].endswith('__operation') for o in occurrences)
             for occurrence in occurrences:
                 assert api('execution/occurrence', executionId=rid, occurrenceId=occurrence['id']) == occurrence
-                seen_phases |= 'background' in occurrence['phases']
+                seen_phases |= occurrence['phases'].get('background') is not None
                 evidence = api('execution/value-evidence', executionId=rid, occurrenceId=occurrence['id'], direction='output', portId='result')
                 assert evidence['availability'] in ('notCaptured', 'unavailable') and evidence['value'] is None
         assert seen_phases

@@ -259,6 +259,7 @@
             <a href="{{ $.Base }}/executions?id={{ $.Run }}&amp;occurrence={{ .id }}#value-evidence">Inspect value evidence</a>
             {{ if .provenance }}<pre>{{ pretty .provenance }}</pre>{{ end }}
             {{ if .phases }}<pre>{{ pretty .phases }}</pre>{{ end }}
+            {{ if .modelBinding }}<pre>{{ pretty .modelBinding }}</pre>{{ end }}
           </details>
         {{ else }}<p>No authored activity occurrences recorded.</p>{{ end }}
         {{ if .RecordCursor }}<a href="{{ .Base }}/executions?id={{ .Run }}&amp;occurrencesAfter={{ .RecordCursor }}">Next occurrences</a>{{ end }}
@@ -313,7 +314,7 @@
         {{ end }}
         {{ if .Detail.failure }}<h3>Operational failure</h3><pre>{{ pretty .Detail.failure }}</pre>{{ end }}
         {{ if .Detail.cancellation }}<h3>Operational cancellation</h3><pre>{{ pretty .Detail.cancellation }}</pre>{{ end }}
-        <p class="muted">Native checkpoint observed: {{ or .Detail.nativeCheckpointObservedAt "not confirmed" }}. Activity observations and settled operation receipts have independent durability boundaries.</p>
+        <p class="muted">Native checkpoint observed: {{ or .Detail.nativeCheckpointObservedAt "not confirmed" }}. This is the last successful checkpoint observation, not confirmation that current activity records or working values were checkpointed. Settled receipts and consumed results have independent durability boundaries.</p>
       </section>
       {{ template "requests" . }}
     </div>

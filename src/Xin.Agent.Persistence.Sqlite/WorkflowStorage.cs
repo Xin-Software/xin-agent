@@ -74,17 +74,11 @@ public sealed partial class RunStore
     private void CaptureValue(string visit, string direction, string port, string value, string resultCase = "success") => writer.Write(() =>
     {
         if (writer.Scalar("SELECT run FROM activity_occurrences WHERE visit=$0", visit) is string run) writer.Changed(run);
-        // Redact decoded strings, including escaped credentials, before durable storage.
-        var logical = JsonSerializer.Deserialize<JsonElement>(value);
-        var canonical = JsonSerializer.Serialize(logical, JsonSerializerOptions.Web);
-        var redacted = captureEvidence ? JsonSerializer.Serialize(Catalog.Secrets.Redact(logical), JsonSerializerOptions.Web) : null;
-        var truncated = redacted != null && System.Text.Encoding.UTF8.GetByteCount(redacted) > 65536;
-        var retained = truncated ? null : redacted;
-        var availability = !captureEvidence ? "notCaptured" : truncated ? "truncated" : retained == canonical ? "available" : "redacted";
+        var evidence = EvidenceCapture.Capture(captureEvidence, Catalog.Secrets, JsonSerializer.Deserialize<JsonElement>(value));
         return writer.Exec("""
             INSERT INTO occurrence_evidence VALUES($0,$1,$2,$3,$4,$5)
             ON CONFLICT(visit,direction,port) DO UPDATE SET availability=excluded.availability,value=excluded.value,result_case=excluded.result_case
-            """, visit, direction, port, availability, retained, resultCase);
+            """, visit, direction, port, evidence.Availability, evidence.Body, resultCase);
     });
 
     public ValueEvidence EvidenceValue(string owner, string run, string occurrence, string direction, string port)

@@ -6,7 +6,26 @@ namespace Xin.Agent.Core;
 public sealed record ActivityOccurrence(string Id, string ExecutionId, string ActivityId, string? Title,
     int Number, string Status, string? ResultCase, string? Behavior, string[] Outcomes,
     string StartedAt, string UpdatedAt, string? CompletedAt, double ObservedDurationMs,
-    int Activations, JsonElement? Provenance, JsonElement Phases);
+    int Activations, OccurrenceProvenance? Provenance, BackgroundPhases Phases, EffectiveModelBinding? ModelBinding);
+
+public enum UnsuccessfulCase { Failure, Cancelled }
+
+public sealed record EvidenceReference(string RunId, string VisitId);
+public sealed record OperationalOrigin(string? Code, string? Message, string? SourceId, EvidenceReference? Evidence);
+public sealed record OriginObservation(OperationalOrigin Value);
+public sealed record UnsuccessfulContribution(string Input, string Case, EvidenceReference? Evidence);
+public sealed record InputContributions(UnsuccessfulContribution[] Inputs);
+public sealed record RecoveryObservation(EvidenceReference? Evidence);
+public sealed record RaceWinner(string Visit, string Source, string Port);
+public sealed record CancellationObservation(string Source, RaceWinner? Winner = null);
+public sealed record CompactionObservation(int OmittedMessages, int BeforeBytes, int AfterBytes);
+public sealed record OccurrenceProvenance(OriginObservation? Origin, InputContributions? Contributions,
+    RecoveryObservation? Recovery, CancellationObservation? CancellationRequest,
+    CancellationObservation? CancellationSettlement, CompactionObservation? Compaction);
+public sealed record PhaseObservation(string Status, string ObservedAt, double? DurationMs);
+public sealed record EffectiveModelBinding(string Provider, string? Model, string Revision, int MaxOutputTokens,
+    int ContextBytes, string? Reasoning, double? Temperature, JsonElement? ProviderOptions);
+public sealed record BackgroundPhases(PhaseObservation? Dispatch, PhaseObservation? Background, PhaseObservation? Delivery);
 
 public sealed record RecordPage<T>(IReadOnlyList<T> Items, string? NextCursor);
 public sealed record ValueEvidence(string OccurrenceId, string PortId, string Direction, string Availability, JsonElement? Value, string? ResultCase = null, JsonElement? Contract = null);
@@ -37,6 +56,8 @@ public sealed record ToolInvocationRecord(string Id, string ExecutionId, string?
     string Status, string StartedAt, string? SettledAt, bool Dispatched, bool Settled, bool Uncertain,
     bool Approved, string ResultEvidence, string Kind = "registered", string? ChildExecutionId = null, string? ModelCallId = null, string? ModelInvocationId = null);
 
+// Latest observed successful native commit only. It is NOT a watermark for the current
+// record revision, observed occurrences, or settled/consumed operational receipts.
 public sealed record ExecutionRecord(string Id, string WorkflowId, string WorkflowRevision, string Status,
     string AdmittedAt, string UpdatedAt, string? NativeCheckpointObservedAt, string? ParentExecutionId,
     string? ParentOccurrenceId, string? ApplicationOutcome, JsonElement? Value, string? Reason, Usage Usage, string? ResultCase, JsonElement? Failure, JsonElement? Cancellation);
