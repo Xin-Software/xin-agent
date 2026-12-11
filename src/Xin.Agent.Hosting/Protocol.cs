@@ -18,7 +18,7 @@ public static class Protocol
         protocolVersion = 1,
         workflows = Workflows(catalog),
         features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-records", "sse", "confirmation", "choice", "structured-input", "annotations", "execution-topology", "model-evidence", "tool-artifacts", "registered-tools", "assistant-previews", "value-schemas-v1", "per-tool-workflow-bindings" }.Concat(registration ? new[] { "tool-registration" } : []).Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
-        maxReplayPage = 64,
+        maxRecordPage = 100,
         maxSubscriptions = 4
     };
 
