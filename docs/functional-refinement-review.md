@@ -55,11 +55,22 @@ Repeated callable-iteration history growth is not separately benchmarked here. E
 
 ## Qualification
 
-At candidate creation, all 156 .NET tests pass. The focused host suite passes Failure/Cancelled combination, explicit recovery, exclusive Merge followed by strict Join, mixed continuation/data evidence, suspended-state restart, callable/Agent delivery and cooperative background cancellation. Cache tests cover case identity, transient-state loss, authoritative-property replacement, read-snapshot isolation and rejected-write atomicity. Go tests and all six JavaScript graph tests pass.
+Final implementation candidate: `17fdd8b6cda8f2cad19669b1b628c5a4b0c9f0f0`. The documentation-only completion record follows that commit; no implementation changes were made after its qualification.
 
-The complete local driver passed before the final additional ordering/Merge fixture checks. Subsequent local and hosted runs exposed the concurrent-resume defect documented below; final complete local and hosted qualification must include its fix. The Merge fixture initially omitted its required operational continuation; publication correctly rejected it, and the corrected fixture passes. Final run references are recorded in the completion entry below when available. No merge is part of this review round.
+| Qualification | Result |
+|---|---|
+| Complete local `./scripts/qualify.sh` | Passed, exit 0; locked restore, Debug/Release builds, 156 .NET tests, native persistence/Agent Framework probes, service and workflow suites, tools, modules, administration, formatting, four server archives, x64 installer and native user-systemd sandbox |
+| Native Elsa port investigation | 361 checks passed across 41 scenarios per execution mode/order and separate processes; counter mode remains a comparison fixture only |
+| Forced concurrent-resume regression | Fails with original native local client; passes with native instance locking and rejects duplicate right-branch execution/cancellation signals |
+| Additional queued-receipt stress | 20 fresh-state hard-kill/restart trials passed with no duplicate right-branch execution |
+| Local independent client | Go tests and all six JavaScript graph tests passed |
+| Hosted framework, web and browser | [Run 48813876555](https://github.com/Xin-Software/xin-agent/actions/runs/48813876555) passed on the implementation candidate; server qualification, x64/ARM64 web builds/tests/installers and packaged Chromium journeys all green |
 
-Native ARM64 server execution is not qualified locally. Cross-published server archives are distinct from target-hardware execution. Hosted web qualification includes a native ARM64 Go runner; that does not qualify the .NET server on ARM64.
+The focused host coverage includes Failure/Cancelled combination, explicit recovery, exclusive Merge followed by strict Join, mixed continuation/data evidence, suspended-state restart, callable/Agent delivery and cooperative background cancellation. Cache tests cover case identity, transient-state loss, authoritative-property replacement, read-snapshot isolation and rejected-write atomicity. The initial Merge fixture omitted a required operational continuation and was correctly rejected; the corrected fixture passes. Initial hosted run 48811018629 failed on the concurrent-resume defect described below; the final green run includes the fix.
+
+Native ARM64 **server execution** remains unqualified: its archives were cross-published. Hosted ARM64 **web** tests ran natively, including Go's race detector and installer checks. Browser qualification ran on hosted x64. These are distinct claims. No merge or release was performed.
+
+Compatibility: public successful schemas and persisted operational envelope/checkpoint versions are unchanged. This round requires no development data reset or migration. Failure-first combination is the deliberately changed policy; previously selected Race winners remain stable.
 
 ### Measured results
 
