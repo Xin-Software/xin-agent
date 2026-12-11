@@ -18,6 +18,12 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 using PortProbe;
 
+if (args is ["memory-start" or "memory-resume", var memoryDirectory])
+{
+    await NativeMemoryProbe.Run(args[0], memoryDirectory);
+    return;
+}
+
 if (
     args.Length != 3
     || args[0] is not ("start" or "resume")

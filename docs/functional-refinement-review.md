@@ -104,3 +104,11 @@ A qualification-only barrier now pauses native background completion before its 
 The server now selects Elsa's existing `DistributedRuntimeFeature` from `Elsa.Workflows.Runtime.Distributed` **3.11.0**. Despite its name, this is used on the existing single-host SQLite server with Elsa's file lock provider, explicitly acknowledged as local-only. Its native client acquires the workflow-instance lock before loading and resuming the instance. No cluster, external service, custom scheduler, distributed cache or new value database is introduced. Added dependency lock entries belong to this same-version native feature and its resilience dependencies; existing package versions are unchanged. Native lock-acquisition resilience does not retry substantive workflow operations.
 
 The paused-resume regression fails with the original client and passes with instance locking. Twenty additional fresh-state hard-kill/queued-receipt trials passed with no duplicate right-branch execution. Native cancellation, side-effect uncertainty and receipt recovery remain subject to the complete qualification suite. This correction also establishes the concurrency assumption required by the parsed snapshot optimisation.
+
+## Subsequent native memory investigation
+
+The parsed-checkpoint implementation remains the production baseline. The
+[native memory investigation](native-memory-investigation.md) evaluates replacing
+it with native scoped variables, documents actual receipt serialization limits,
+and supplies paired Release measurements and a hard-kill SQLite prototype.
+Its recommendation is subject to review and is not a completed production cutover.
