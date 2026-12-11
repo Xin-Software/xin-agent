@@ -1,6 +1,6 @@
 # Native memory and persistence integration
 
-Status: production integration implemented on `experimental/native-elsa-memory`; local server and packaged browser qualification have passed; hosted qualification is pending. The release candidate is unchanged. Results below distinguish source findings, executed experiments and outstanding checks.
+Status: production integration implemented on `experimental/native-elsa-memory`; local and hosted qualification have passed for implementation candidate `560fe0cfaa59400740ae0e5649aa5b265944fabe`. The release candidate is unchanged. Results below distinguish source findings, executed experiments and outstanding checks.
 
 ## Decisions
 
@@ -94,11 +94,11 @@ Executed corruption scenarios: removed slot, unknown union case, invalid native 
 
 This is a pre-release representation cutover, with no compatibility execution path or migration. Existing `Xin:Values` runs are rejected. Stop the development server and select a fresh private state directory, or explicitly archive/reset the old directory. The server does not delete state automatically. Published authoring contracts remain language-independent, but obsolete suspended execution state cannot resume under the new representation.
 
-## Qualification status and remaining work
+## Qualification results and limits
 
 The complete `scripts/qualify.sh` driver passed on Linux x64: locked restore; Debug/Release builds; 163 Release .NET tests; server cross-publishing for Linux x64 and ARM64; native Elsa persistence and Agent Framework probes; all service, workflow, cancellation, background, loop, provider-session, module, administration and registered-tool suites; format verification; packages; installer and native user-systemd sandbox checks.
 
-Additional checks passed: 361 native Elsa scheduling assertions; the strict-driver native-memory probe (13 scenarios across four hard-terminated process lifetimes); six actual service corruption/restart scenarios; Go race tests and JavaScript graph tests; x64 web packaging/installer checks. The [strict native recovery observations](benchmarks/native-memory-strict-recovery-x64.json) retain native memory/union/presence, strict Join, structured ForEach isolation, background completion and cancellation results. All four Chromium journeys passed: packaged general authoring/monitoring, functional propagation/recovery/Join, typed external-tool authoring and testing, and independent module controls. Hosted candidate results will be recorded below.
+Additional checks passed: 361 native Elsa scheduling assertions; the strict-driver native-memory probe (13 scenarios across four hard-terminated process lifetimes); six actual service corruption/restart scenarios; Go race tests and JavaScript graph tests; x64 web packaging/installer checks. The [strict native recovery observations](benchmarks/native-memory-strict-recovery-x64.json) retain native memory/union/presence, strict Join, structured ForEach isolation, background completion and cancellation results. All four Chromium journeys passed: packaged general authoring/monitoring, functional propagation/recovery/Join, typed external-tool authoring and testing, and independent module controls. Hosted [qualification run 48830724839](https://github.com/Xin-Software/xin-agent/actions/runs/48830724839) passed on implementation candidate `560fe0cfaa59400740ae0e5649aa5b265944fabe`: complete server driver, native x64 and ARM64 web race/tests/packages/installers, and packaged Chromium journeys. The release job was skipped as intended. This report-only follow-up changes no tested implementation.
 
 The registered-tool suite exposed a pre-existing test race: cancellation reused a one-second timeout tool. Its dedicated cancellation fixture now has a twelve-second ceiling; the separate one-second timeout case is retained. No production cancellation policy changed.
 
