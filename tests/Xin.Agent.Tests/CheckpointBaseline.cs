@@ -55,33 +55,8 @@ internal static class CheckpointBaseline
         Continuations = new(state.Continuations)
     };
 
-    internal static Dictionary<string, OperationalValue<JsonElement>> ReadOperational(ActivityExecutionContext context)
-    {
-        var db = context.GetRequiredService<IBlockState>();
-        var graph = context.GetRequiredService<Catalog>().DesignFor(db.BlockVersion(context.ExecutionRunId()))!;
-        var view = db.BlockValues(context.ExecutionRunId()).Where(p => p.Key == "input" || p.Key.StartsWith("vars.session.", StringComparison.Ordinal))
-            .ToDictionary(p => p.Key, p => (OperationalValue<JsonElement>)new Successful<JsonElement>(JsonSerializer.Deserialize<JsonElement>(p.Value)));
-        var state = State(context, graph);
-        foreach (var (key, value) in state.Values)
-        {
-            view[key] = value;
-            foreach (var outcome in state.Outcomes.GetValueOrDefault(key) ?? [])
-            {
-                view["ports." + key + "." + outcome] = value;
-                if (outcome == "failed") view["failure." + key] = value;
-            }
-        }
-        return view;
-    }
-
-    public static Dictionary<string, string> Read(ActivityExecutionContext context)
-    {
-        var view = new Dictionary<string, string> { ["$native"] = "true" };
-        foreach (var (key, value) in ReadOperational(context))
-            if (value is Successful<JsonElement> success) view[key] = success.Value.GetRawText();
-        return view;
-    }
-
+    // Frozen state/read/write benchmark paths remain unchanged. Unused production
+    // admission-view adapters were removed with the aggregate IBlockState reader.
     internal static UnsuccessfulInput[] Continuations(ActivityExecutionContext context, WorkflowDesign graph, WorkflowRow row)
     {
         var state = State(context, graph);
