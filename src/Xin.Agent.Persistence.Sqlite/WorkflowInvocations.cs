@@ -154,7 +154,7 @@ public sealed partial class RunStore : IWorkflowInvocations
                     ) != null
                 )
                     throw new InvalidOperationException("ancestor_unavailable");
-                if (tools && TreeEvents(parent, "tool.started") >= Limits.Tools)
+                if (tools && TreeToolAdmissions(parent) >= Limits.Tools)
                     throw new InvalidOperationException("tool_limit");
                 var child = InsertRun(
                     owner,
@@ -215,17 +215,18 @@ public sealed partial class RunStore : IWorkflowInvocations
             return ReadInvocations("parent=$0 AND visit=$1 AND bookmark=$2", parent, visit, bookmark);
         });
 
-    private long TreeEvents(string run, string type) =>
-        Convert.ToInt64(
-            writer.Scalar(
-                """
-                SELECT count(*) FROM journal WHERE type=$1 AND run IN (SELECT child FROM run_tree WHERE ancestor=
-                    COALESCE((SELECT root FROM invocations WHERE child=$0),$0))
-                """,
-                run,
-                type
-            )
-        );
+    private long TreeActivityCharges(string run) => Convert.ToInt64(writer.Scalar("""
+        SELECT COALESCE(sum(activations),0) FROM activity_charges WHERE run IN
+        (SELECT child FROM run_tree WHERE ancestor=COALESCE((SELECT root FROM invocations WHERE child=$0),$0))
+        """, run));
+
+    // Receipts are charged at admission, including failed/cancelled operations. Deterministic
+    // child calls do not consume the model-tool budget. All callers hold writer's transaction.
+    private long TreeToolAdmissions(string run) => Convert.ToInt64(writer.Scalar("""
+        WITH tree AS (SELECT child FROM run_tree WHERE ancestor=COALESCE((SELECT root FROM invocations WHERE child=$0),$0))
+        SELECT (SELECT count(*) FROM local_calls WHERE run IN tree) +
+               (SELECT count(*) FROM invocations WHERE tool=1 AND parent IN tree)
+        """, run));
 
     private const string InvocationQuery = """
         SELECT parent,root,child,visit,call_key,binding,state,result,

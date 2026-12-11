@@ -22,7 +22,7 @@ public sealed partial class RunStore
         lock (writer.Sync) return (HasExternalIntent(run) && !HasDelegatedResult(run)) ||
             writer.Scalar("SELECT 1 FROM local_intents WHERE run=$0 AND done=0", run) != null ||
             writer.Scalar("SELECT 1 FROM local_calls WHERE run=$0 AND (visit=$1 OR visit IS NULL) AND done=0 AND (intent=1 OR id IN (SELECT call FROM tool_approvals WHERE call IS NOT NULL))", run, visit) != null ||
-            writer.Scalar("SELECT 1 FROM attempts a LEFT JOIN model_prompts p ON p.attempt=a.id WHERE a.run=$0 AND (p.visit=$1 OR p.visit IS NULL) AND a.state<>'settled'", run, visit) != null ||
+            writer.Scalar("SELECT 1 FROM attempts a WHERE a.run=$0 AND (a.visit=$1 OR a.visit IS NULL) AND a.state<>'settled'", run, visit) != null ||
             HasUnsettledChildren(run, visit);
     }
 

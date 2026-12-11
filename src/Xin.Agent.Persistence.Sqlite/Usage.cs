@@ -16,7 +16,7 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
     internal void InitializeUsage() => writer.Write(() => writer.Exec("""
         CREATE TABLE IF NOT EXISTS usage_detail(attempt TEXT PRIMARY KEY,cached INTEGER,reasoning INTEGER);
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id),
-          input_cap INTEGER NOT NULL, output_cap INTEGER NOT NULL, input INTEGER, output INTEGER, state TEXT NOT NULL);
+          input_cap INTEGER NOT NULL, output_cap INTEGER NOT NULL, input INTEGER, output INTEGER, state TEXT NOT NULL,block TEXT,visit TEXT);
         CREATE TABLE IF NOT EXISTS model_prompts(attempt TEXT PRIMARY KEY REFERENCES attempts(id),block TEXT,visit TEXT,parts TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS run_attempts ON attempts(run);
         """));
@@ -52,7 +52,7 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         var used = UsageForRun(root, true);
         if (!OperationScope.CanAdmit(run, writer.Scalar("SELECT state FROM runs WHERE id=$0", run) as string) || inputCap < 1 || outputCap < 1)
             throw new InvalidOperationException("provider_budget_unavailable");
-        var unsettled = writer.Rows("SELECT a.state,p.visit FROM attempts a LEFT JOIN model_prompts p ON p.attempt=a.id WHERE a.run=$0 AND a.state<>'settled'",
+        var unsettled = writer.Rows("SELECT a.state,a.visit FROM attempts a WHERE a.run=$0 AND a.state<>'settled'",
             r => (State: r.GetString(0), Visit: r.IsDBNull(1) ? null : r.GetString(1)), run);
         if (unsettled.Any(a => a.State != "reserved" || !OperationScope.Allows(run) || !OperationScope.OtherActive(run, a.Visit)) || writer.Scalar("SELECT 1 FROM attempts WHERE state='uncertain' AND run IN (SELECT child FROM run_tree WHERE ancestor=$0)", root) != null) throw new InvalidOperationException("usage_uncertain");
         if (used.Calls >= Limits.Calls) throw new InvalidOperationException("provider_call_limit");
@@ -68,10 +68,11 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         if (chargedInput + inputCap > Limits.CumulativeInput) throw new InvalidOperationException("input_budget_limit");
         if (chargedOutput + outputCap > Limits.CumulativeOutput) throw new InvalidOperationException("output_budget_limit");
         var id = Guid.NewGuid().ToString("N");
-        writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved')", id, run, inputCap, outputCap);
+        var block = catalog.CurrentBlock.Value;
+        writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved',$4,$5)", id, run, inputCap, outputCap,
+            block?.Run == run ? block?.Block : null, block?.Run == run ? block?.Visit : null);
         if (prompt != null)
         {
-            var block = catalog.CurrentBlock.Value;
             var parts = prompt.Select(p => new
             {
                 role = catalog.Secrets.Redact(p.Role),
@@ -119,8 +120,8 @@ public sealed partial class RunStore
         {
             Get(owner, run);
             return writer.Rows("""
-                SELECT a.id,p.block,v.title,v.number,p.attempt FROM attempts a
-                LEFT JOIN model_prompts p ON p.attempt=a.id LEFT JOIN block_visits v ON v.visit=p.visit
+                SELECT a.id,a.block,v.title,v.number,p.attempt FROM attempts a
+                LEFT JOIN model_prompts p ON p.attempt=a.id LEFT JOIN block_visits v ON v.visit=a.visit
                 WHERE a.run=$0 ORDER BY a.rowid
                 """, r => new
             {

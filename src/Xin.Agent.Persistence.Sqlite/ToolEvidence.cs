@@ -7,10 +7,8 @@ public sealed partial class RunStore
     private string InvokeServiceName(string run)
     {
         DemandResource(run, "tool", "service_name");
-        if (!OperationAdmitted(run) ||
-            TreeEvents(run, "tool.started") >= Limits.Tools)
-            throw new InvalidOperationException("tool_limit");
-        journal.Append(run, "tool.started");
+        var call = AdmitLocalCall(run, "service_name");
+        writer.Exec("UPDATE local_calls SET done=1 WHERE id=$0", call);
         const string result = "xin-agent";
         journal.Append(run, "tool.completed");
         return result;

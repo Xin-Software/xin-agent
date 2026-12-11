@@ -13,7 +13,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     public IResourceAccounting Accounting => accounting;
     public IWorkflowDefinitions Definitions { get; }
     private readonly SemaphoreSlim wake = new(0, 8);
-    internal const int SupportedSchema = 4;
+    internal const int SupportedSchema = 5;
     private const string Columns = "id,workflow,version,state,created,result,session,CASE WHEN result IS NOT NULL THEN (SELECT CASE WHEN json_valid(body) THEN json_type(body,'$.customProperties.xinData') END FROM workflow_revisions WHERE version=runs.version) END,(SELECT value FROM block_values WHERE run=runs.id AND name='reply.outcome' AND runs.state='completed')";
 
     public Catalog Catalog { get; }
@@ -40,7 +40,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (Convert.ToInt32(writer.Scalar("PRAGMA user_version")) > SupportedSchema)
             throw new InvalidOperationException("Unsupported application database version");
         var schema = Convert.ToInt32(writer.Scalar("PRAGMA user_version"));
-        if (schema is not (0 or 4)) throw new InvalidDataException("Obsolete development database. Reset Xin state before starting the typed-only server.");
+        if (schema is not (0 or 5)) throw new InvalidDataException("Obsolete development database. Reset Xin state before starting the typed-only server.");
         if (schema == 0) writer.Write(() => writer.Exec("""
             CREATE TABLE runs(id TEXT PRIMARY KEY, owner TEXT NOT NULL, key TEXT NOT NULL,
               workflow TEXT NOT NULL, version TEXT NOT NULL, prompt TEXT NOT NULL, state TEXT NOT NULL,
@@ -48,11 +48,13 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
             CREATE INDEX ready ON runs(state,created);
             CREATE TABLE journal(run TEXT REFERENCES runs(id), seq INTEGER, occurred TEXT NOT NULL,
               type TEXT NOT NULL, activity TEXT, occurrence TEXT, PRIMARY KEY(run,seq));
+            CREATE TABLE activity_charges(run TEXT PRIMARY KEY REFERENCES runs(id),activations INTEGER NOT NULL);
+            CREATE TABLE mutation_receipts(run TEXT REFERENCES runs(id),visit TEXT,variable TEXT NOT NULL,value TEXT NOT NULL,PRIMARY KEY(run,visit));
             CREATE TABLE sessions(id TEXT PRIMARY KEY,owner TEXT NOT NULL,workflow TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,
                 binding TEXT,checkpoint TEXT);
             CREATE TABLE session_updates(run TEXT PRIMARY KEY REFERENCES runs(id),binding TEXT NOT NULL,checkpoint TEXT NOT NULL);
             CREATE TABLE preferences(owner TEXT PRIMARY KEY,workflow TEXT);
-            PRAGMA user_version=4;
+            PRAGMA user_version=5;
             """));
         writer.Exec("CREATE TABLE IF NOT EXISTS resolutions(run TEXT NOT NULL REFERENCES runs(id),type TEXT NOT NULL,id TEXT NOT NULL,revision TEXT NOT NULL)");
         writer.Exec("CREATE INDEX IF NOT EXISTS resolutions_run ON resolutions(run)");

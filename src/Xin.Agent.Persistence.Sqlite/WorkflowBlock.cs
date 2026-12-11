@@ -42,7 +42,12 @@ public sealed partial class RunStore
 
     public string AssignTypedVariable(string run, string visit, WorkflowVariable variable, JsonElement operand, bool add) => writer.Write(() =>
     {
-        if (writer.Scalar("SELECT output FROM block_visits WHERE run=$0 AND visit=$1", run, visit) is string prior) return prior;
+        if (writer.Scalar("SELECT value FROM mutation_receipts WHERE run=$0 AND visit=$1", run, visit) is string prior)
+        {
+            if (writer.Scalar("SELECT variable FROM mutation_receipts WHERE run=$0 AND visit=$1", run, visit) as string != variable.Key)
+                throw new InvalidDataException("mutation_receipt_conflict");
+            return prior;
+        }
         var schema = ValueSchema.Compile(variable.Schema);
         if (add)
         {
@@ -56,7 +61,7 @@ public sealed partial class RunStore
         var output = operand.GetRawText();
         Catalog.Secrets.Reject(output);
         writer.Exec("INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)", run, variable.Key, output);
-        writer.Exec("UPDATE block_visits SET output=$2 WHERE run=$0 AND visit=$1", run, visit, output);
+        writer.Exec("INSERT INTO mutation_receipts VALUES($0,$1,$2,$3)", run, visit, variable.Key, output);
         return output;
     });
 

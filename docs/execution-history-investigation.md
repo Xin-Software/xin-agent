@@ -1,6 +1,6 @@
 # Execution history ownership investigation
 
-Status: architectural investigation, not a production history replacement. Native memory is the accepted production architecture. This round does not rename the product, expose native Elsa endpoints, change Agent inference, or introduce another event store.
+Status: historical investigation. Its proposed native-history ownership is superseded by [first-class Xin execution records](execution-records-implementation.md). Source findings and measurements remain relevant. Native memory is the accepted production architecture. This round does not rename the product, expose native Elsa endpoints, change Agent inference, or introduce another event store.
 
 ## Baseline and scope
 

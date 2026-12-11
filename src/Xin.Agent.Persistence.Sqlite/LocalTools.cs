@@ -32,17 +32,19 @@ public sealed partial class RunStore
         }
     }
 
-    public string BeginLocalCall(string run, string? toolName = null) => writer.Write(() =>
+    public string BeginLocalCall(string run, string? toolName = null) => writer.Write(() => AdmitLocalCall(run, toolName));
+
+    private string AdmitLocalCall(string run, string? toolName)
     {
         if (!OperationAdmitted(run) ||
-            TreeEvents(run, "tool.started") >= Limits.Tools)
+            TreeToolAdmissions(run) >= Limits.Tools)
             throw new InvalidOperationException("tool_limit");
         var call = Guid.NewGuid().ToString("N");
         var occurrence = Catalog.CurrentBlock.Value;
         writer.Exec("INSERT INTO local_calls(id,run,intent,done,visit) VALUES($0,$1,0,0,$2)", call, run, occurrence?.Run == run ? occurrence?.Visit : null);
         journal.Append(run, "tool.started", new { tool = toolName });
         return call;
-    });
+    }
 
     public void LocalIntent(string run, string call) => writer.Write(() =>
     {
