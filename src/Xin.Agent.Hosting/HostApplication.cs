@@ -173,18 +173,24 @@ public static class HostApplication
         elsa.UseWorkflowManagement(management =>
         {
             management.UseDapper();
-            // Xin records governed evidence separately. Native lifecycle records remain;
+            // Xin owns public execution records. Optional native payloads stay excluded;
             // operationResult is a mandatory context receipt, independent of log output capture.
             management.SetDefaultLogPersistenceMode(Elsa.Workflows.LogPersistence.LogPersistenceMode.Exclude);
         });
         elsa.UseWorkflowRuntime(runtime => runtime.UseDapper());
         elsa.Apply();
+        if (!bool.Parse(config["XIN_ENGINE_DIAGNOSTICS"] ?? "false"))
+        {
+            builder.Services.AddScoped<Elsa.Workflows.Runtime.ILogRecordSink<Elsa.Workflows.Runtime.Entities.ActivityExecutionRecord>, DisabledEngineDiagnostics>();
+            builder.Services.AddScoped<Elsa.Workflows.Runtime.ILogRecordSink<Elsa.Workflows.Runtime.Entities.WorkflowExecutionLogRecord>, DisabledEngineDiagnostics>();
+        }
         var databaseMiB = int.Parse(config["XIN_DATABASE_MIB"] ?? "512");
         builder.Services.AddSingleton<ActiveRunRegistry>();
-        builder.Services.AddSingleton(sp => new RunStore(Path.Combine(directory, "xin.db"), limits, databaseMiB, catalog, sp.GetRequiredService<ActiveRunRegistry>()));
+        builder.Services.AddSingleton(sp => new RunStore(Path.Combine(directory, "xin.db"), limits, databaseMiB, catalog, sp.GetRequiredService<ActiveRunRegistry>(), bool.Parse(config["XIN_CAPTURE_EVIDENCE"] ?? "true")));
         builder.Services.AddSingleton<IRunAdmission>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<ISessionStore>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IResourceAccounting>(sp => sp.GetRequiredService<RunStore>().Accounting);
+        builder.Services.AddSingleton<IExecutionRecords>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IExecutionJournal>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IWorkflowDefinitions>(sp => sp.GetRequiredService<RunStore>().Definitions);
         builder.Services.AddSingleton<IHumanInteractions>(sp => sp.GetRequiredService<RunStore>());
@@ -300,6 +306,13 @@ public static class HostApplication
             return await library.Manage(action, doc.RootElement, Protocol.Owner(ctx));
         });
         app.MapGet("/v1/workflows", () => Protocol.Workflows(catalog));
+        app.MapGet("/v1/executions", (HttpContext ctx, RunStore db, string? after, int? limit, string? workflow, string? status) => db.Executions(Protocol.Owner(ctx), after, limit ?? 50, workflow, status));
+        app.MapGet("/v1/executions/{id}", (HttpContext ctx, RunStore db, string id) => db.Execution(Protocol.Owner(ctx), id));
+        app.MapGet("/v1/executions/{id}/occurrences", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.Occurrences(Protocol.Owner(ctx), id, after, limit ?? 50));
+        app.MapGet("/v1/executions/{id}/occurrences/{occurrence}", (HttpContext ctx, RunStore db, string id, string occurrence) => db.Occurrence(Protocol.Owner(ctx), id, occurrence));
+        app.MapGet("/v1/executions/{id}/occurrences/{occurrence}/evidence/{direction}/{port}", (HttpContext ctx, RunStore db, string id, string occurrence, string direction, string port) => db.EvidenceValue(Protocol.Owner(ctx), id, occurrence, direction, port));
+        app.MapGet("/v1/executions/{id}/models", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.ModelInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
+        app.MapGet("/v1/executions/{id}/tools", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.ToolInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
         app.MapGet("/v1/runs", (HttpContext ctx, IRunAdmission db) => db.List(Protocol.Owner(ctx)));
         app.MapGet("/v1/runs/{id}", (string id, HttpContext ctx, IRunAdmission db) => db.Get(Protocol.Owner(ctx), id));
         app.MapPost("/v1/runs", async (HttpContext ctx, IRunAdmission db) =>

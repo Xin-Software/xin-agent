@@ -1,5 +1,7 @@
 # Native memory and persistence integration
 
+Historical implementation and qualification report. Native working memory remains authoritative. Subsequent execution-record and diagnostic-history changes are described in [execution records](execution-records-implementation.md); the logging configuration and schema numbers below describe this report’s candidate.
+
 Status: production integration implemented on `experimental/native-elsa-memory`; local and hosted qualification have passed for implementation candidate `560fe0cfaa59400740ae0e5649aa5b265944fabe`. The release candidate is unchanged. Results below distinguish source findings, executed experiments and outstanding checks.
 
 ## Decisions

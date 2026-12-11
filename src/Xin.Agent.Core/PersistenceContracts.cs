@@ -30,7 +30,6 @@ public interface ISessionStore
 public interface IExecutionJournal
 {
     object Inspect(string run, string section);
-    void RecordActivity(string run, string activity, string occurrence, string type, double? durationMs = null);
     List<JournalEvent> Events(string owner, string id, long after, bool replay = true, string? eventType = null, string? activity = null, TraceFilter? filter = null);
     Evidence Snapshot(string run);
 }

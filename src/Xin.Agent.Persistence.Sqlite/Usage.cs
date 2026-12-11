@@ -2,7 +2,7 @@ using System.Text.Json;
 using Xin.Agent.Core;
 namespace Xin.Agent.Persistence.Sqlite;
 
-internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal journal, ExecutionLimits limits, Func<string, bool> policyCurrent, Catalog catalog) : IResourceAccounting
+internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal journal, ExecutionLimits limits, Func<string, bool> policyCurrent, Catalog catalog, bool captureEvidence) : IResourceAccounting
 {
     public ExecutionLimits Limits { get; } = limits;
     public void SetReason(string run, string reason) => writer.Write(() => writer.Exec("INSERT OR IGNORE INTO reasons VALUES($0,$1)", run, reason));
@@ -16,7 +16,8 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
     internal void InitializeUsage() => writer.Write(() => writer.Exec("""
         CREATE TABLE IF NOT EXISTS usage_detail(attempt TEXT PRIMARY KEY,cached INTEGER,reasoning INTEGER);
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id),
-          input_cap INTEGER NOT NULL, output_cap INTEGER NOT NULL, input INTEGER, output INTEGER, state TEXT NOT NULL,block TEXT,visit TEXT);
+          input_cap INTEGER NOT NULL, output_cap INTEGER NOT NULL, input INTEGER, output INTEGER, state TEXT NOT NULL,block TEXT,visit TEXT,started TEXT NOT NULL,settled TEXT,
+          provider TEXT,model TEXT,duration REAL,finish TEXT);
         CREATE TABLE IF NOT EXISTS model_prompts(attempt TEXT PRIMARY KEY REFERENCES attempts(id),block TEXT,visit TEXT,parts TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS run_attempts ON attempts(run);
         """));
@@ -69,9 +70,13 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
         if (chargedOutput + outputCap > Limits.CumulativeOutput) throw new InvalidOperationException("output_budget_limit");
         var id = Guid.NewGuid().ToString("N");
         var block = catalog.CurrentBlock.Value;
-        writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved',$4,$5)", id, run, inputCap, outputCap,
-            block?.Run == run ? block?.Block : null, block?.Run == run ? block?.Visit : null);
-        if (prompt != null)
+        var visit = block?.Run == run ? block?.Visit : null;
+        var binding = writer.Scalar("SELECT binding FROM activity_occurrences WHERE visit=$0 AND run=$1", visit, run) as string;
+        var configuration = binding == null ? (JsonElement?)null : JsonSerializer.Deserialize<JsonElement>(binding);
+        string? Setting(string key) => configuration is { } value && value.TryGetProperty(key, out var property) && property.ValueKind == JsonValueKind.String ? property.GetString() : null;
+        writer.Exec("INSERT INTO attempts VALUES($0,$1,$2,$3,NULL,NULL,'reserved',$4,$5,$6,NULL,$7,$8,NULL,NULL)", id, run, inputCap, outputCap,
+            block?.Run == run ? block?.Block : null, visit, DateTimeOffset.UtcNow.ToString("O"), Setting("provider"), Setting("model"));
+        if (captureEvidence && prompt != null)
         {
             var parts = prompt.Select(p => new
             {
@@ -107,6 +112,8 @@ internal sealed class SqliteAccounting(SqliteWriteContext writer, SqliteJournal 
             """, run, attempt, input, output, cached, reasoning) == 1;
         if (!settled)
             writer.Exec("UPDATE attempts SET state='uncertain',input=$2,output=$3 WHERE run=$0 AND id=$1 AND state='reserved'", run, attempt, input, output);
+        writer.Exec("UPDATE attempts SET settled=$2,duration=$3,finish=$4 WHERE run=$0 AND id=$1", run, attempt,
+            settled ? DateTimeOffset.UtcNow.ToString("O") : null, elapsedMs, finish == null ? null : catalog.Secrets.Redact(finish));
         journal.Append(run, settled ? "inference.completed" : "inference.uncertain", new { attemptId = attempt, input, output, cached, reasoning, elapsedMs, finish });
         return settled;
     });
@@ -121,7 +128,7 @@ public sealed partial class RunStore
             Get(owner, run);
             return writer.Rows("""
                 SELECT a.id,a.block,v.title,v.number,p.attempt FROM attempts a
-                LEFT JOIN model_prompts p ON p.attempt=a.id LEFT JOIN block_visits v ON v.visit=a.visit
+                LEFT JOIN model_prompts p ON p.attempt=a.id LEFT JOIN activity_occurrences v ON v.visit=a.visit
                 WHERE a.run=$0 ORDER BY a.rowid
                 """, r => new
             {

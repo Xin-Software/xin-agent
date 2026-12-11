@@ -41,14 +41,14 @@ public sealed partial class RunStore
             throw new InvalidOperationException("tool_limit");
         var call = Guid.NewGuid().ToString("N");
         var occurrence = Catalog.CurrentBlock.Value;
-        writer.Exec("INSERT INTO local_calls(id,run,intent,done,visit) VALUES($0,$1,0,0,$2)", call, run, occurrence?.Run == run ? occurrence?.Visit : null);
+        writer.Exec("INSERT INTO local_calls(id,run,intent,done,visit,tool,started,status) VALUES($0,$1,0,0,$2,$3,$4,'admitted')", call, run, occurrence?.Run == run ? occurrence?.Visit : null, toolName, Now());
         journal.Append(run, "tool.started", new { tool = toolName });
         return call;
     }
 
     public void LocalIntent(string run, string call) => writer.Write(() =>
     {
-        if (!OperationAdmitted(run) || writer.Exec("UPDATE local_calls SET intent=1 WHERE run=$0 AND id=$1 AND done=0 AND intent=0", run, call) != 1)
+        if (!OperationAdmitted(run) || writer.Exec("UPDATE local_calls SET intent=1,status='dispatched' WHERE run=$0 AND id=$1 AND done=0 AND intent=0", run, call) != 1)
             throw new InvalidOperationException("local_operation_uncertain");
         journal.Append(run, "tool.intent");
         return 0;
@@ -56,7 +56,12 @@ public sealed partial class RunStore
 
     public void EndLocalCall(string run, string call, bool completed, object? evidence = null) => writer.Write(() =>
     {
-        if (completed) writer.Exec("UPDATE local_calls SET done=1 WHERE run=$0 AND id=$1", run, call);
+        writer.Exec("""
+            UPDATE local_calls SET done=$2,
+                settled=CASE WHEN $2 OR (intent=0 AND NOT EXISTS(SELECT 1 FROM tool_approvals WHERE call=local_calls.id)) THEN $3 END,
+                status=CASE WHEN $2 THEN 'completed' WHEN intent=1 OR EXISTS(SELECT 1 FROM tool_approvals WHERE call=local_calls.id) THEN 'uncertain' ELSE 'failed' END,result=$4
+            WHERE run=$0 AND id=$1 AND done=0
+            """, run, call, completed, Now(), captureEvidence && evidence != null ? JsonSerializer.Serialize(Catalog.Secrets.Redact(JsonSerializer.SerializeToElement(evidence, JsonSerializerOptions.Web)), JsonSerializerOptions.Web) : null);
         journal.Append(run, completed ? "tool.completed" : "tool.failed", evidence == null ? null : Catalog.Secrets.Redact(JsonSerializer.SerializeToElement(evidence, JsonSerializerOptions.Web)));
         return 0;
     });
@@ -68,7 +73,7 @@ public sealed partial class RunStore
         writer.Exec("INSERT OR IGNORE INTO workspace_usage VALUES($0,0,0)", workspace);
         if (writer.Exec("UPDATE workspace_usage SET files=files+1,bytes=bytes+$1 WHERE workspace=$0 AND files<4096 AND bytes+$1<=16777216", workspace, bytes) != 1)
             throw new InvalidOperationException("workspace_write_quota");
-        if (!OperationAdmitted(run) || writer.Exec("UPDATE local_calls SET intent=1 WHERE run=$0 AND id=$1 AND done=0 AND intent=0", run, call) != 1)
+        if (!OperationAdmitted(run) || writer.Exec("UPDATE local_calls SET intent=1,status='dispatched' WHERE run=$0 AND id=$1 AND done=0 AND intent=0", run, call) != 1)
             throw new InvalidOperationException("local_operation_uncertain");
         journal.Append(run, "tool.intent");
         return 0;

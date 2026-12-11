@@ -4,11 +4,12 @@ using Microsoft.Data.Sqlite;
 
 namespace Xin.Agent.Persistence.Sqlite;
 
-public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore, IExecutionJournal, IHumanInteractions, IRunDispatch, IBlockState, IResourceUse, IToolOperations
+public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore, IExecutionJournal, IExecutionRecords, IHumanInteractions, IRunDispatch, IBlockState, IResourceUse, IToolOperations
 {
     private readonly SqliteConnection db;
     private readonly SqliteWriteContext writer;
     private readonly SqliteJournal journal;
+    private readonly bool captureEvidence;
     private readonly SqliteAccounting accounting;
     public IResourceAccounting Accounting => accounting;
     public IWorkflowDefinitions Definitions { get; }
@@ -20,8 +21,9 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     private ActiveRunRegistry Active { get; }
     public ExecutionLimits Limits { get; }
 
-    public RunStore(string path, ExecutionLimits? limits = null, int databaseMiB = 512, Catalog? catalog = null, ActiveRunRegistry? active = null)
+    public RunStore(string path, ExecutionLimits? limits = null, int databaseMiB = 512, Catalog? catalog = null, ActiveRunRegistry? active = null, bool captureEvidence = true)
     {
+        this.captureEvidence = captureEvidence;
         Active = active ?? new();
         Catalog = catalog ?? new();
         Limits = limits ?? new ExecutionLimits();
@@ -29,8 +31,8 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (databaseMiB is < 1 or > 16384) throw new InvalidDataException("Application database limit must be 1 to 16384 MiB");
         db.Open();
         writer = new(db);
-        journal = new(writer, Catalog);
-        accounting = new(writer, journal, Limits, InvocationPolicyCurrent, Catalog);
+        journal = new(writer, Catalog, captureEvidence);
+        accounting = new(writer, journal, Limits, InvocationPolicyCurrent, Catalog, captureEvidence);
         Definitions = new SqliteWorkflowDefinitions(writer);
         var pages = databaseMiB * 1048576L / Convert.ToInt64(writer.Scalar("PRAGMA page_size"));
         if (Convert.ToInt64(writer.Scalar($"PRAGMA max_page_count={pages}")) > pages)
@@ -44,7 +46,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         if (schema == 0) writer.Write(() => writer.Exec("""
             CREATE TABLE runs(id TEXT PRIMARY KEY, owner TEXT NOT NULL, key TEXT NOT NULL,
               workflow TEXT NOT NULL, version TEXT NOT NULL, prompt TEXT NOT NULL, state TEXT NOT NULL,
-              created TEXT NOT NULL, result TEXT, session TEXT REFERENCES sessions(id), UNIQUE(owner,key));
+              created TEXT NOT NULL, result TEXT, session TEXT REFERENCES sessions(id),updated TEXT NOT NULL,checkpoint_at TEXT, UNIQUE(owner,key));
             CREATE INDEX ready ON runs(state,created);
             CREATE TABLE journal(run TEXT REFERENCES runs(id), seq INTEGER, occurred TEXT NOT NULL,
               type TEXT NOT NULL, activity TEXT, occurrence TEXT, PRIMARY KEY(run,seq));
@@ -69,7 +71,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
         writer.Exec("CREATE TEMP TABLE dispatching(run TEXT PRIMARY KEY)");
         writer.Exec("CREATE TABLE IF NOT EXISTS reasons(run TEXT PRIMARY KEY REFERENCES runs(id),reason TEXT NOT NULL)");
         writer.Exec("CREATE TABLE IF NOT EXISTS remote_checkpoints(run TEXT PRIMARY KEY REFERENCES runs(id),checkpoint TEXT)");
-        writer.Exec("CREATE TABLE IF NOT EXISTS local_calls(id TEXT PRIMARY KEY,run TEXT REFERENCES runs(id),intent INTEGER NOT NULL,done INTEGER NOT NULL,visit TEXT)");
+        writer.Exec("CREATE TABLE IF NOT EXISTS local_calls(id TEXT PRIMARY KEY,run TEXT REFERENCES runs(id),intent INTEGER NOT NULL,done INTEGER NOT NULL,visit TEXT,tool TEXT,started TEXT NOT NULL,settled TEXT,status TEXT NOT NULL,result TEXT)");
         if (writer.Scalar("SELECT 1 FROM pragma_table_info('local_calls') WHERE name='visit'") == null)
             throw new InvalidDataException("Obsolete development state. Reset the state directory for the operational value architecture.");
         writer.Exec("CREATE TABLE IF NOT EXISTS payloads(run TEXT NOT NULL,seq INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(run,seq),FOREIGN KEY(run,seq) REFERENCES journal(run,seq))");
@@ -139,7 +141,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
     private Run InsertRun(string owner, Submission input)
     {
         var id = Guid.NewGuid().ToString("N");
-        writer.Exec("INSERT INTO runs VALUES($0,$1,$2,$3,$4,$5,'queued',$6,NULL,$7)", id, owner, input.Key,
+        writer.Exec("INSERT INTO runs(id,owner,key,workflow,version,prompt,state,created,result,session,updated) VALUES($0,$1,$2,$3,$4,$5,'queued',$6,NULL,$7,$6)", id, owner, input.Key,
             input.Workflow, input.Version, input.Prompt, Now(), input.SessionId);
         if (input.SessionId != null)
             writer.Exec("INSERT INTO block_values(run,name,value) SELECT $0,name,value FROM session_variables WHERE session=$1", id, input.SessionId);
@@ -336,7 +338,7 @@ public sealed partial class RunStore : IDisposable, IRunAdmission, ISessionStore
 
     private void Change(string id, string state, string? result = null)
     {
-        writer.Exec("UPDATE runs SET state=$1,result=$2 WHERE id=$0", id, state, result);
+        writer.Exec("UPDATE runs SET state=$1,result=$2,updated=$3 WHERE id=$0", id, state, result, Now());
         if (state is "cancelling" or "cancelled" or "uncertain" or "failed" or "interrupted")
         {
             foreach (var child in writer.Rows("SELECT child,state FROM invocations JOIN runs ON child=id WHERE parent=$0 AND state IN ('running','queued','resuming','suspended')",

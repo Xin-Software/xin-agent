@@ -195,6 +195,13 @@ public static class Protocol
                 case "execution/subscribe": Fields.Object(p, "runId", "afterSequence", "previews"); break;
                 case "execution/trace": Fields.Object(p, "runId", "afterSequence", "eventType", "activityId", "workflow", "workflowVersion", "from", "until", "resourceId", "outcome"); break;
                 case "execution/annotate": Fields.Object(p, "runId", "note"); break;
+                case "execution/list": return db.Executions(owner, Fields.Text(p, "after", 128), (int)Fields.Number(p, "limit", 50), Fields.Text(p, "workflow", 128), Fields.Text(p, "status", 32));
+                case "execution/detail": return db.Execution(owner, Id("executionId"));
+                case "execution/occurrences": return db.Occurrences(owner, Id("executionId"), Fields.Text(p, "after", 128), (int)Fields.Number(p, "limit", 50));
+                case "execution/occurrence": return db.Occurrence(owner, Id("executionId"), Id("occurrenceId"));
+                case "execution/value-evidence": return db.EvidenceValue(owner, Id("executionId"), Id("occurrenceId"), Id("direction"), Id("portId"));
+                case "execution/models": return db.ModelInvocations(owner, Id("executionId"), Fields.Text(p, "after", 128), (int)Fields.Number(p, "limit", 50));
+                case "execution/tools": return db.ToolInvocations(owner, Id("executionId"), Fields.Text(p, "after", 128), (int)Fields.Number(p, "limit", 50));
                 case "execution/history": Fields.Object(p, "workflow", "limit"); break;
             }
             static bool Boolean(JsonElement value) => value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiError(422, "expected_boolean") };

@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Xin.Agent.Persistence.Sqlite;
 
-internal sealed class SqliteJournal(SqliteWriteContext writer, Catalog catalog)
+internal sealed class SqliteJournal(SqliteWriteContext writer, Catalog catalog, bool captureEvidence)
 {
     internal void Append(string id, string type, object? payload = null)
     {
@@ -13,6 +13,9 @@ internal sealed class SqliteJournal(SqliteWriteContext writer, Catalog catalog)
         if (payload != null) Payload(id, payload);
     }
 
-    internal void Payload(string run, object data) =>
+    internal void Payload(string run, object data)
+    {
+        if (!captureEvidence) return;
         writer.Exec("INSERT INTO payloads SELECT $0,MAX(seq),$1 FROM journal WHERE run=$0", run, JsonSerializer.Serialize(data, JsonSerializerOptions.Web));
+    }
 }

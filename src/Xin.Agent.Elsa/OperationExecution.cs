@@ -98,7 +98,7 @@ public sealed class AsyncOperationBlock : Activity
     }
 }
 
-public sealed class OperationResumed(IRunDispatch dispatch) : INotificationHandler<BackgroundActivityExecutionCompleted>, INotificationHandler<WorkflowStateCommitted>
+public sealed class OperationResumed(IRunDispatch dispatch, IExecutionRecords records) : INotificationHandler<BackgroundActivityExecutionCompleted>, INotificationHandler<WorkflowStateCommitted>
 {
     public Task HandleAsync(BackgroundActivityExecutionCompleted notification, CancellationToken cancellationToken)
     {
@@ -107,6 +107,7 @@ public sealed class OperationResumed(IRunDispatch dispatch) : INotificationHandl
     }
     public Task HandleAsync(WorkflowStateCommitted notification, CancellationToken cancellationToken)
     {
+        records.CheckpointObserved(notification.WorkflowExecutionContext.Id);
         if (notification.WorkflowExecutionContext.TransientProperties.ContainsKey("Xin:OperationResumed"))
             dispatch.ResumeOperation(notification.WorkflowExecutionContext.Id);
         return Task.CompletedTask;

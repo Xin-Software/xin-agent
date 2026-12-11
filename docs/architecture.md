@@ -8,7 +8,7 @@ The base and AI executables each compose one local service. Both use the same HT
 | --- | --- |
 | Xin.Agent.Core | Plain .NET execution contracts, resource metadata, grants, principal, catalog and persisted authoring types. |
 | Xin.Agent.Elsa | Native activities, descriptor discovery, definition import, bookmark handling and execution coordination. Its persistence dependencies are Core interfaces. |
-| Xin.Agent.Persistence.Sqlite | Application state, migrations, journal and accounting. Commands share one write transaction when multiple records must agree. |
+| Xin.Agent.Persistence.Sqlite | Execution records, operational state and accounting. Commands share one write transaction when multiple records must agree. |
 | Xin.Agent.Tools | Independently registered workspace tools, Bubblewrap isolation and network controls. |
 | Xin.Agent.Hosting | Shared bootstrap, transports, authentication, telemetry and wiring for the two databases. Owns the optional external delegation HTTP adapter. |
 | Xin.Agent.AI.Module | Agent and inference activities, provider registration, model resolution and Agent Framework tool adapters. |
@@ -55,4 +55,6 @@ Native workflow resumes use Elsa 3.11's instance-locking runtime client with its
 
 ## Execution history ownership
 
-The current journal and visit records still participate in admission limits and session mutation receipts. They must not be disabled as optional diagnostics. The proposed native-history ownership boundary, explicit dependency audit, public inspection API and qualification findings are in [Execution history investigation](execution-history-investigation.md). This is a proposal for review, not an implemented replacement. Elsa Dapper currently has no shared cross-store commit transaction; durable working state and earlier history writes must be distinguished.
+Xin owns first-class execution and occurrence records, while Elsa owns scheduling, working memory and durable engine state. Activity/tool budgets, session-mutation receipts and model-attempt correlation are independent of optional payload evidence. Native diagnostic history is disabled by default through the installed log-sink extension points; bookmarks, variables, workflow instances and background receipts remain enabled.
+
+The [implementation report](execution-records-implementation.md) records the current consolidation and remaining consumer cutover. The [earlier native-history investigation](execution-history-investigation.md) is historical engineering evidence, not the selected public history architecture. Elsa Dapper has no shared cross-store commit transaction: persisted record observations, native checkpoint confirmation and operational settlement remain distinct.

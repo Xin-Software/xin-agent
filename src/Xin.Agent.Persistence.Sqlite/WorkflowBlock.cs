@@ -83,6 +83,7 @@ public sealed partial class RunStore
     public void BlockEvent(string run, string block, string visit, string type, object data) =>
         writer.Write(() =>
         {
+            RecordOccurrenceSemantics(run, visit, type, data);
             writer.Exec(
                 "INSERT INTO journal(run,seq,occurred,type,activity,occurrence) SELECT $0,COALESCE(MAX(seq),0)+1,$1,$2,$3,$4 FROM journal WHERE run=$0",
                 run,
