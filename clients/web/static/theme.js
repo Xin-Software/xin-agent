@@ -2,18 +2,36 @@
   const key = "xin-web-appearance";
   const system = window.matchMedia("(prefers-color-scheme: dark)");
   let preference = "system";
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved === "dark" || saved === "light") preference = saved;
-  } catch {}
+  let select;
+
+  function normalisePreference(saved) {
+    return saved === "dark" || saved === "light" ? saved : "system";
+  }
+
+  try { preference = normalisePreference(localStorage.getItem(key)); } catch {}
+
   function apply() {
     document.documentElement.dataset.theme =
       preference === "system" ? (system.matches ? "dark" : "light") : preference;
+    if (select) select.value = preference;
   }
   apply();
   system.addEventListener("change", apply);
+
+  window.addEventListener("storage", (event) => {
+    if (event.key !== key && event.key !== null) return;
+    try {
+      if (event.storageArea !== localStorage) return;
+      preference = normalisePreference(localStorage.getItem(key));
+    } catch {
+      return;
+    }
+    apply();
+  });
+
   document.addEventListener("DOMContentLoaded", () => {
-    const select = document.querySelector("#appearance");
+    select = document.querySelector("#appearance");
+    if (!select) return;
     select.value = preference;
     select.addEventListener("change", () => {
       preference = select.value;
