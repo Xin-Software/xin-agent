@@ -17,4 +17,4 @@ Run the Python scripts with `uv run` (inline websocket-client dependency) and Re
 
 Instrumented and uninstrumented measurements are distinct. Initial samples include cold execution; use subsequent samples for warm statistics. `/proc` counters are process observations, not SQLite transaction counts. The client polls every 2 ms in all configurations. Native commit counts are taken from actual commit notifications. Histories and fixture payloads contain synthetic test data only.
 
-See [engineering report](../../context-refinement-review.md) for causal interpretation, limits and qualification.
+The retained controlled samples support ongoing native completion-delivery performance investigation. This data is not a service-level benchmark or release threshold.

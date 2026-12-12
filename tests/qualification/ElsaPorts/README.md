@@ -12,7 +12,7 @@ The runner builds the fixture, uses fresh temporary SQLite databases, and runs e
 
 The native Event activities model durable waits. They do not exercise Xin human-interaction authority or UI. Host shutdown between steps is orderly. The fixture leaves Flowchart.UseTokenFlow at its package default of false and selects execution mode through DI options.
 
-See [the investigation report](../../../docs/elsa-port-investigation.md) for observed semantics, limitations and remaining qualification.
+These probes are intentionally separate from production execution code. They do not replace the release qualification suite or document a public contract.
 
 The extended probes use native FlowFork and FlowDecision with Stream, Cascade, Merge, Converge and Race metadata. They include nested conditional parallelism, unrelated waits and fresh Flowchart bodies inside native For iterations. ScopeProbe exercises the actual Xin RunStore scope implementation separately from Elsa scheduling, including its current repeated-visit intersection limitation.
 
@@ -38,7 +38,7 @@ Use a fresh directory for start. Three resume passes finish the loops and joins.
 The prototype leaves production storage unchanged. Its background adapter uses
 one JSON-text receipt per operation because the native object-typed receipt path
 cannot round-trip the strict generic union unchanged. See
-[the investigation report](../../../docs/native-memory-investigation.md) for
-negative findings, benchmark limitations and remaining qualification.
+the native Elsa variable semantics and Xin production persistence decisions in
+the [architecture documentation](../../../engineering/architecture/native-memory.md).
 
 Run `XIN_NATIVE_DRIVER=strict python3 tests/qualification/ElsaPorts/memory_run.py` from the repository to exercise the production operational-variable driver through SQLite and hard restarts. Omit the variable to retain the default Elsa comparison.

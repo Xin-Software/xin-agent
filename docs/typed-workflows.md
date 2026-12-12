@@ -214,7 +214,7 @@ The inspector provides **Recover from upstream failure**, the type-aware **Recov
 
 Native slot declarations and operational envelopes are validated on restoration. A single native run store remains authoritative; background tasks return captured completions for foreground publication. Run/session values, original failure evidence, callable receipts and original model call IDs retain their identities. Process loss before a local background job has delivered a durable completion is reported as interrupted or uncertain, never automatically replayed.
 
-The aggregate `Xin:Values` development format is incompatible with native slots and is rejected. Stop the development server and explicitly choose a fresh private state directory, or archive and reset the old directory yourself; the server does not migrate or delete it automatically. No deployed workflow migration is provided. See [functional binding architecture](functional-bindings.md) and [qualification progress](workflow-port-implementation.md) for executed checks and remaining implementation work.
+The aggregate `Xin:Values` development format is incompatible with native slots and is rejected. Stop the development server and explicitly choose a fresh private state directory, or archive and reset the old directory yourself; the server does not migrate or delete it automatically. No deployed workflow migration is provided.
 
 
 ## Dynamic configuration and trusted tool arguments
@@ -230,13 +230,13 @@ The native module abstraction remains one structured `TInput` and one structured
 
 Managed Agents with history enabled persist their native Agent Framework session, including model tool-call IDs and logical tool results, through the existing transactional cross-run checkpoint. Checkpoints are keyed by activity within the pinned workflow session. Concurrent Agents stage independent entries atomically; one Agent cannot read another's history. Checkpoints commit with successful workflow/session completion and are discarded on terminal failure or uncertainty. Model/provider binding changes are rejected before a provider request. Custom activities use only their supplied Context and never restore this session. Managed Inference has no conversation-history mode. There is no separate conversation database.
 
-See [native memory integration](native-memory-implementation.md) for commit boundaries, payload logging, fail-closed persistence and qualification.
+Native Elsa checkpoint state remains authoritative for run values and variables. Xin SQLite persists cross-run session state and execution evidence separately.
 
 ## First-class Context and the AI catalogue
 
 The public catalogue distinguishes Managed Inference (String, one request), Custom Inference (Context, one request), Managed Agent (String, MAF-managed loop), Custom Agent (Context, durable Xin-owned loop), and Intelligent Dispatch (String, one model-selected callable). Old Agent/Inference kinds are removed; recreate or republish development definitions explicitly.
 
-`{"type":"context"}` is a portable, bounded structured message value; it is never an implicit String conversion. See [Context implementation](context-ai-implementation.md) for the message contract, supported content and provider restrictions. Custom results expose `context` and `response` (`messages`, `text`, nullable `finishReason`). Custom Inference returns requested calls without executing them.
+`{"type":"context"}` is a portable, bounded structured message value; it is never an implicit String conversion. Custom results expose `context` and `response` (`messages`, `text`, nullable `finishReason`). Custom Inference returns requested calls without executing them.
 
 Create Context explicitly creates a user message from String. Construct Object with a Context contract can construct structured messages using ordinary bindings. Append Context combines ordered message lists. Select Context retains explicitly supplied zero-based message indices in original order. Each transformation validates the resulting call/result sequence and returns a new value. None synchronises execution or automatically compresses Context.
 

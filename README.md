@@ -63,8 +63,8 @@ Create a **Callable workflow**, edit its **Contract**, then publish. In a parent
 
 - Check for releases with `xin-agent update --check`. Install a verified update with `xin-agent update`. [Installation, credentials, backups and migration](docs/administration.md)
 - Inspect problems with `xin-agent doctor` and `xin-agent logs`. [Sessions, workflow editing and recovery](docs/operations.md)
-- [Release notes](docs/releases/v0.8.1.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
+- [Release notes](docs/releases/v0.9.0.md) · [API](docs/api.md) · [Architecture](docs/architecture.md) · [Source builds and qualification](docs/development.md)
 
-See [Typed workflows and shared contracts](docs/typed-workflows.md) for catalogue administration, value semantics, development-state reset and editable examples. The [.NET 11 functional workflow report](docs/functional-workflow-report.md) records execution semantics, qualification and limitations.
+See [Typed workflows and shared contracts](docs/typed-workflows.md) for catalogue administration, value semantics, development-state reset and editable examples.
 
 Development builds require the stable .NET SDK **11.0.101** pinned in `global.json` (C# 15). Install that SDK before running `scripts/qualify.sh`; release packages remain self-contained for Linux x64 and ARM64. Elsa remains pinned to 3.11.0.

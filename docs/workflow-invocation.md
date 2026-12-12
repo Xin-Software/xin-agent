@@ -1,16 +1,16 @@
 # Callable workflows
 
-Published workflows can opt into invocation. A call creates an ordinary child run with its own Elsa instance, activity state, human requests, workspace and execution evidence. The caller waits on an Elsa bookmark and releases its worker slot. The same call contract powers the **Call workflow** block and workflow tools selected on **Inference** and **Agent** blocks.
+Published workflows can opt into invocation. A call creates a child run with its own Elsa instance, activity state, human requests, workspace and execution evidence. The caller waits on a bookmark and releases its worker slot. The same contract powers **Call workflow** and workflow tools selected on Agent and Managed Inference activities.
 
 ## Create a callable workflow
 
-1. Open **Workflows** in `xin-web` with operator access and create a draft from **Callable workflow**. Its entry receives the caller’s input, and its final route returns a result.
-2. Open **Contract**. Give the workflow a description and choose its input and output types. To define an object, add named fields and open a field to set its type. Arrays have an editable item type. Select only the resources this child needs, such as a particular provider connection. Apply, validate and publish.
-3. In the parent, add **Call workflow**. Bind the prompt to an upstream output. Choose one published workflow under **Tools and callable revisions** and inspect the contract below it. To let a model choose whether to call it, select it in an Agent or Inference block’s tools. Publish the parent revision.
+1. Open **Workflows** in `xin-web` with operator access and create a draft from **Callable workflow**. Its explicit Workflow Input receives the caller’s value.
+2. Open **Contract**. Give the workflow a description and declare its input and named typed terminal outcomes. Select only the resources this child needs. Apply, validate and publish.
+3. In the parent, add **Call workflow**. Bind the input to an upstream value and pin one published workflow revision under **Tools and callable revisions**. Publish the parent revision.
 
 The editor stores the exact `workflow:<name>@<version>` binding on the parent. Republishing the child makes its new revision available for selection. Existing parents and sessions retain their pin. Unpublishing the target or removing its callable declaration revokes availability of its authored bindings. The permissions needed to invoke it and to delegate resources to it are separate. The parent's effective scope must include `workflow/<name>`. Each resource listed in the child's contract is intersected with the caller's scope and subject grants.
 
-Contracts accept strings, numbers, booleans, bounded arrays and objects with declared required fields. For example, `{"type":"object","properties":{"approved":"boolean","notes":{"type":"array","items":{"type":"string"}}}}` accepts an approval and up to 64 notes. Blocks exchange text, with structured values encoded as JSON. The service validates both admission input and child output. Model functions expose object properties directly. Scalar and array inputs use a single parameter named `input`. Inference makes one provider request and returns the workflow result for a single proposal, or a JSON array of correlated results for a batch. Agent restores its saved Agent Framework session and supplies each result under the original provider call ID.
+Contracts accept the supported typed subset of JSON Schema. The service validates admission input and each named outcome's result. Call Workflow exposes one typed port per declared outcome. See [Typed workflows](typed-workflows.md) for value, binding and outcome semantics.
 
 ## Inspect and operate
 

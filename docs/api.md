@@ -26,7 +26,7 @@ Upgrade GET /v1/ws with Authorization: Bearer TOKEN. The endpoint accepts native
 | session/rename | sessionId, title | Set the owned session’s display title (up to 96 characters) |
 | session/archive | sessionId, archived | Move the owned session between active and archived lists. Runs and pins remain accessible. |
 | session/get | sessionId | Session workflow and revision |
-| run/submit | input.prompt, idempotencyKey, optional workflow, workflowVersion and sessionId | Persisted run or selectionRequired |
+| run/submit | input.value for typed workflows, idempotencyKey, optional workflow, workflowVersion and sessionId | Persisted run or selectionRequired |
 | run/get, run/cancel | runId | Current run |
 | execution/subscribe | executionId, optional previews | Acknowledgment followed by current and changed record invalidations |
 | execution/unsubscribe | executionId | Whether a subscription was removed |
