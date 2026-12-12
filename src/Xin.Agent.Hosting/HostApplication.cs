@@ -144,7 +144,7 @@ public static class HostApplication
         elsa.Configure<Elsa.Workflows.Features.FlowchartFeature>();
         // Native instance locks serialize dispatcher and background-bookmark resumes before
         // either loads state. The local client alone permits competing checkpoint writes.
-        elsa.Configure<Elsa.Workflows.Runtime.Distributed.Features.DistributedRuntimeFeature>();
+        elsa.Configure<CompletionWorkerFeature>();
         builder.Services.Configure<Elsa.Common.DistributedHosting.DistributedLockingOptions>(options =>
             options.AllowLocalLockProviderInDistributedRuntime = true); // Xin remains a single-host SQLite server.
         elsa.UseWorkflows(w => w.WithDefaultWorkflowExecutionPipeline().WithDefaultActivityExecutionPipeline());

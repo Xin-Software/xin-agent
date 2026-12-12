@@ -226,6 +226,8 @@ public sealed class ValueSchema
             foreach (var item in value.EnumerateArray()) items!.ValidateNode(item, path + "[]");
     }
 
+    internal static void ValidateLogicalJson(JsonElement value) => ValidateExtra(value, "$", 0);
+
     private static void ValidateExtra(JsonElement value, string path, int depth)
     {
         if (depth > 12 || value.ValueKind == JsonValueKind.Number && !Numeric(value, out _) ||

@@ -10,6 +10,82 @@ public class ContextTests
 {
     private static JsonElement Json(string value) => JsonSerializer.Deserialize<JsonElement>(value);
 
+    [Theory]
+    [InlineData("{\"messages\":[],\"messages\":[]}")]
+    [InlineData("{\"messages\":[{\"role\":\"user\",\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"text\":\"x\"}]}]}")]
+    [InlineData("{\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"text\":\"x\",\"text\":\"y\"}]}]}")]
+    [InlineData("{\"messages\":[{\"role\":\"user\",\"content\":[]}]}")]
+    [InlineData("{\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\"}]}]}")]
+    [InlineData("{\"messages\":[{\"role\":\"user\",\"content\":[{\"kind\":\"text\",\"text\":null}]}]}")]
+    public void DuplicateAndMalformedContextFieldsAreRejected(string value) =>
+        Assert.Throws<InvalidDataException>(() => ContextContract.Validate(Json(value)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ToolPayloadsUseSharedLogicalJsonLimits(bool arguments)
+    {
+        string Wrap(string value) => arguments
+            ? "{\"messages\":[{\"role\":\"assistant\",\"content\":[{\"kind\":\"call\",\"callId\":\"a\",\"name\":\"tool\",\"arguments\":" + value + "}]}]}"
+            : "{\"messages\":[{\"role\":\"assistant\",\"content\":[{\"kind\":\"call\",\"callId\":\"a\",\"name\":\"tool\",\"arguments\":{}}]},{\"role\":\"tool\",\"content\":[{\"kind\":\"result\",\"callId\":\"a\",\"value\":" + value + "}]}]}";
+        ContextContract.Validate(Json(Wrap("{\"values\":[null,0,false,\"\",{}]}")));
+        foreach (var invalid in new[] {
+            "{\"a\":0,\"a\":1}",
+            "{\"nested\":{\"a\":0,\"a\":1}}",
+            "{\"items\":[" + string.Join(",", Enumerable.Repeat("0", 257)) + "]}",
+            "{\"nested\":" + new string('[', 14) + "0" + new string(']', 14) + "}",
+            "{" + string.Join(",", Enumerable.Range(0, 65).Select(i => "\"p" + i + "\":0")) + "}" })
+            Assert.Throws<InvalidDataException>(() => ContextContract.Validate(Json(Wrap(invalid))));
+    }
+
+    [Theory]
+    [InlineData("{\"x\":1,\"x\":2}")]
+    [InlineData("{\"x\":[{\"a\":0,\"a\":1}]}")]
+    public void ProviderRawArgumentsCannotHideDuplicateProperties(string arguments)
+    {
+        var raw = System.ClientModel.Primitives.ModelReaderWriter.Read<OpenAI.Chat.ChatToolCall>(
+            BinaryData.FromObjectAsJson(new { id = "c", type = "function", function = new { name = "tool", arguments } }));
+        Assert.Throws<InvalidDataException>(() => ContextMessages.Write([new(ChatRole.Assistant, "answer") { RawRepresentation = raw }]));
+    }
+
+    [Theory]
+    [InlineData("{\"role\":\"assistant\",\"content\":\"ok\",\"reasoning_content\":\"opaque\"}")]
+    [InlineData("{\"role\":\"assistant\",\"content\":\"ok\",\"continuation\":\"opaque\"}")]
+    public void UnmappedProviderMessageFieldsAreRejected(string message)
+    {
+        var raw = System.ClientModel.Primitives.ModelReaderWriter.Read<OpenAI.Chat.ChatCompletion>(
+            BinaryData.FromObjectAsJson(new { id = "r", created = 1700000000, model = "fixture", choices = new[] { new { index = 0, finish_reason = "stop", message = Json(message) } } }));
+        Assert.Throws<InvalidDataException>(() => ContextMessages.Write([new(ChatRole.Assistant, "answer") { RawRepresentation = raw }]));
+    }
+
+    [Theory]
+    [InlineData("{\"kind\":\"call\",\"callId\":\"a\",\"name\":\"t\",\"arguments\":null}")]
+    [InlineData("{\"kind\":\"call\",\"callId\":\"a\",\"name\":\"t\",\"arguments\":[]}")]
+    [InlineData("{\"kind\":\"call\",\"callId\":null,\"name\":\"t\",\"arguments\":{}}")]
+    [InlineData("{\"kind\":\"call\",\"callId\":\"a\",\"name\":0,\"arguments\":{}}")]
+    [InlineData("{\"kind\":\"call\",\"callId\":\"a\",\"name\":\"t\",\"arguments\":{},\"authority\":true}")]
+    [InlineData("{\"kind\":\"reasoning\",\"text\":\"opaque\"}")]
+    public void MalformedContentDoesNotEscapeAsClrConversionErrors(string part) =>
+        Assert.Throws<InvalidDataException>(() => ContextContract.Validate(Json("{\"messages\":[{\"role\":\"assistant\",\"content\":[" + part + "]}]}")));
+
+    [Fact]
+    public void EmptyContextIsDataButNotAProviderRequest()
+    {
+        var empty = Json("{\"messages\":[]}");
+        ContextContract.Validate(empty);
+        Assert.Empty(ContextMessages.Read(empty, forRequest: false));
+        Assert.Throws<InvalidDataException>(() => ContextMessages.Read(empty));
+    }
+
+    [Fact]
+    public void OpaqueProviderCarriersAndNamedMessagesCannotBeSilentlyDiscarded()
+    {
+        Assert.Throws<InvalidDataException>(() => ContextMessages.Write([new(ChatRole.Assistant, "answer") { RawRepresentation = new { continuation = "opaque" } }]));
+        Assert.Throws<InvalidDataException>(() => ContextMessages.Write([new(ChatRole.Assistant, "answer") { AuthorName = "hidden" }]));
+        Assert.Throws<InvalidDataException>(() => ContextMessages.Write([new(ChatRole.Assistant, [new TextContent("answer") { RawRepresentation = new { continuation = "opaque" } }])]));
+        Assert.Throws<InvalidDataException>(() => ContextMessages.Write([new(ChatRole.Assistant, [new TextReasoningContent("private protocol")])]));
+    }
+
     [Fact]
     public void ExplicitIndexedAccessSupportsMessageInspectionWithoutAssumingPresence()
     {

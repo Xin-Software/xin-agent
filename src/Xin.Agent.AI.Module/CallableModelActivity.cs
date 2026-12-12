@@ -226,11 +226,13 @@ public abstract class CallableModelActivity : DynamicModuleActivity
             await Propagate(c, row, operation);
             return;
         }
-        if (receipts.Count == 0 || receipts.Any(r => r.InvalidOutput || r.State is "uncertain" or "interrupted"))
+        if (receipts.Count == 0 || receipts.Any(r => r.InvalidOutput || r.State is "uncertain" or "interrupted" ||
+            r.Operational != null && r.State is not ("failed" or "cancelled")))
             throw new InvalidDataException("workflow_tool_integrity_failure");
         try
         {
-            if (receipts.Any(r => r.State == "cancelled" && r.Operational == null)) { await Fail(c, row, "child_cancelled"); return; }
+            if (receipts.Any(r => r.State != "completed" && r.Operational == null))
+                throw new InvalidDataException("workflow_tool_execution_terminated");
             if (receipts.Any(r => r.State != "completed" && !(row.Kind == "Managed Agent" && (r.State == "failed" || r.State == "cancelled" && r.Operational != null))))
                 throw new InvalidDataException("workflow_tool_failed");
             if (row.Kind == "Intelligent Dispatch")
@@ -248,7 +250,7 @@ public abstract class CallableModelActivity : DynamicModuleActivity
                     (AIContent)
                         new FunctionResultContent(
                             ProviderCallId(r),
-                            r.Operational is { } operationResult ? ModelOperation(operationResult) : r.State == "failed" ? new { status = "fault", error = "child_failed" } : c.GetRequiredService<Catalog>().TryCallable(r.Binding, out var target)
+                            r.Operational is { } operationResult ? ModelOperation(operationResult) : c.GetRequiredService<Catalog>().TryCallable(r.Binding, out var target)
                                 ? target.ModelResult(r.Outcome, r.Output!) : throw new InvalidDataException("callable_unavailable")
                         )
                 )

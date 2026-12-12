@@ -1,3 +1,5 @@
+> Follow-up: [Context refinement and completion delivery](context-refinement-review.md) supersedes the fixed-overhead interpretation below. The original measurements remain historical evidence for `777244f`.
+
 # First-class Context and AI activities
 
 Implementation based on `23308da`. Context uses the existing shared schemas, intrinsic operational values and native Elsa memory. No additional scheduler, value database or provider abstraction is introduced.

@@ -135,7 +135,7 @@ def selection_contracts():
             self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(value)));self.end_headers();self.wfile.write(value)
     with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1',0),Provider) as server:
         state=Path(tmp);Thread(target=server.serve_forever,daemon=True).start()
-        profiles=state/'models.json';profiles.write_text(json.dumps([dict(Id=mode,Provider='openai',Model=mode,Workflows=['dispatch-'+mode,'custom-request'],SimulatorPort=server.server_port) for mode in ['none','multiple','unknown','request']]))
+        profiles=state/'models.json';profiles.write_text(json.dumps([dict(Id=mode,Provider='openai',Model=mode,Workflows=['dispatch-'+mode,'custom-request'],SimulatorPort=server.server_port) for mode in ['none','multiple','unknown','request']]+[dict(Id='schema-budget',Provider='openai',Model='schema-budget',Workflows=['schema-budget'],SimulatorPort=server.server_port,ContextBytes=500)]))
         with host(state,True,configuration={'XIN_MODEL_PROFILES':str(profiles),'XIN_CAPTURE_EVIDENCE':'false'}) as api:
             child=typed_graph('selection-child',[ret('ret','ports.entry.done')]);version=publish(api,child)['basis'];binding='workflow:selection-child@'+version
             for mode in ['none','multiple','unknown']:
@@ -144,6 +144,13 @@ def selection_contracts():
                 rid=api('run/submit',workflow=design['id'],input={'value':'select'},idempotencyKey=mode)['runId']
                 finish(api,rid,'failed');assert not records(api,rid,'children')
                 assert api('usage/get',runId=rid)['calls']==1
+            # Budget the expanded provider schema, not merely {type: context}.
+            budget=typed_graph('schema-budget',[dict(row('model','Managed Inference','',[route('done','Done','ret'),route('operational','Propagate','op')]),model='schema-budget',responseSchema={'type':'context'},value=ref('ports.entry.done')),ret('ret','ports.model.done'),ret('op')])
+            budget['callable']['outcomes'][0]['schema']={'type':'context'}
+            publish(api,budget);before=len(captured)
+            blocked=api('run/submit',workflow='schema-budget',input={'value':'construct Context'},idempotencyKey='schema-budget')['runId']
+            finish(api,blocked,'failed')
+            assert api('usage/get',runId=blocked)['calls']==0 and len(captured)==before
             design=graph(api,'custom-request','Custom Inference',model='request',tools=[binding]);publish(api,design)
             rid=api('run/submit',workflow=design['id'],input={'value':context('request only')},idempotencyKey='request')['runId']
             result=finish(api,rid)['result']

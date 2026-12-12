@@ -1,0 +1,2139 @@
+[
+  {
+    "throttleMs": 500,
+    "requests": 1,
+    "iteration": 0,
+    "run": "61b7a203cc704e93a73df2c7afabb2a0",
+    "startNs": 525110338227771,
+    "endNs": 525111719065834,
+    "wallMs": 1380.838063,
+    "memoryKiB": {
+      "VmHWM": 171112,
+      "VmRSS": 171112
+    },
+    "counters": {
+      "cpuTicks": 171,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 230,
+      "writeCalls": 385
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-1",
+        "startNs": 525111442892530,
+        "endNs": 525111443022138
+      }
+    ],
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 8,
+      "reportedOutput": 4,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 1,
+    "iteration": 1,
+    "run": "5d55dd4731ec44e9a9292c544d34a2b4",
+    "startNs": 525111721647498,
+    "endNs": 525112235028643,
+    "wallMs": 513.381145,
+    "memoryKiB": {
+      "VmHWM": 170744,
+      "VmRSS": 169704
+    },
+    "counters": {
+      "cpuTicks": 16,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 191,
+      "writeCalls": 392
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-1",
+        "startNs": 525111756044590,
+        "endNs": 525111756166286
+      }
+    ],
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 8,
+      "reportedOutput": 4,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 1,
+    "iteration": 2,
+    "run": "d60f59ddd9ce485bb2ee2489c6956b14",
+    "startNs": 525112235750476,
+    "endNs": 525112752170013,
+    "wallMs": 516.419537,
+    "memoryKiB": {
+      "VmHWM": 173716,
+      "VmRSS": 173716
+    },
+    "counters": {
+      "cpuTicks": 16,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 181,
+      "writeCalls": 393
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-1",
+        "startNs": 525112276640830,
+        "endNs": 525112276750564
+      }
+    ],
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 8,
+      "reportedOutput": 4,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 5,
+    "iteration": 0,
+    "run": "44e062d1831f47ab8b53eb5845c72ebd",
+    "startNs": 525112791753630,
+    "endNs": 525115392861806,
+    "wallMs": 2601.108176,
+    "memoryKiB": {
+      "VmHWM": 177204,
+      "VmRSS": 177204
+    },
+    "counters": {
+      "cpuTicks": 96,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 1521,
+      "writeCalls": 2490
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525112822826497,
+        "endNs": 525112822939903
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525113420761172,
+        "endNs": 525113420904159
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525113884031918,
+        "endNs": 525113884145376
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525114402684278,
+        "endNs": 525114402925197
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525114924370481,
+        "endNs": 525114924486108
+      }
+    ],
+    "usage": {
+      "calls": 5,
+      "reservedInput": 81920,
+      "reservedOutput": 1280,
+      "reportedInput": 40,
+      "reportedOutput": 20,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 5,
+    "iteration": 1,
+    "run": "06a072e84b6c47a99f63ef199f5d7940",
+    "startNs": 525115393637698,
+    "endNs": 525117984434364,
+    "wallMs": 2590.796666,
+    "memoryKiB": {
+      "VmHWM": 177256,
+      "VmRSS": 177256
+    },
+    "counters": {
+      "cpuTicks": 82,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 1218,
+      "writeCalls": 2393
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525115424566958,
+        "endNs": 525115424677950
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525115961783377,
+        "endNs": 525115961888811
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525116479321482,
+        "endNs": 525116479430966
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525116998291262,
+        "endNs": 525116998405589
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525117516685387,
+        "endNs": 525117516810070
+      }
+    ],
+    "usage": {
+      "calls": 5,
+      "reservedInput": 81920,
+      "reservedOutput": 1280,
+      "reportedInput": 40,
+      "reportedOutput": 20,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 5,
+    "iteration": 2,
+    "run": "3666ad69b0db45e4bdfeedae13bda076",
+    "startNs": 525117985298688,
+    "endNs": 525120579723536,
+    "wallMs": 2594.424848,
+    "memoryKiB": {
+      "VmHWM": 177792,
+      "VmRSS": 177792
+    },
+    "counters": {
+      "cpuTicks": 86,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 1329,
+      "writeCalls": 2441
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525118017388287,
+        "endNs": 525118017491561
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525118552803052,
+        "endNs": 525118552953568
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525119071573043,
+        "endNs": 525119071687191
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525119591435882,
+        "endNs": 525119591650225
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 525120113153477,
+        "endNs": 525120113269563
+      }
+    ],
+    "usage": {
+      "calls": 5,
+      "reservedInput": 81920,
+      "reservedOutput": 1280,
+      "reportedInput": 40,
+      "reportedOutput": 20,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 10,
+    "iteration": 0,
+    "run": "9b0c507f496140978818d56447a170f3",
+    "startNs": 525120619313143,
+    "endNs": 525125780097705,
+    "wallMs": 5160.784562,
+    "memoryKiB": {
+      "VmHWM": 177296,
+      "VmRSS": 176220
+    },
+    "counters": {
+      "cpuTicks": 221,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 4027,
+      "writeCalls": 8334
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525120707275817,
+        "endNs": 525120707403309
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525121201176943,
+        "endNs": 525121201283742
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525121712722477,
+        "endNs": 525121712829230
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525122234113397,
+        "endNs": 525122234225592
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525122753691736,
+        "endNs": 525122753913449
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525123273425794,
+        "endNs": 525123273544418
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525123791985429,
+        "endNs": 525123792112439
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525124313632729,
+        "endNs": 525124313758027
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525124836922696,
+        "endNs": 525124837066695
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525125376607844,
+        "endNs": 525125376735667
+      }
+    ],
+    "usage": {
+      "calls": 10,
+      "reservedInput": 163840,
+      "reservedOutput": 2560,
+      "reportedInput": 80,
+      "reportedOutput": 40,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 10,
+    "iteration": 1,
+    "run": "2daff948811649cbbf25223243822e8b",
+    "startNs": 525125780982746,
+    "endNs": 525130978336526,
+    "wallMs": 5197.35378,
+    "memoryKiB": {
+      "VmHWM": 178868,
+      "VmRSS": 178868
+    },
+    "counters": {
+      "cpuTicks": 228,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 4260,
+      "writeCalls": 8314
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525125854994439,
+        "endNs": 525125855242323
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525126390074170,
+        "endNs": 525126390178518
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525126912597987,
+        "endNs": 525126912837350
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525127428118846,
+        "endNs": 525127428232406
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525127953294770,
+        "endNs": 525127953408267
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525128478775556,
+        "endNs": 525128479015301
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525129014899086,
+        "endNs": 525129015025401
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525129532401888,
+        "endNs": 525129532598838
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525130052992101,
+        "endNs": 525130053255407
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525130568565889,
+        "endNs": 525130568689478
+      }
+    ],
+    "usage": {
+      "calls": 10,
+      "reservedInput": 163840,
+      "reservedOutput": 2560,
+      "reportedInput": 80,
+      "reportedOutput": 40,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 10,
+    "iteration": 2,
+    "run": "2b89936a33b8420491a25a6858da87c0",
+    "startNs": 525130979319489,
+    "endNs": 525136200173781,
+    "wallMs": 5220.854292,
+    "memoryKiB": {
+      "VmHWM": 179396,
+      "VmRSS": 179396
+    },
+    "counters": {
+      "cpuTicks": 230,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 4199,
+      "writeCalls": 8306
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525131060020044,
+        "endNs": 525131060265693
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525131609727855,
+        "endNs": 525131609844708
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525132116670919,
+        "endNs": 525132116784537
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525132633788562,
+        "endNs": 525132633901467
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525133174676790,
+        "endNs": 525133174850308
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525133693717687,
+        "endNs": 525133693839257
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525134223917048,
+        "endNs": 525134224059381
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525134738006270,
+        "endNs": 525134738128759
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525135264680274,
+        "endNs": 525135264813186
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 525135785096450,
+        "endNs": 525135785347626
+      }
+    ],
+    "usage": {
+      "calls": 10,
+      "reservedInput": 163840,
+      "reservedOutput": 2560,
+      "reportedInput": 80,
+      "reportedOutput": 40,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 20,
+    "iteration": 0,
+    "run": "52a677e26f474f4aa498300215ba972e",
+    "startNs": 525136239056434,
+    "endNs": 525146654295230,
+    "wallMs": 10415.238796,
+    "memoryKiB": {
+      "VmHWM": 180860,
+      "VmRSS": 180860
+    },
+    "counters": {
+      "cpuTicks": 359,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 5838,
+      "writeCalls": 10338
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525136269779856,
+        "endNs": 525136269903160
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525136780710576,
+        "endNs": 525136780818256
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525137301086392,
+        "endNs": 525137301199142
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525137822908451,
+        "endNs": 525137823155690
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525138343937289,
+        "endNs": 525138344205897
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525138863555542,
+        "endNs": 525138863681344
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525139385595911,
+        "endNs": 525139385857667
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525139903494657,
+        "endNs": 525139903617012
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525140426142046,
+        "endNs": 525140426270879
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525140945334918,
+        "endNs": 525140945474980
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525141467077031,
+        "endNs": 525141467217078
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525141995445218,
+        "endNs": 525141995585191
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525142512662571,
+        "endNs": 525142512912730
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525143033547379,
+        "endNs": 525143033809769
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525143563721911,
+        "endNs": 525143563866546
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525144081509885,
+        "endNs": 525144081648536
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525144614117246,
+        "endNs": 525144614418186
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525145138598613,
+        "endNs": 525145138750504
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525145663675014,
+        "endNs": 525145663820795
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525146187951267,
+        "endNs": 525146188103641
+      }
+    ],
+    "usage": {
+      "calls": 20,
+      "reservedInput": 327680,
+      "reservedOutput": 5120,
+      "reportedInput": 160,
+      "reportedOutput": 80,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 20,
+    "iteration": 1,
+    "run": "5acc612c1460426aa6bf17693125c5cd",
+    "startNs": 525146655393108,
+    "endNs": 525157143012018,
+    "wallMs": 10487.61891,
+    "memoryKiB": {
+      "VmHWM": 183840,
+      "VmRSS": 183840
+    },
+    "counters": {
+      "cpuTicks": 376,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 5957,
+      "writeCalls": 10407
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525146693578188,
+        "endNs": 525146693801384
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525147237190471,
+        "endNs": 525147237368682
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525147762642119,
+        "endNs": 525147762750472
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525148278697667,
+        "endNs": 525148278829789
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525148802373455,
+        "endNs": 525148802561419
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525149324652035,
+        "endNs": 525149324800699
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525149851042434,
+        "endNs": 525149851164413
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525150373185742,
+        "endNs": 525150373369789
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525150895522575,
+        "endNs": 525150895658694
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525151421946213,
+        "endNs": 525151422080305
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525151944593930,
+        "endNs": 525151944722245
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525152469015320,
+        "endNs": 525152469151274
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525152990015197,
+        "endNs": 525152990202609
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525153518680468,
+        "endNs": 525153518815493
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525154042691310,
+        "endNs": 525154042849608
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525154570651358,
+        "endNs": 525154570791864
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525155092064668,
+        "endNs": 525155092272387
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525155618666918,
+        "endNs": 525155618808796
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525156151490963,
+        "endNs": 525156151636860
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525156677358649,
+        "endNs": 525156677519320
+      }
+    ],
+    "usage": {
+      "calls": 20,
+      "reservedInput": 327680,
+      "reservedOutput": 5120,
+      "reportedInput": 160,
+      "reportedOutput": 80,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 20,
+    "iteration": 2,
+    "run": "234edd905dc340cc93413719739ff8c6",
+    "startNs": 525157144011044,
+    "endNs": 525167633473907,
+    "wallMs": 10489.462863,
+    "memoryKiB": {
+      "VmHWM": 186052,
+      "VmRSS": 186052
+    },
+    "counters": {
+      "cpuTicks": 379,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 5979,
+      "writeCalls": 10401
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525157184412162,
+        "endNs": 525157184512483
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525157721535723,
+        "endNs": 525157721752221
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525158246945825,
+        "endNs": 525158247191805
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525158769970863,
+        "endNs": 525158770089093
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525159295079991,
+        "endNs": 525159295317501
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525159808935973,
+        "endNs": 525159809064890
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525160334217501,
+        "endNs": 525160334344052
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525160865014308,
+        "endNs": 525160865145605
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525161391550234,
+        "endNs": 525161391676569
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525161909635997,
+        "endNs": 525161909816869
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525162436486877,
+        "endNs": 525162436618896
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525162962198877,
+        "endNs": 525162962332933
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525163493414463,
+        "endNs": 525163493553314
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525164016822751,
+        "endNs": 525164017087187
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525164538554657,
+        "endNs": 525164538694002
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525165068277585,
+        "endNs": 525165068439208
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525165592036352,
+        "endNs": 525165592182129
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525166122826082,
+        "endNs": 525166122986728
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525166651668910,
+        "endNs": 525166651840102
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 525167166383268,
+        "endNs": 525167166665314
+      }
+    ],
+    "usage": {
+      "calls": 20,
+      "reservedInput": 327680,
+      "reservedOutput": 5120,
+      "reportedInput": 160,
+      "reportedOutput": 80,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "burst",
+    "executions": 8,
+    "requests": 40,
+    "wallMs": 3187.164865,
+    "results": [
+      {
+        "runId": "6ff1038f779c4bdc860acc2c8de95df8",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4656631+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      },
+      {
+        "runId": "1f9c252273b646aea83d97ff51550194",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4561526+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      },
+      {
+        "runId": "d0ff127606b842328a82a352379ab02f",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4649797+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      },
+      {
+        "runId": "293b6894211548d783e0dbbde480dc64",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4583606+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      },
+      {
+        "runId": "43505f71009349b280de00bc14489164",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4640561+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      },
+      {
+        "runId": "299ecb6bb2c34e6ba8ab2116dbe81e3d",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4569328+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      },
+      {
+        "runId": "d1407516fddf4ae399a66e3cb6271c7b",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4596944+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      },
+      {
+        "runId": "369845626d8d433fbcabd34670e13953",
+        "workflow": "loop-5",
+        "workflowVersion": "local-06874044d123501d5fbdf0993f693f5d9222489a11af356b6ca09c807ae8e8e6",
+        "state": "completed",
+        "createdAt": "2026-12-12T01:02:31.4630248+00:00",
+        "result": {
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "concurrent"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-0",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-0",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-1",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-1",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-2",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-2",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "call",
+                  "callId": "call-3",
+                  "name": "echo",
+                  "arguments": {
+                    "input": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "tool",
+              "content": [
+                {
+                  "kind": "result",
+                  "callId": "call-3",
+                  "value": {
+                    "outcome": "done",
+                    "value": "ok"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "kind": "text",
+                  "text": "done"
+                }
+              ]
+            }
+          ]
+        },
+        "sessionId": null,
+        "hasTypedResult": true,
+        "reason": null,
+        "outcome": "done"
+      }
+    ]
+  }
+]

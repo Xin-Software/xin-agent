@@ -1,0 +1,2354 @@
+[
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 0,
+    "wallMs": 1356.769324,
+    "admissionMs": 28.73405,
+    "counters": {
+      "cpuTicks": 137,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 231,
+      "writeCalls": 385
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 1,
+    "wallMs": 520.076714,
+    "admissionMs": 0.910371,
+    "counters": {
+      "cpuTicks": 17,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 183,
+      "writeCalls": 392
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 2,
+    "wallMs": 515.805962,
+    "admissionMs": 0.748138,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 185,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 3,
+    "wallMs": 515.947912,
+    "admissionMs": 0.697642,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 188,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 4,
+    "wallMs": 513.715872,
+    "admissionMs": 0.713034,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 163,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 5,
+    "wallMs": 517.515068,
+    "admissionMs": 0.690012,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 209,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 6,
+    "wallMs": 516.28845,
+    "admissionMs": 0.794626,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 229,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 7,
+    "wallMs": 515.897487,
+    "admissionMs": 1.129953,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 361,
+      "writeCalls": 503
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 8,
+    "wallMs": 516.477893,
+    "admissionMs": 0.678272,
+    "counters": {
+      "cpuTicks": 13,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 233,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 9,
+    "wallMs": 518.080611,
+    "admissionMs": 0.720646,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 190,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 10,
+    "wallMs": 515.250271,
+    "admissionMs": 0.739493,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 195,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Inference",
+    "iteration": 11,
+    "wallMs": 516.579532,
+    "admissionMs": 0.766733,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 201,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 0,
+    "wallMs": 472.711206,
+    "admissionMs": 0.809086,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 184,
+      "writeCalls": 402
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 1,
+    "wallMs": 516.644838,
+    "admissionMs": 0.714299,
+    "counters": {
+      "cpuTicks": 17,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 148,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 2,
+    "wallMs": 518.508694,
+    "admissionMs": 0.715361,
+    "counters": {
+      "cpuTicks": 16,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 209,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 3,
+    "wallMs": 518.00337,
+    "admissionMs": 0.780605,
+    "counters": {
+      "cpuTicks": 17,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 255,
+      "writeCalls": 439
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 4,
+    "wallMs": 518.855876,
+    "admissionMs": 0.70741,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 175,
+      "writeCalls": 405
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 5,
+    "wallMs": 512.563055,
+    "admissionMs": 0.755786,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 211,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 6,
+    "wallMs": 517.156067,
+    "admissionMs": 0.856895,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 188,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 7,
+    "wallMs": 519.11444,
+    "admissionMs": 0.913311,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 161,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 8,
+    "wallMs": 514.827152,
+    "admissionMs": 0.731665,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 186,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 9,
+    "wallMs": 515.772988,
+    "admissionMs": 0.830456,
+    "counters": {
+      "cpuTicks": 16,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 197,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 10,
+    "wallMs": 518.373599,
+    "admissionMs": 0.754734,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 191,
+      "writeCalls": 397
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "Custom Agent",
+    "iteration": 11,
+    "wallMs": 514.582706,
+    "admissionMs": 0.731747,
+    "counters": {
+      "cpuTicks": 14,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 216,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "idle",
+    "seconds": 5,
+    "counters": {
+      "cpuTicks": 1,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 20,
+      "writeCalls": 0
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 0,
+    "wallMs": 1113.072236,
+    "admissionMs": 28.706788,
+    "counters": {
+      "cpuTicks": 135,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 221,
+      "writeCalls": 385
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 1,
+    "wallMs": 115.308686,
+    "admissionMs": 0.866734,
+    "counters": {
+      "cpuTicks": 9,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 172,
+      "writeCalls": 392
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 2,
+    "wallMs": 113.284263,
+    "admissionMs": 0.733208,
+    "counters": {
+      "cpuTicks": 10,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 192,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 3,
+    "wallMs": 65.705197,
+    "admissionMs": 1.373564,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 192,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 4,
+    "wallMs": 64.953789,
+    "admissionMs": 0.802498,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 178,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 5,
+    "wallMs": 67.344559,
+    "admissionMs": 1.273686,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 229,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 6,
+    "wallMs": 64.854838,
+    "admissionMs": 0.813533,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 206,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 7,
+    "wallMs": 65.435778,
+    "admissionMs": 1.370397,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 355,
+      "writeCalls": 503
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 8,
+    "wallMs": 66.125548,
+    "admissionMs": 0.660937,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 184,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 9,
+    "wallMs": 64.54636,
+    "admissionMs": 0.77603,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 214,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 10,
+    "wallMs": 65.914671,
+    "admissionMs": 0.642408,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 186,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Inference",
+    "iteration": 11,
+    "wallMs": 63.348364,
+    "admissionMs": 0.727766,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 212,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 0,
+    "wallMs": 97.587804,
+    "admissionMs": 0.933409,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 195,
+      "writeCalls": 402
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 1,
+    "wallMs": 67.633524,
+    "admissionMs": 0.728577,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 157,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 2,
+    "wallMs": 68.591524,
+    "admissionMs": 0.706653,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 155,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 3,
+    "wallMs": 66.760992,
+    "admissionMs": 0.715779,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 240,
+      "writeCalls": 439
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 4,
+    "wallMs": 61.597469,
+    "admissionMs": 1.169482,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 179,
+      "writeCalls": 405
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 5,
+    "wallMs": 67.195918,
+    "admissionMs": 0.658279,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 171,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 6,
+    "wallMs": 67.001771,
+    "admissionMs": 0.706874,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 188,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 7,
+    "wallMs": 64.221407,
+    "admissionMs": 0.718164,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 187,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 8,
+    "wallMs": 66.233388,
+    "admissionMs": 0.698117,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 175,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 9,
+    "wallMs": 64.621027,
+    "admissionMs": 0.712982,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 215,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 10,
+    "wallMs": 64.272812,
+    "admissionMs": 0.738913,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 187,
+      "writeCalls": 397
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "Custom Agent",
+    "iteration": 11,
+    "wallMs": 65.390623,
+    "admissionMs": 0.72994,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 162,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 50,
+    "kind": "idle",
+    "seconds": 5,
+    "counters": {
+      "cpuTicks": 3,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 20,
+      "writeCalls": 0
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 0,
+    "wallMs": 1104.405822,
+    "admissionMs": 28.676565,
+    "counters": {
+      "cpuTicks": 134,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 220,
+      "writeCalls": 385
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 1,
+    "wallMs": 57.193114,
+    "admissionMs": 0.848373,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 196,
+      "writeCalls": 390
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 2,
+    "wallMs": 69.647818,
+    "admissionMs": 0.826506,
+    "counters": {
+      "cpuTicks": 10,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 153,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 3,
+    "wallMs": 53.533631,
+    "admissionMs": 0.70081,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 197,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 4,
+    "wallMs": 54.914771,
+    "admissionMs": 0.715259,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 215,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 5,
+    "wallMs": 55.780944,
+    "admissionMs": 0.729733,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 190,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 6,
+    "wallMs": 56.799701,
+    "admissionMs": 0.937827,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 209,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 7,
+    "wallMs": 55.060216,
+    "admissionMs": 1.215802,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 370,
+      "writeCalls": 503
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 8,
+    "wallMs": 53.155287,
+    "admissionMs": 0.718287,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 171,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 9,
+    "wallMs": 52.334811,
+    "admissionMs": 0.713256,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 176,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 10,
+    "wallMs": 53.595296,
+    "admissionMs": 0.674831,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 166,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Inference",
+    "iteration": 11,
+    "wallMs": 55.343067,
+    "admissionMs": 0.742775,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 180,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 0,
+    "wallMs": 51.658119,
+    "admissionMs": 0.918509,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 196,
+      "writeCalls": 402
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 1,
+    "wallMs": 56.555137,
+    "admissionMs": 0.925022,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 203,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 2,
+    "wallMs": 63.470947,
+    "admissionMs": 0.728238,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 193,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 3,
+    "wallMs": 64.250494,
+    "admissionMs": 0.805696,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 284,
+      "writeCalls": 439
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 4,
+    "wallMs": 56.29037,
+    "admissionMs": 0.724188,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 185,
+      "writeCalls": 405
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 5,
+    "wallMs": 53.838681,
+    "admissionMs": 0.75706,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 195,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 6,
+    "wallMs": 54.164373,
+    "admissionMs": 0.73047,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 198,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 7,
+    "wallMs": 55.217452,
+    "admissionMs": 0.690571,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 160,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 8,
+    "wallMs": 53.160331,
+    "admissionMs": 0.766616,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 179,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 9,
+    "wallMs": 56.19476,
+    "admissionMs": 0.678168,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 198,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 10,
+    "wallMs": 53.696889,
+    "admissionMs": 0.670422,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 222,
+      "writeCalls": 397
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "Custom Agent",
+    "iteration": 11,
+    "wallMs": 54.028689,
+    "admissionMs": 0.882951,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 205,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 10,
+    "kind": "idle",
+    "seconds": 5,
+    "counters": {
+      "cpuTicks": 2,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 21,
+      "writeCalls": 0
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 0,
+    "wallMs": 1107.328929,
+    "admissionMs": 29.259933,
+    "counters": {
+      "cpuTicks": 134,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 211,
+      "writeCalls": 385
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 1,
+    "wallMs": 57.394534,
+    "admissionMs": 0.800367,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 164,
+      "writeCalls": 390
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 2,
+    "wallMs": 76.14689,
+    "admissionMs": 0.715976,
+    "counters": {
+      "cpuTicks": 9,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 168,
+      "writeCalls": 395
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 3,
+    "wallMs": 54.636314,
+    "admissionMs": 0.67439,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 196,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 4,
+    "wallMs": 54.174768,
+    "admissionMs": 0.730215,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 214,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 5,
+    "wallMs": 53.914216,
+    "admissionMs": 0.761385,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 206,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 6,
+    "wallMs": 52.253655,
+    "admissionMs": 0.712933,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 202,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 7,
+    "wallMs": 54.869763,
+    "admissionMs": 1.166208,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 430,
+      "writeCalls": 503
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 8,
+    "wallMs": 53.384016,
+    "admissionMs": 0.708233,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 223,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 9,
+    "wallMs": 52.20174,
+    "admissionMs": 0.766468,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 211,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 10,
+    "wallMs": 53.071462,
+    "admissionMs": 0.653311,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 181,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Inference",
+    "iteration": 11,
+    "wallMs": 54.08171,
+    "admissionMs": 0.712553,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 175,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 0,
+    "wallMs": 56.453594,
+    "admissionMs": 0.805632,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 197,
+      "writeCalls": 402
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 1,
+    "wallMs": 67.450868,
+    "admissionMs": 1.216262,
+    "counters": {
+      "cpuTicks": 9,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 171,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 2,
+    "wallMs": 57.609921,
+    "admissionMs": 0.721599,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 158,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 3,
+    "wallMs": 55.993125,
+    "admissionMs": 0.669121,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 242,
+      "writeCalls": 439
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 4,
+    "wallMs": 51.814078,
+    "admissionMs": 0.741072,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 197,
+      "writeCalls": 405
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 5,
+    "wallMs": 50.728322,
+    "admissionMs": 0.711155,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 179,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 6,
+    "wallMs": 52.507751,
+    "admissionMs": 0.789599,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 185,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 7,
+    "wallMs": 54.034566,
+    "admissionMs": 0.697609,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 216,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 8,
+    "wallMs": 51.544712,
+    "admissionMs": 0.670792,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 192,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 9,
+    "wallMs": 51.617615,
+    "admissionMs": 0.691069,
+    "counters": {
+      "cpuTicks": 6,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 201,
+      "writeCalls": 399
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 10,
+    "wallMs": 52.790972,
+    "admissionMs": 0.737634,
+    "counters": {
+      "cpuTicks": 8,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 168,
+      "writeCalls": 397
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "Custom Agent",
+    "iteration": 11,
+    "wallMs": 54.202752,
+    "admissionMs": 0.70415,
+    "counters": {
+      "cpuTicks": 7,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 182,
+      "writeCalls": 393
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "throttleMs": 0,
+    "kind": "idle",
+    "seconds": 5,
+    "counters": {
+      "cpuTicks": 1,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 20,
+      "writeCalls": 0
+    }
+  }
+]

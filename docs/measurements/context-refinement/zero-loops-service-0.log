@@ -1,0 +1,30 @@
+warn: Elsa.Workflows.Runtime.BackgroundActivityInvoker[0]
+      Background execution for activity Workflow1:root:model:model__operation faulted
+      System.InvalidOperationException: provider_outcome_uncertain
+         at Xin.Agent.AI.GuardedClient.GetResponseAsync(IEnumerable`1 messages, ChatOptions options, CancellationToken cancellationToken) in /home/nixoninnes/Development/xin/xin-agent/src/Xin.Agent.AI.Module/Inference.cs:line 152
+         at Xin.Agent.AI.CustomModelActivity.ExecuteOperation(ActivityExecutionContext c, String input) in /home/nixoninnes/Development/xin/xin-agent/src/Xin.Agent.AI.Module/CustomModelActivity.cs:line 118
+         at Xin.Agent.Workflows.AsyncOperationBlock.<>c__DisplayClass0_0.<<ExecuteAsync>b__0>d.MoveNext() in /home/nixoninnes/Development/xin/xin-agent/src/Xin.Agent.Elsa/OperationExecution.cs:line 79
+      --- End of stack trace from previous location ---
+         at Xin.Agent.Workflows.OperationTokens.Invoke[T](String run, String visit, CancellationToken native, Func`2 operation)
+         at Xin.Agent.Workflows.AsyncOperationBlock.ExecuteAsync(ActivityExecutionContext context) in /home/nixoninnes/Development/xin/xin-agent/src/Xin.Agent.Elsa/OperationExecution.cs:line 74
+         at Elsa.Workflows.Activity.Elsa.Workflows.IActivity.ExecuteAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Middleware.Activities.DefaultActivityInvokerMiddleware.ExecuteActivityAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Runtime.Middleware.Activities.BackgroundActivityInvokerMiddleware.ExecuteActivityAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Middleware.Activities.DefaultActivityInvokerMiddleware.InvokeAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Runtime.Middleware.EvaluateLogPersistenceModesMiddleware.InvokeAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Middleware.Activities.NotificationPublishingMiddleware.InvokeAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Middleware.Activities.NotificationPublishingMiddleware.InvokeAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Middleware.Activities.ExecutionLogMiddleware.InvokeAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.Middleware.Activities.ExceptionHandlingMiddleware.InvokeAsync(ActivityExecutionContext context)
+         at Qualification.CompletionContributor.<>c__DisplayClass4_0.<<Configure>b__1>d.MoveNext() in /home/nixoninnes/Development/xin/xin-agent/tests/qualification/ModuleAuthoring/CompletionProbe.cs:line 70
+      --- End of stack trace from previous location ---
+         at Xin.Agent.Workflows.ActivityEvidence.<>c__DisplayClass4_0.<<Configure>b__1>d.MoveNext() in /home/nixoninnes/Development/xin/xin-agent/src/Xin.Agent.Elsa/Observability.cs:line 33
+      --- End of stack trace from previous location ---
+         at Xin.Agent.Workflows.FlowchartExecution.<>c__DisplayClass4_0.<<Configure>b__1>d.MoveNext() in /home/nixoninnes/Development/xin/xin-agent/src/Xin.Agent.Elsa/FlowchartExecution.cs:line 28
+      --- End of stack trace from previous location ---
+         at Elsa.Workflows.Pipelines.ActivityExecution.ActivityExecutionPipelinePipelineBuilder.<>c__DisplayClass8_0.<<Guard>b__0>d.MoveNext()
+      --- End of stack trace from previous location ---
+         at Elsa.Workflows.Pipelines.ActivityExecution.ActivityExecutionPipeline.ExecuteAsync(ActivityExecutionContext context)
+         at Elsa.Workflows.ActivityInvoker.InvokeCoreAsync(ActivityExecutionContext activityExecutionContext, Boolean authorized)
+         at Elsa.Workflows.ActivityInvoker.InvokeAsync(ActivityExecutionContext activityExecutionContext)
+         at Elsa.Workflows.Runtime.BackgroundActivityInvoker.ExecuteAsync(ScheduledBackgroundActivity scheduledBackgroundActivity, CancellationToken cancellationToken)

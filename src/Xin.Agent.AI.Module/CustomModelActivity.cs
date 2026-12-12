@@ -54,7 +54,8 @@ public abstract class CustomModelActivity : DynamicModuleActivity
             return;
         }
         if (receipt.InvalidOutput || receipt.State is "uncertain" or "interrupted") throw new InvalidDataException("context_receipt_integrity");
-        if (receipt.State != "completed" || receipt.Outcome != row.ContextWorkflow!.Outcome)
+        if (receipt.State != "completed") throw new InvalidDataException("context_management_execution_terminated");
+        if (receipt.Outcome != row.ContextWorkflow!.Outcome)
         {
             await Fail(c, row, "context_management_unsuccessful");
             return;
@@ -243,10 +244,12 @@ public abstract class CustomModelActivity : DynamicModuleActivity
         var row = Row(c);
         var receipt = c.GetRequiredService<IWorkflowInvocations>().Consume(c.ExecutionRunId(), c.Id).Single();
         if (receipt.InvalidOutput || receipt.State is "uncertain" or "interrupted") throw new InvalidDataException("custom_tool_integrity");
+        if (receipt.State != "completed" && receipt.Operational == null) throw new InvalidDataException("custom_tool_execution_terminated");
+        if (receipt.Operational != null && receipt.State is not ("failed" or "cancelled")) throw new InvalidDataException("custom_tool_integrity");
         object result = receipt.Operational is { } operation ? CallableModelActivity.ModelOperation(operation)
             : receipt.State == "completed" && c.GetRequiredService<Catalog>().TryCallable(receipt.Binding, out var target)
                 ? target.ModelResult(receipt.Outcome, receipt.Output!)
-                : new { status = "fault", error = "child_failed" };
+                : throw new InvalidDataException("custom_tool_receipt_unavailable");
         await ResumeChecked(c, row, async () =>
         {
             Append(c, [new(ChatRole.Tool, [new FunctionResultContent(CurrentCall(c).CallId, result)])]);

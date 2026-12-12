@@ -25,12 +25,14 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
         configure?.Invoke(options);
         if (AuthoritativeContext && (options.ConversationId != null || options.ContinuationToken != null || options.Instructions != null || CompactHistory))
             throw ValueSchema.Error("context", "Provider-managed history and injected instructions are unavailable for Custom activities.");
-        if (ResponseSchema is { } schema) options.ResponseFormat = ChatResponseFormat.ForJsonSchema(ValueSchema.Compile(schema).ProviderSchema(), "workflow_response");
+        JsonElement? providerSchema = ResponseSchema is { } schema ? ValueSchema.Compile(schema).ProviderSchema() : null;
+        if (providerSchema is { } declaredResponse) options.ResponseFormat = ChatResponseFormat.ForJsonSchema(declaredResponse, "workflow_response");
         // Charge the full qualified input ceiling for every attempt, including framework function-loop calls.
-        var overhead = System.Text.Encoding.UTF8.GetByteCount(options.Instructions ?? "") +
+        var overhead = (providerSchema is { } responseSchema ? System.Text.Encoding.UTF8.GetByteCount(responseSchema.GetRawText()) : 0) +
+            System.Text.Encoding.UTF8.GetByteCount(options.Instructions ?? "") +
             (options.Tools?.OfType<AIFunctionDeclaration>().Sum(t => System.Text.Encoding.UTF8.GetByteCount(
                 t.Name + t.Description + t.JsonSchema.GetRawText())) ?? 0);
-        var requestBytes = (ResponseSchema?.GetRawText().Length ?? 0) + overhead + JsonSerializer.SerializeToUtf8Bytes(history).Length;
+        var requestBytes = overhead + JsonSerializer.SerializeToUtf8Bytes(history).Length;
         if (CompactHistory && requestBytes > contextBytes)
         {
             var original = history;
@@ -156,8 +158,8 @@ internal sealed class GuardedClient(IChatClient client, IResourceAccounting stor
             store.SetReason(run, "usage_uncertain");
             throw new InvalidOperationException("usage_uncertain");
         }
-        if (AuthoritativeContext && (response.ConversationId != null || response.ContinuationToken != null))
-            throw ValueSchema.Error("context", "This provider requires unsupported opaque continuation state.");
+        if (AuthoritativeContext && (response.ConversationId != null || response.ContinuationToken != null || response.AdditionalProperties is { Count: > 0 } || !ContextMessages.PortableRaw(response.RawRepresentation)))
+            throw ValueSchema.Error("context", "This provider returned unsupported metadata or opaque continuation state.");
         // Optional inspection evidence is separate from the mandatory attempt and
         // conversation checkpoint. Hidden reasoning and provider internals are excluded.
         var responseParts = new List<PromptPart>();

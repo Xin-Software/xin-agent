@@ -109,6 +109,13 @@ def exercise(state):
                 if stored:break
                 time.sleep(.03)
             else:raise AssertionError("No native completion receipt persisted")
+        # Duplicate transport delivery after hard termination must not republish a
+        # consumed result or dispatch the original operation again.
+        with sqlite3.connect(state/"elsa.db") as db:
+            columns=[r[1] for r in db.execute("PRAGMA table_info(BookmarkQueueItems)")]
+            quoted=','.join('"'+name+'"' for name in columns)
+            selected=','.join('?' if name.lower()=='id' else '"'+name+'"' for name in columns)
+            db.execute(f"INSERT INTO BookmarkQueueItems ({quoted}) SELECT {selected} FROM BookmarkQueueItems WHERE WorkflowInstanceId=? LIMIT 1",('duplicate-'+rid,rid))
         with host(state,False,binary=BINARY,args=() if cancelled else ("--pause-background-completion",)) as api:
             if not cancelled:
                 for _ in range(200):
