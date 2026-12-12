@@ -75,4 +75,20 @@ The workflow benchmark uses the Release fixture provider, identical runtime sett
 
 ## Final qualification ledger
 
-All local driver stages passed, resuming after correcting formatting. Initial hosted candidate `7d74690` passed all jobs in [48901801410](https://github.com/Xin-Software/xin-agent/actions/runs/48901801410). Executed local qualification: 198 .NET tests; full solution build; actual-provider Context scenarios; ordinary browser authoring plus Context controls; functional browser journey; Go tests; six JavaScript tests; registered tools including repeated Custom Agent approval/restart; hard termination during a Custom model request without redispatch; deterministic Context primitives; module authoring and module browser journey; registered-tool browser journey; package builds for Linux x64/ARM64; installer preservation and native user-systemd sandbox; native memory integrity, strict Join/Race/cancellation and record invalidation suites. An additional local scenario cancelled Custom Agent during a Context-management human suspension: zero model requests, parent cancelled, and stale interaction response rejected. The final form/append corrections await the final hosted run. Final candidate results will replace this pending entry.
+Production candidate **`ef9e7d18cc34321e334f550850c1b44df308176b`** passed [hosted qualification 48904144333](https://github.com/Xin-Software/xin-agent/actions/runs/48904144333) on 12 December 2026. All required jobs succeeded: complete server qualification driver, x64 Go/web, ARM64 Go/web, and packaged Chromium journeys. Release publication was intentionally skipped on `dev`.
+
+Executed qualification includes:
+
+- 198 .NET tests; Debug/Release builds; locked restore; formatting verification; native Elsa and MAF fixtures.
+- Actual-provider Context replacement across callable human suspension and SIGKILL/restart, with evidence disabled; no hidden history or discarded-message reintroduction.
+- Invalid Dispatch selections without child admission; Custom Inference function requests without automatic execution; manager failure/unselected outcome preventing model dispatch.
+- Hard termination during a Custom Agent provider request: uncertainty retained, no redispatch.
+- Native Create/Append/Select Context composition, including explicit tool-result fragments resolving pending calls without executing historical content.
+- Repeated direct Custom Agent tool approvals with restart, distinct approval identities, three model requests and exactly two substantive tool operations.
+- Existing native memory integrity, operational propagation/recovery, strict Join, Race, cancellation, session mutations, accounting, resource authority, record invalidation and recovery suites.
+- Browser Context contract/assignment authoring and direct Context session submission; functional execution, independent registered-tool and module journeys; REST/RPC consumers; Go tests and six JavaScript tests.
+- Linux x64/ARM64 package builds, installer preservation/failure checks and native x64 user-systemd sandbox checks.
+
+All local driver stages also passed, resuming after correcting formatting. An additional local scenario cancelled Custom Agent during a Context-management human suspension: zero model requests, parent cancelled, and stale interaction response rejected. Initial candidate `7d74690` passed [48901801410](https://github.com/Xin-Software/xin-agent/actions/runs/48901801410); intermediate run 48903176722 was cancelled because the session-form correction superseded it.
+
+ARM64 Go/web execution was native on the hosted ARM runner. ARM64 server binaries were cross-published; **native ARM64 server execution was not performed**. Controlled HTTP fixtures establish request construction and recovery behaviour, not live-provider effectiveness or universal provider-specific protocol support. The subsequent qualification-report commit changes documentation only.
