@@ -111,10 +111,10 @@
             name="key"
             value="{{ key }}"
           />{{ $entry:=.Session.entry }}{{ if .TestTool }}
-            <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty .TestTool.capabilities.inputSchema }}"></div>
+            <input type="hidden" name="typedValue"><div data-context-structure="{{ pretty $.ContextStructure }}" data-value-schema="{{ pretty .TestTool.capabilities.inputSchema }}"></div>
             <p>This test executes {{ .TestTool.id }} with your grants and can perform real actions.</p><button>Run tool test</button>
           {{ else if $entry.inputSchema }}
-            <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty $entry.inputSchema }}"></div>
+            <input type="hidden" name="typedValue"><div data-context-structure="{{ pretty $.ContextStructure }}" data-value-schema="{{ pretty $entry.inputSchema }}"></div>
             <button class="primary">Start workflow</button>
           {{ else if or (not $entry) (eq $entry.kind "Text input") }}
             <label
@@ -196,7 +196,7 @@
                 name="kind"
                 value="{{ .kind }}"
               />{{ if .responseSchema }}
-                <input type="hidden" name="typedValue"><div data-value-schema="{{ pretty .responseSchema }}"></div>
+                <input type="hidden" name="typedValue"><div data-context-structure="{{ pretty $.ContextStructure }}" data-value-schema="{{ pretty .responseSchema }}"></div>
                 <button>Submit answer</button>
               {{ else if .optionDescriptors }}
                 {{ range .optionDescriptors }}

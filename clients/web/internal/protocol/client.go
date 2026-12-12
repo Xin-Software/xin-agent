@@ -37,8 +37,9 @@ func (e *RPCError) Error() string {
 
 type Client struct{ Endpoint, Token string }
 type Capabilities struct {
-	ProtocolVersion int
-	Features        []string
+	ProtocolVersion  int
+	Features         []string
+	ContextStructure map[string]any
 }
 type Socket struct {
 	ws   *websocket.Conn

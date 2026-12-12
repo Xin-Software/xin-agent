@@ -32,6 +32,7 @@ func (a *app) renderWorkspace(w http.ResponseWriter, r *http.Request, notice str
 	}
 	defer done()
 	p.Connected = true
+	p.ContextStructure = s.Caps.ContextStructure
 	p.Author = slices.Contains(s.Caps.Features, "workflow-authoring")
 	call := func(method string, params, out any) {
 		if p.Error == "" {

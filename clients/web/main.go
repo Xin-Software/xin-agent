@@ -136,6 +136,7 @@ type page struct {
 	ModelCalls                                                                                      []M
 	ModelEvidence                                                                                   []M
 
+	ContextStructure                                                                         M
 	Attempt                                                                                  string
 	PromptSupport, Editor, ToolRegistration, ValueSchemas                                    bool
 	Stream, Run, Filter, RecordCursor, ModelCursor, ToolCursor, ExecutionCursor, ChildCursor string

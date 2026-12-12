@@ -51,7 +51,7 @@ export function dataEditor({
               key === "global:" + t.id + "@" + t.revision,
           )?.schema;
     }
-    return s?.type === "context" ? {...catalog.contextStructure, ...s, properties:catalog.contextStructure?.properties, required:["messages"]} : s || {};
+    return (Array.isArray(s?.type) ? s.type.includes("context") : s?.type === "context") ? {...catalog.contextStructure, ...s, properties:catalog.contextStructure?.properties, required:["messages"]} : s || {};
   };
   const primary = (s) =>
     Array.isArray(s.type) ? s.type.find((t) => t !== "null") : s.type;

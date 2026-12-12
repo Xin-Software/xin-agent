@@ -1381,7 +1381,7 @@ export async function typeAdministration(panel, base) {
 export function responseFields(panel) {
   const s=JSON.parse(panel.dataset.valueSchema);
   const input=panel.parentElement.querySelector("[name=typedValue]");
-  const controls=dataEditor({field,group,button,el,catalog:{types:[]},graph:{document:{}}});
+  const controls=dataEditor({field,group,button,el,catalog:{types:[],contextStructure:JSON.parse(panel.dataset.contextStructure || "null")},graph:{document:{}}});
   let value=controls.initial(s);
   const draw=()=>{panel.replaceChildren();controls.literal(panel,"Answer",s,value,v=>{value=v;input.value=JSON.stringify(v);},draw);};
   input.value=JSON.stringify(value);draw();
