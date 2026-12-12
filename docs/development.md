@@ -27,8 +27,8 @@ For a PR into `main`, increment the numeric `Version` in `Directory.Build.props`
 
 ## Execution-record development state
 
-The Context/AI cutover uses Xin SQLite schema 7, with distinct identities for repeated tool approvals within one activity occurrence. Older pre-release execution databases are rejected; retain them for diagnosis and configure a new empty `XIN_STATE` directory. No automatic deletion or migration is performed. See [execution records](execution-records-implementation.md) and [Context/AI implementation](context-ai-implementation.md). Native memory, receipts and resource authority remain separate from optional evidence.
+The Context/AI cutover uses Xin SQLite schema 7, with distinct identities for repeated tool approvals within one activity occurrence. Older pre-release execution databases are rejected; retain them for diagnosis and configure a new empty `XIN_STATE` directory. No automatic deletion or migration is performed. Native memory, receipts and resource authority remain separate from optional evidence.
 
 ### Native completion delivery
 
-The single-host runtime uses Elsa's distributed bookmark queue worker with no processing throttle. Native bounded wake signals, durable queue storage, workflow/queue locks and periodic recovery remain active. `XIN_BOOKMARK_THROTTLE_MS` accepts 0–500 (default 0) for controlled diagnostics or rollback. It is a processing throttle, not an idle polling interval. See [Context refinement](context-refinement-review.md) for the measurements and limits; do not change durability boundaries to reduce latency.
+The single-host runtime uses Elsa's distributed bookmark queue worker with no processing throttle. Native bounded wake signals, durable queue storage, workflow/queue locks and periodic recovery remain active. `XIN_BOOKMARK_THROTTLE_MS` accepts 0–500 (default 0) for controlled diagnostics or rollback. It is a processing throttle, not an idle polling interval. The production default is zero; do not change durability boundaries to reduce latency.
