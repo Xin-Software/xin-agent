@@ -207,3 +207,28 @@ def interrupted_request():
     print('Hard termination during Custom Agent provider request remains uncertain without redispatch',flush=True)
 
 if __name__=='__main__':interrupted_request()
+
+
+def construction_primitives():
+    from workflow_invocation import typed_graph
+    with tempfile.TemporaryDirectory() as tmp,host(Path(tmp),True) as api:
+        create=dict(row('create','Create Context','',[route('done','Done','append')]),value=ref('ports.entry.done'))
+        append=dict(row('append','Append Context','',[route('done','Done','select')]),value={'kind':'object','properties':{'context':ref('ports.create.done'),'messages':{'kind':'literal','value':context('selected information')['messages']}}})
+        select=dict(row('select','Select Context','',[route('done','Done','ret')]),value={'kind':'object','properties':{'context':ref('ports.append.done'),'indices':{'kind':'literal','value':[1]}}})
+        design=typed_graph('context-primitives',[create,append,select,ret('ret','ports.select.done')],{'type':'context'})
+        publish(api,design)
+        rid=api('run/submit',workflow=design['id'],input={'value':'discard'},idempotencyKey='construct')['runId']
+        assert finish(api,rid)['result']==context('selected information')
+        assert api('usage/get',runId=rid)['calls']==0
+        pending={'messages':[{'role':'assistant','content':[{'kind':'call','callId':'manual','name':'selected_tool','arguments':{}}]}]}
+        append['routes']=[route('done','Done','ret')]
+        append['value']={'kind':'object','properties':{'context':ref('ports.entry.done'),'messages':{'kind':'literal','value':[{'role':'tool','content':[{'kind':'result','callId':'manual','value':{'accepted':True}}]}]}}}
+        manual=typed_graph('context-manual-result',[append,ret('ret','ports.append.done')],{'type':'context'})
+        manual['callable']['input']['contract']={'type':'context'}
+        publish(api,manual)
+        rid=api('run/submit',workflow=manual['id'],input={'value':pending},idempotencyKey='manual')['runId']
+        assert finish(api,rid)['result']['messages'][-1]['content'][0]['value']=={'accepted':True}
+        assert api('usage/get',runId=rid)['calls']==0
+    print('Explicit Context creation, append and selection execute through native typed composition',flush=True)
+
+if __name__=='__main__':construction_primitives()

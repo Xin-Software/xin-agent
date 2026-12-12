@@ -45,8 +45,8 @@ public sealed class AppendContext : DynamicModuleActivity
     public static JsonElement InputSchema { get; } = JsonSerializer.SerializeToElement(new
     {
         type = "object",
-        properties = new { context = ContextContract.Schema, append = ContextContract.Schema },
-        required = new[] { "context", "append" },
+        properties = new { context = ContextContract.Schema, messages = ContextContract.Structure.GetProperty("properties").GetProperty("messages") },
+        required = new[] { "context", "messages" },
         additionalProperties = false
     });
     public override ValueTask<(string, string)> InvokeAsync(ActivityExecutionContext context, string input)
@@ -55,7 +55,7 @@ public sealed class AppendContext : DynamicModuleActivity
         var merged = JsonSerializer.SerializeToElement(new
         {
             messages = value.GetProperty("context").GetProperty("messages").EnumerateArray()
-            .Concat(value.GetProperty("append").GetProperty("messages").EnumerateArray()).ToArray()
+            .Concat(value.GetProperty("messages").EnumerateArray()).ToArray()
         });
         ContextContract.Validate(merged);
         return ValueTask.FromResult((merged.GetRawText(), "done"));
