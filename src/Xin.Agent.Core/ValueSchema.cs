@@ -12,6 +12,17 @@ public sealed class ValueSchema
     public JsonElement Document { get; }
     public string Type { get; }
     public bool Nullable { get; }
+    public JsonElement ProviderSchema()
+    {
+        var node = JsonNode.Parse(Type == "context" ? ContextContract.Structure.GetRawText() : Document.GetRawText())!.AsObject();
+        if (Type == "context" && Nullable) node["type"] = new JsonArray("object", "null");
+        if (node["properties"] is JsonObject fields)
+            foreach (var (name, child) in properties) fields[name] = JsonNode.Parse(child.ProviderSchema().GetRawText());
+        if (items != null) node["items"] = JsonNode.Parse(items.ProviderSchema().GetRawText());
+        return JsonSerializer.SerializeToElement(node);
+    }
+    public bool ContainsContext => Type == "context" || properties.Values.Any(p => p.ContainsContext) || items?.ContainsContext == true;
+    public int MaximumBytes => ContainsContext ? 131072 : 16384;
     private readonly Dictionary<string, ValueSchema> properties = new(StringComparer.Ordinal);
     private readonly HashSet<string> required = new(StringComparer.Ordinal);
     private readonly ValueSchema? items;
@@ -80,7 +91,7 @@ public sealed class ValueSchema
             "array" => ["items", "maxItems"],
             "integer" or "number" => ["minimum", "maximum"],
             "string" => ["maxLength"],
-            "boolean" or "null" => [],
+            "boolean" or "null" or "context" => [],
             _ => throw Error(path, "Unsupported type.")
         };
         HashSet<string> seen = [];
@@ -90,6 +101,12 @@ public sealed class ValueSchema
         if (schema.TryGetProperty("description", out var description) && description.ValueKind != JsonValueKind.String)
             throw Error(path, "Expected a text description.");
         var projected = JsonNode.Parse(schema.GetRawText())!.AsObject();
+        if (Type == "context")
+        {
+            var structure = Compile(ContextContract.Structure);
+            foreach (var property in structure.properties) properties.Add(property.Key, property.Value);
+            required.UnionWith(structure.required);
+        }
         decimal Bound(string name, decimal fallback) =>
             !schema.TryGetProperty(name, out var v) ? fallback : Numeric(v, out var n) ? n : throw Error(path, $"Invalid {name}.");
         minimum = Bound("minimum", -MaximumInteger);
@@ -133,6 +150,7 @@ public sealed class ValueSchema
             items = new(element, definitions, path + "[]", depth + 1, ref nodes, ref bytes, resolving);
             projected["items"] = JsonNode.Parse(items.Document.GetRawText());
         }
+        if (Type == "context" && schema.TryGetProperty("enum", out _)) throw Error(path, "Context enumeration is unsupported.");
         if (schema.TryGetProperty("enum", out var values))
         {
             if (values.ValueKind != JsonValueKind.Array || values.GetArrayLength() is < 1 or > 64)
@@ -159,17 +177,26 @@ public sealed class ValueSchema
     }
 
     public ValueSchema? Property(string name, bool guaranteed = true) =>
+        Type == "array" && !guaranteed && int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var index) &&
+            index.ToString(CultureInfo.InvariantCulture) == name && index >= 0 && index < maxItems ? items :
         (!guaranteed || (!Nullable && required.Contains(name))) ? properties.GetValueOrDefault(name) : null;
 
     public void Validate(JsonElement value, string path = "$")
     {
-        if (value.ValueKind == JsonValueKind.Undefined || Encoding.UTF8.GetByteCount(value.GetRawText()) > 16384)
+        if (value.ValueKind == JsonValueKind.Undefined || Encoding.UTF8.GetByteCount(value.GetRawText()) > MaximumBytes)
             throw Error(path, "Missing or oversized value.");
         ValidateNode(value, path);
     }
 
+    internal void ValidateStructure(JsonElement value) => ValidateNode(value, "$context");
+
     private void ValidateNode(JsonElement value, string path)
     {
+        if (Type == "context" && value.ValueKind != JsonValueKind.Null)
+        {
+            ContextContract.Validate(value);
+            return;
+        }
         var valid = value.ValueKind == JsonValueKind.Null ? Nullable : Type switch
         {
             "integer" or "number" => Numeric(value, out var n) && n >= minimum && n <= maximum &&
@@ -198,6 +225,8 @@ public sealed class ValueSchema
         if (value.ValueKind == JsonValueKind.Array)
             foreach (var item in value.EnumerateArray()) items!.ValidateNode(item, path + "[]");
     }
+
+    internal static void ValidateLogicalJson(JsonElement value) => ValidateExtra(value, "$", 0);
 
     private static void ValidateExtra(JsonElement value, string path, int depth)
     {

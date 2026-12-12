@@ -67,7 +67,7 @@ class Provider(BaseHTTPRequestHandler):
 
 
 def submit(ws, session, prompt):
-    run_id = request(ws, "run/submit", dict(sessionId=session, input={"prompt": prompt},
+    run_id = request(ws, "run/submit", dict(sessionId=session, input={"value": prompt},
                                           idempotencyKey=secrets.token_hex(16)))["runId"]
     for _ in range(150):
         run = request(ws, "run/get", {"runId": run_id})
@@ -88,7 +88,7 @@ def expect_error(ws, method, params, reason):
 
 def exercise(root, server):
     profile = root / "models.json"
-    wire = dict(id="wire", provider=server.provider, model=server.model, workflows=["workspace-agent"], outputCap=400)
+    wire = dict(id="wire", provider=server.provider, model=server.model, workflows=["wire-workspace"], outputCap=400)
     if server.provider == "openai":
         wire["simulatorPort"] = server.server_port
     profile.write_text(json.dumps([wire]))
@@ -103,7 +103,7 @@ def exercise(root, server):
         env["XIN_OLLAMA_PORT"] = str(server.server_port)
     url = f"ws://127.0.0.1:{port}/v1/ws"
     rid = {"x86_64": "linux-x64", "aarch64": "linux-arm64"}[platform.machine()]
-    binary = Path(__file__).resolve().parents[1] / f"src/Xin.Agent.AI/bin/Release/net10.0/{rid}/publish/Xin.Agent.AI"
+    binary = Path(__file__).resolve().parents[1] / f"src/Xin.Agent.AI/bin/Release/net11.0/{rid}/publish/Xin.Agent.AI"
     for phase in ("start", "resume", "reconfigure"):
         if phase == "reconfigure":
             changed = json.loads(profile.read_text())
@@ -114,7 +114,7 @@ def exercise(root, server):
         try:
             for _ in range(150):
                 if proc.poll() is not None:
-                    raise RuntimeError((root / "service.log").read_text()[-1500:])
+                    raise RuntimeError((root / "service.log").read_text()[-8000:])
                 try:
                     ws = open_service(url, token)
                     break
@@ -129,7 +129,12 @@ def exercise(root, server):
                     assert request(ws, "usage/get", {"runId":run["runId"]})["calls"] == 0
                     continue
                 if phase == "start":
-                    sid = request(ws, "session/start", dict(workflow="workspace-agent", modelProfile="wire"))["sessionId"]
+                    from workflow_invocation import publish, typed_graph, row, route, ref, ret
+                    work=dict(row("agent","Managed Agent","",[route("done","Done","ret")]),model="wire",history=True,
+                              tools=["read_file","list_files"],value=ref("ports.entry.done"))
+                    with closing(open_service(url,env["XIN_OPERATOR_TOKEN"])) as admin:
+                        publish(lambda method,**params:request(admin,method,params),typed_graph("wire-workspace",[work,ret("ret","ports.agent.done")]))
+                    sid = request(ws, "session/start", dict(workflow="wire-workspace"))["sessionId"]
                     with closing(open_service(url, env["XIN_OPERATOR_TOKEN"])) as other:
                         for method, params in [("session/transcript", {}), ("session/attach", {"name":"private.txt","text":"hidden"})]:
                             expect_error(other, method, {"sessionId":sid, **params}, "unknown_session")
@@ -137,7 +142,7 @@ def exercise(root, server):
                         request(ws, "session/attach", dict(sessionId=sid, name="note.txt", text="violet-47"))
                     for filename, reason in [("note.txt","file_already_exists"), ("../outside","invalid_file_name")]:
                         expect_error(ws, "session/attach", dict(sessionId=sid, name=filename, text="changed"), reason)
-                    expect_error(ws, "session/start", dict(workflow="agent", modelProfile="wire"), "model_profile_denied")
+                    expect_error(ws, "session/start", dict(workflow="agent", modelProfile="wire"), "unexpected_field")
                 run = submit(ws, sid, "Read note.txt" if phase == "start" else "Please recall the note")
                 assert run["state"] == "completed", run
                 assert run["result"] == ("The file says violet-47." if phase == "start" else "I remember violet-47.")
@@ -145,11 +150,12 @@ def exercise(root, server):
                 calls = 2 if phase == "start" else 1
                 assert (usage["calls"], usage["reportedInput"], usage["reportedOutput"], usage["unsettled"]) == (calls, calls*21, calls*6, 0)
                 turns = request(ws, "session/transcript", {"sessionId":sid})
-                assert turns[0]["activity"].count("tool.started read_file") == 1
+                assert turns[0]["activity"].count("tool.completed read_file") == 1
                 if phase == "resume":
                     assert len(turns) == 2 and turns[0]["result"] == "The file says violet-47."
-                    pinned_sid = request(ws, "session/start", dict(workflow="workspace-agent", modelProfile="wire"))["sessionId"]
-                    limited = submit(ws, sid, "rate limit")
+                    pinned_sid = sid
+                    limited_sid = request(ws, "session/start", dict(workflow="wire-workspace"))["sessionId"]
+                    limited = submit(ws, limited_sid, "rate limit")
                     assert limited["reason"] == "provider_rate_limited", limited
                     assert request(ws, "usage/get", {"runId":limited["runId"]})["unsettled"] == 1
         finally:

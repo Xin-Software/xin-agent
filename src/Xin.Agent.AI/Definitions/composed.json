@@ -1,39 +1,104 @@
 {
-  "id": "xin-composed-v1",
-  "definitionId": "composed",
-  "version": 1,
-  "root": {
-    "id": "root",
-    "version": 1,
-    "type": "Elsa.Sequence",
-    "activities": [
+  "id": "composed",
+  "title": "Composed",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": [
       {
-        "id": "choose",
-        "version": 1,
-        "type": "Xin.ChooseBundle"
-      },
-      {
-        "id": "consume",
-        "version": 1,
-        "type": "Xin.Agent"
-      },
-      {
-        "id": "prepare-review",
-        "version": 1,
-        "type": "Xin.PrepareReview"
-      },
-      {
-        "id": "independent-review",
-        "version": 1,
-        "type": "Xin.Inference",
-        "modelAlias": {
-          "typeName": "String",
-          "expression": {
-            "type": "Literal",
-            "value": "review"
-          }
-        }
+        "name": "selectedTools",
+        "scope": "run",
+        "schema": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16
+        },
+        "initialValue": [
+          "service_name"
+        ]
       }
     ]
-  }
+  },
+  "callable": {
+    "description": "Composed",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "respond"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.respond.done"
+      }
+    },
+    {
+      "id": "respond",
+      "title": "Respond",
+      "kind": "Managed Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "model": "default",
+      "tools": [
+        "service_name"
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "inferenceSettings": {
+        "tools": {
+          "kind": "reference",
+          "source": "vars.selectedTools"
+        }
+      }
+    }
+  ]
 }

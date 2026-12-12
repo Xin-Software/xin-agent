@@ -39,6 +39,8 @@ internal static class ServerConfiguration
         ["workflows.cache_entries"] = new("XIN_WORKFLOW_CACHE_ENTRIES", "integer", "Resident workflow bodies"),
         ["workflows.default"] = new("XIN_DEFAULT_WORKFLOW", "string", "Default workflow"),
         ["workflows.callables"] = new("XIN_CALLABLES", "string", "Callable contracts"),
+        ["evidence.capture"] = new("XIN_CAPTURE_EVIDENCE", "boolean", "Capture optional execution payload evidence", DefaultValue: "true"),
+        ["logging.engine_history"] = new("XIN_ENGINE_DIAGNOSTICS", "boolean", "Persist optional Elsa diagnostic history", DefaultValue: "false"),
         ["logging.level"] = new("XIN_LOG_LEVEL", "string", "Minimum log level", ["warning", "error", "information"]),
         ["telemetry.endpoint"] = new("OTEL_EXPORTER_OTLP_ENDPOINT", "string", "OTLP receiver"),
         ["limits.max_calls"] = new("Limits:Calls", "integer", "Provider call ceiling"),

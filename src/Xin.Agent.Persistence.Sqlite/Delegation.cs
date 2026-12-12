@@ -13,7 +13,7 @@ public sealed partial class RunStore
         var prior = writer.Scalar("SELECT checkpoint FROM remote_checkpoints WHERE run=$0", run) as string;
         if (prior == checkpoint) return 0;
         writer.Exec("INSERT INTO remote_checkpoints VALUES($0,$1) ON CONFLICT(run) DO UPDATE SET checkpoint=excluded.checkpoint", run, checkpoint);
-        journal.Append(run, checkpoint == null ? "external.checkpoint_closed" : "external.human_required");
+        writer.Changed(run);
         return 0;
     });
 
@@ -43,7 +43,7 @@ public sealed partial class RunStore
             INSERT OR IGNORE INTO external(run,key,revision,polls,due) SELECT id,$1,$2,0,$3 FROM runs WHERE id=$0 AND state='running'
             """, run, key, revision, Now()) != 1)
             throw new InvalidOperationException("ambiguous_external_create");
-        journal.Append(run, "external.create_intent");
+        writer.Changed(run);
         return key;
     });
 
@@ -55,14 +55,14 @@ public sealed partial class RunStore
     public void ExternalAccepted(string run, string id) => writer.Write(() =>
     {
         writer.Exec("UPDATE external SET remote=$1 WHERE run=$0", run, id);
-        journal.Append(run, "external.accepted");
+        writer.Changed(run);
         return 0;
     });
 
     public (Run Run, string Id, string Revision)? DueExternal() => writer.Write<(Run, string, string)?>(() =>
     {
-        var work = writer.Rows($"SELECT {Columns},remote,x.revision,polls FROM runs JOIN external x ON x.run=runs.id WHERE state='suspended' AND due<=$0 ORDER BY due LIMIT 1",
-            r => (Run: ReadRun(r), Id: r.GetString(8), Revision: r.GetString(9), Polls: r.GetInt32(10)), Now()).SingleOrDefault();
+        var work = writer.Rows($"SELECT {Columns},remote AS externalId,x.revision AS externalRevision,polls AS externalPolls FROM runs JOIN external x ON x.run=runs.id WHERE state='suspended' AND due<=$0 ORDER BY due LIMIT 1",
+            r => (Run: ReadRun(r), Id: r.GetString(r.GetOrdinal("externalId")), Revision: r.GetString(r.GetOrdinal("externalRevision")), Polls: r.GetInt32(r.GetOrdinal("externalPolls"))), Now()).SingleOrDefault();
         if (work.Run == null) return null;
         if (work.Polls >= 120 || DateTimeOffset.Parse(work.Run.CreatedAt) < DateTimeOffset.UtcNow.AddHours(-1))
         {
@@ -78,7 +78,7 @@ public sealed partial class RunStore
     {
         if (writer.Scalar("SELECT state FROM runs WHERE id=$0", run) as string != "suspended") return 0;
         writer.Exec("INSERT OR IGNORE INTO remote_cancellations VALUES($0)", run);
-        journal.Append(run, "external.cancelled");
+        writer.Changed(run);
         Change(run, "cancelling");
         return 0;
     });
@@ -113,6 +113,11 @@ public sealed partial class RunStore
         Change(run, "resuming");
         return 0;
     });
+
+    public bool HasDelegatedResult(string run)
+    {
+        lock (writer.Sync) return writer.Scalar("SELECT value FROM external WHERE run=$0", run) is string;
+    }
 
     public string DelegatedResult(string run)
     {

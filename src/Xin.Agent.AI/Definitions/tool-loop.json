@@ -1,27 +1,83 @@
 {
-  "id": "xin-tool-loop-v1",
-  "definitionId": "tool-loop",
-  "version": 1,
-  "root": {
-    "id": "tool-loop",
-    "type": "Elsa.Sequence",
-    "version": 1,
-    "activities": [
-      {
-        "id": "ProposeTool",
-        "type": "Xin.ProposeTool",
-        "version": 1
-      },
-      {
-        "id": "ExecuteTool",
-        "type": "Xin.ExecuteTool",
-        "version": 1
-      },
-      {
-        "id": "CompleteTool",
-        "type": "Xin.CompleteTool",
-        "version": 1
+  "id": "tool-loop",
+  "title": "Tool Loop",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Tool Loop",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
       }
-    ]
-  }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "respond"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.respond.done"
+      }
+    },
+    {
+      "id": "respond",
+      "title": "Respond",
+      "kind": "Managed Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "model": "default",
+      "tools": [
+        "service_name"
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    }
+  ]
 }

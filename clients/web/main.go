@@ -36,7 +36,7 @@ var version = "dev"
 const product = "Xin Web"
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
-var templates = template.Must(template.New("").Funcs(template.FuncMap{"pretty": func(v any) string { b, _ := json.MarshalIndent(v, "", "  "); return string(b) }, "markdown": func(s string) template.HTML {
+var templates = template.Must(template.New("").Funcs(template.FuncMap{"isString": func(v any) bool { _, ok := v.(string); return ok }, "pretty": func(v any) string { b, _ := json.MarshalIndent(v, "", "  "); return string(b) }, "markdown": func(s string) template.HTML {
 	var b bytes.Buffer
 	goldmark.Convert([]byte(s), &b)
 	return template.HTML(b.String())
@@ -125,22 +125,21 @@ func (a *app) reset() {
 type resourceTab struct{ Kind, Label string }
 
 type page struct {
-	ResourceType                                                                       string
-	ResourceTabs                                                                       []resourceTab
-	PendingCount, NextOffset                                                           int
-	Area, Heading, ID, Name, Base, CSRF, Error, Notice, Local, Role                    string
-	Connected, Operator, Author, Archived                                              bool
-	Profiles                                                                           map[string]profile.Connection
-	Items, Workflows, Workspaces, Artifacts, Pending, Turns, Visits, Children, Journal []M
-	Detail, Session, Usage, Artifact, TestTool                                         M
-	ModelCalls                                                                         []M
-	Prompt                                                                             []struct {
-		Role, Text string
-		Data       *json.RawMessage
-	}
-	Attempt                                               string
-	PromptSupport, Editor, ToolRegistration, ValueSchemas bool
-	Stream, Run, Filter                                   string
+	ResourceType                                                                                    string
+	ResourceTabs                                                                                    []resourceTab
+	PendingCount, NextOffset                                                                        int
+	Area, Heading, ID, Name, Base, CSRF, Error, Notice, Local, Role                                 string
+	Connected, Operator, Author, Archived                                                           bool
+	Profiles                                                                                        map[string]profile.Connection
+	Items, Workflows, Workspaces, Artifacts, Pending, Turns, Visits, Children, ValueEvidence, Tools []M
+	Detail, Session, Usage, Artifact, TestTool, ToolEvidence                                        M
+	ModelCalls                                                                                      []M
+	ModelEvidence                                                                                   []M
+
+	ContextStructure                                                                         M
+	Attempt                                                                                  string
+	PromptSupport, Editor, ToolRegistration, ValueSchemas                                    bool
+	Stream, Run, Filter, RecordCursor, ModelCursor, ToolCursor, ExecutionCursor, ChildCursor string
 }
 type M = map[string]any
 

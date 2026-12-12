@@ -17,9 +17,13 @@ public sealed partial class RunStore
             CREATE TABLE IF NOT EXISTS workflow_files(id TEXT PRIMARY KEY,version TEXT NOT NULL,path TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS workflow_revisions(version TEXT PRIMARY KEY,id TEXT NOT NULL,body TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS workflow_history(id TEXT NOT NULL,version TEXT NOT NULL,published TEXT NOT NULL,PRIMARY KEY(id,version));
-            CREATE TABLE IF NOT EXISTS block_questions(id TEXT PRIMARY KEY,run TEXT REFERENCES runs(id),block TEXT,kind TEXT,title TEXT,description TEXT,options TEXT,state TEXT,answer TEXT,key TEXT,actor TEXT,created TEXT,expires TEXT);
-            CREATE TABLE IF NOT EXISTS block_visits(run TEXT REFERENCES runs(id),visit TEXT PRIMARY KEY,block TEXT,title TEXT,number INTEGER,output TEXT);
-            CREATE TABLE IF NOT EXISTS visit_inputs(visit TEXT REFERENCES block_visits(visit),field TEXT,value TEXT NOT NULL,PRIMARY KEY(visit,field));
+            CREATE TABLE IF NOT EXISTS block_questions(id TEXT PRIMARY KEY,run TEXT REFERENCES runs(id),block TEXT,kind TEXT,title TEXT,description TEXT,options TEXT,state TEXT,answer TEXT,key TEXT,actor TEXT,created TEXT,expires TEXT,visit TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS activity_occurrences(run TEXT REFERENCES runs(id),visit TEXT PRIMARY KEY,block TEXT,title TEXT,number INTEGER,
+                status TEXT NOT NULL DEFAULT 'running',result_case TEXT,behavior TEXT,outcomes TEXT NOT NULL DEFAULT '[]',
+                started TEXT NOT NULL,updated TEXT NOT NULL,completed TEXT,duration REAL NOT NULL DEFAULT 0,
+                activations INTEGER NOT NULL DEFAULT 0,provenance TEXT,binding TEXT,phases TEXT NOT NULL DEFAULT '{}');
+            CREATE TABLE IF NOT EXISTS occurrence_evidence(visit TEXT REFERENCES activity_occurrences(visit),direction TEXT,port TEXT,
+                availability TEXT NOT NULL,value TEXT,result_case TEXT NOT NULL,PRIMARY KEY(visit,direction,port));
             CREATE TABLE IF NOT EXISTS block_values(run TEXT REFERENCES runs(id),name TEXT,value TEXT,PRIMARY KEY(run,name));
             """
         );
@@ -49,58 +53,66 @@ public sealed partial class RunStore
         {
             writer.Exec(
                 """
-                INSERT OR IGNORE INTO block_visits SELECT $0,$1,$2,$3,COUNT(*)+1,NULL FROM block_visits WHERE run=$0 AND block=$2
+                INSERT INTO activity_occurrences(run,visit,block,title,number,started,updated)
+                SELECT $0,$1,$2,$3,COUNT(*)+1,$4,$4 FROM activity_occurrences WHERE run=$0 AND block=$2
+                ON CONFLICT(visit) DO UPDATE SET title=excluded.title
                 """,
                 run,
                 visit,
                 row.Id,
-                row.Title
+                row.Title,
+                Now()
             );
-            return Convert.ToInt32(writer.Scalar("SELECT number FROM block_visits WHERE visit=$0", visit));
+            writer.Changed(run);
+            return Convert.ToInt32(writer.Scalar("SELECT number FROM activity_occurrences WHERE visit=$0", visit));
         });
 
-    public void VisitInput(string visit, string field, string value) =>
-        writer.Write(() => writer.Exec("INSERT OR IGNORE INTO visit_inputs VALUES($0,$1,$2)", visit, field, Catalog.Secrets.Redact(value)));
+    public void VisitInput(string visit, string field, string value) => CaptureValue(visit, "input", field, value);
 
-    public void VisitOutput(string visit, string output) =>
-        writer.Write(() =>
-            writer.Exec(
-                "UPDATE block_visits SET output=$1 WHERE visit=$0",
-                visit,
-                Catalog.Secrets.Redact(output)
-            )
-        );
+    public void VisitOutput(string visit, string output, string port = "result", string resultCase = "success") => CaptureValue(visit, "output", port, output, resultCase);
 
-    public object Visits(string owner, string run)
+    private void CaptureValue(string visit, string direction, string port, string value, string resultCase = "success") => writer.Write(() =>
     {
+        if (writer.Scalar("SELECT run FROM activity_occurrences WHERE visit=$0", visit) is string run) writer.Changed(run);
+        var evidence = EvidenceCapture.Capture(captureEvidence, Catalog.Secrets, JsonSerializer.Deserialize<JsonElement>(value));
+        return writer.Exec("""
+            INSERT INTO occurrence_evidence VALUES($0,$1,$2,$3,$4,$5)
+            ON CONFLICT(visit,direction,port) DO UPDATE SET availability=excluded.availability,value=excluded.value,result_case=excluded.result_case
+            """, visit, direction, port, evidence.Availability, evidence.Body, resultCase);
+    });
+
+    public ValueEvidence EvidenceValue(string owner, string run, string occurrence, string direction, string port)
+    {
+        if (direction is not ("input" or "output") || port.Length is < 1 or > 128) throw new ApiError(422, "invalid_evidence_reference");
         lock (writer.Sync)
         {
-            var record = Get(owner, run);
-            var typed = Catalog.UsesTypedData(record.WorkflowVersion);
-            object? Value(Microsoft.Data.Sqlite.SqliteDataReader reader, int index)
+            var observed = Occurrence(owner, run, occurrence);
+            JsonElement? contract = null;
+            var design = Catalog.DesignFor(BlockVersion(run));
+            var row = design?.Rows.SingleOrDefault(r => r.Id == observed.ActivityId);
+            if (row != null)
             {
-                if (reader.IsDBNull(index)) return null;
-                var value = reader.GetString(index);
-                return typed ? JsonSerializer.Deserialize<JsonElement>(value) : value;
+                var typed = new TypedWorkflow(design!, Catalog);
+                if (direction == "output" && row.Routes.Any(r => r.Id == port) && port is not ("operational" or "failed"))
+                    contract = typed.Output(row, port).Document;
+                else if (direction == "input" && port == "input") contract = typed.Input(row)?.Document;
             }
-            return writer.Rows(
-                "SELECT v.visit,block,title,number,output,i.value,o.value FROM block_visits v LEFT JOIN visit_inputs i ON i.visit=v.visit AND i.field='input' LEFT JOIN visit_inputs o ON o.visit=v.visit AND o.field='operand' WHERE run=$0 ORDER BY v.rowid",
-                r => new
-                {
-                    visit = r.GetString(0),
-                    block = r.GetString(1),
-                    title = r.GetString(2),
-                    number = r.GetInt32(3),
-                    typed,
-                    hasInput = !r.IsDBNull(5),
-                    hasOperand = !r.IsDBNull(6),
-                    hasOutput = !r.IsDBNull(4),
-                    input = Value(r, 5),
-                    operand = Value(r, 6),
-                    output = Value(r, 4),
-                },
-                run
-            );
+            return writer.Rows("SELECT availability,value,result_case FROM occurrence_evidence WHERE visit=$0 AND direction=$1 AND port=$2",
+                r => new ValueEvidence(occurrence, port, direction, r.GetString(0), r.IsDBNull(1) ? null : JsonSerializer.Deserialize<JsonElement>(r.GetString(1)), r.GetString(2), contract),
+                occurrence, direction, port).SingleOrDefault() ?? new(occurrence, port, direction, "unavailable", null, null, contract);
         }
     }
+
+    public void ExpireEvidence(string owner, string run) => writer.Write(() =>
+    {
+        var execution = Get(owner, run);
+        if (execution.State is not ("completed" or "failed" or "cancelled") || Ambiguous(run))
+            throw new ApiError(409, "execution_evidence_protected");
+        writer.Exec("UPDATE occurrence_evidence SET availability='expired',value=NULL WHERE visit IN (SELECT visit FROM activity_occurrences WHERE run=$0)", run);
+        writer.Exec("UPDATE local_calls SET result=NULL,evidence_availability='expired' WHERE run=$0", run);
+        writer.Exec("UPDATE model_evidence SET availability='expired',parts=NULL WHERE attempt IN (SELECT id FROM attempts WHERE run=$0)", run);
+        writer.Changed(run);
+        return 0;
+    });
+
 }

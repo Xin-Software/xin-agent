@@ -110,7 +110,7 @@ public sealed class HostIsolationTests
             using var submitted = await first.PostAsJsonAsync("/v1/runs", new
             {
                 workflow = "confirm",
-                input = new { prompt = "Wait" },
+                input = new { value = "Wait" },
                 idempotencyKey = "isolation"
             }, stop.Token);
             submitted.EnsureSuccessStatusCode();

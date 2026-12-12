@@ -1,0 +1,993 @@
+[
+  {
+    "throttleMs": 500,
+    "requests": 1,
+    "iteration": 0,
+    "run": "cf702fea91d342ce8688ebf6edfe2f97",
+    "startNs": 524358238244385,
+    "endNs": 524359681878163,
+    "wallMs": 1443.633778,
+    "counters": {
+      "cpuTicks": 175,
+      "readBytes": 2519040,
+      "writeBytes": 0,
+      "readCalls": 255,
+      "writeCalls": 410
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-1",
+        "startNs": 524359380275337,
+        "endNs": 524359380394701
+      }
+    ],
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 8,
+      "reportedOutput": 4,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 1,
+    "iteration": 1,
+    "run": "f1c412b068c14c9d8194aadc7f570f80",
+    "startNs": 524359684380584,
+    "endNs": 524360189880287,
+    "wallMs": 505.499703,
+    "counters": {
+      "cpuTicks": 15,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 208,
+      "writeCalls": 413
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-1",
+        "startNs": 524359716758470,
+        "endNs": 524359716976824
+      }
+    ],
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 8,
+      "reportedOutput": 4,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 1,
+    "iteration": 2,
+    "run": "50c7db91c7c546ab86a30751f6ce3176",
+    "startNs": 524360190768219,
+    "endNs": 524360712964935,
+    "wallMs": 522.196716,
+    "counters": {
+      "cpuTicks": 16,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 220,
+      "writeCalls": 416
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-1",
+        "startNs": 524360224126814,
+        "endNs": 524360224240333
+      }
+    ],
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 8,
+      "reportedOutput": 4,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 5,
+    "iteration": 0,
+    "run": "e99b5760d98947e28e58ee82cac55fde",
+    "startNs": 524360748130233,
+    "endNs": 524363348860476,
+    "wallMs": 2600.730243,
+    "counters": {
+      "cpuTicks": 100,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 1587,
+      "writeCalls": 2609
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524360778073215,
+        "endNs": 524360778196051
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524361387847682,
+        "endNs": 524361388061293
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524361838843272,
+        "endNs": 524361838973269
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524362361029886,
+        "endNs": 524362361145282
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524362885135712,
+        "endNs": 524362885376468
+      }
+    ],
+    "usage": {
+      "calls": 5,
+      "reservedInput": 81920,
+      "reservedOutput": 1280,
+      "reportedInput": 40,
+      "reportedOutput": 20,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 5,
+    "iteration": 1,
+    "run": "f218cee8cc1e4548a80b9de0b0a99b6b",
+    "startNs": 524363349592846,
+    "endNs": 524365938811244,
+    "wallMs": 2589.218398,
+    "counters": {
+      "cpuTicks": 82,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 1381,
+      "writeCalls": 2512
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524363388938172,
+        "endNs": 524363389050605
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524363915325559,
+        "endNs": 524363915448235
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524364433971427,
+        "endNs": 524364434092383
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524364956750377,
+        "endNs": 524364956902799
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524365470359864,
+        "endNs": 524365470550478
+      }
+    ],
+    "usage": {
+      "calls": 5,
+      "reservedInput": 81920,
+      "reservedOutput": 1280,
+      "reportedInput": 40,
+      "reportedOutput": 20,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 5,
+    "iteration": 2,
+    "run": "1c8725291d8544c7acef0e0c7ed3df57",
+    "startNs": 524365939508640,
+    "endNs": 524368532308885,
+    "wallMs": 2592.800245,
+    "counters": {
+      "cpuTicks": 85,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 1515,
+      "writeCalls": 2560
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524365972698419,
+        "endNs": 524365972815009
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524366500902835,
+        "endNs": 524366501017166
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524367022272215,
+        "endNs": 524367022385711
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524367542659734,
+        "endNs": 524367542784862
+      },
+      {
+        "phase": "provider",
+        "model": "loop-5",
+        "startNs": 524368062261319,
+        "endNs": 524368062375814
+      }
+    ],
+    "usage": {
+      "calls": 5,
+      "reservedInput": 81920,
+      "reservedOutput": 1280,
+      "reportedInput": 40,
+      "reportedOutput": 20,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 10,
+    "iteration": 0,
+    "run": "86a247a16ec14a1799a1b42f4b176f72",
+    "startNs": 524368568584926,
+    "endNs": 524373722758862,
+    "wallMs": 5154.173936,
+    "counters": {
+      "cpuTicks": 219,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 4859,
+      "writeCalls": 8691
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524368643990805,
+        "endNs": 524368644240291
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524369142944829,
+        "endNs": 524369143060414
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524369660738343,
+        "endNs": 524369660969409
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524370178557511,
+        "endNs": 524370178719091
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524370699827648,
+        "endNs": 524370699944447
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524371220488110,
+        "endNs": 524371220617176
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524371742647250,
+        "endNs": 524371742791979
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524372260560951,
+        "endNs": 524372260686300
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524372779181671,
+        "endNs": 524372779439989
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524373303159455,
+        "endNs": 524373303304779
+      }
+    ],
+    "usage": {
+      "calls": 10,
+      "reservedInput": 163840,
+      "reservedOutput": 2560,
+      "reportedInput": 80,
+      "reportedOutput": 40,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 10,
+    "iteration": 1,
+    "run": "e76d1a4e50944e8c81e30a26e83c69e1",
+    "startNs": 524373723534112,
+    "endNs": 524378906773542,
+    "wallMs": 5183.23943,
+    "counters": {
+      "cpuTicks": 219,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 4703,
+      "writeCalls": 8662
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524373797744919,
+        "endNs": 524373797845619
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524374331176916,
+        "endNs": 524374331282335
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524374849465060,
+        "endNs": 524374849590815
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524375369942409,
+        "endNs": 524375370082732
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524375886789461,
+        "endNs": 524375886911629
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524376408032880,
+        "endNs": 524376408155592
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524376927067295,
+        "endNs": 524376927202162
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524377452110796,
+        "endNs": 524377452258010
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524377967098983,
+        "endNs": 524377967229805
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524378486755818,
+        "endNs": 524378486884432
+      }
+    ],
+    "usage": {
+      "calls": 10,
+      "reservedInput": 163840,
+      "reservedOutput": 2560,
+      "reportedInput": 80,
+      "reportedOutput": 40,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 10,
+    "iteration": 2,
+    "run": "9fa81959ac85449a8055650f7419eb99",
+    "startNs": 524378907595892,
+    "endNs": 524384097678700,
+    "wallMs": 5190.082808,
+    "counters": {
+      "cpuTicks": 224,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 4773,
+      "writeCalls": 8684
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524378982955575,
+        "endNs": 524378983067000
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524379521391803,
+        "endNs": 524379521511929
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524380040719322,
+        "endNs": 524380040845013
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524380555293158,
+        "endNs": 524380555407666
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524381080619953,
+        "endNs": 524381080793076
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524381603063163,
+        "endNs": 524381603183888
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524382118917292,
+        "endNs": 524382119044936
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524382646798680,
+        "endNs": 524382647024178
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524383158696033,
+        "endNs": 524383158821605
+      },
+      {
+        "phase": "provider",
+        "model": "loop-10",
+        "startNs": 524383682730408,
+        "endNs": 524383682902617
+      }
+    ],
+    "usage": {
+      "calls": 10,
+      "reservedInput": 163840,
+      "reservedOutput": 2560,
+      "reportedInput": 80,
+      "reportedOutput": 40,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 20,
+    "iteration": 0,
+    "run": "d76f4a731b454eb3b562d4aca32c9e1e",
+    "startNs": 524384133046112,
+    "endNs": 524394508385754,
+    "wallMs": 10375.339642,
+    "counters": {
+      "cpuTicks": 355,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 6404,
+      "writeCalls": 10848
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524384166819770,
+        "endNs": 524384166931292
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524384668863445,
+        "endNs": 524384668972520
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524385192281018,
+        "endNs": 524385192401809
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524385709615829,
+        "endNs": 524385709747193
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524386229434952,
+        "endNs": 524386229567939
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524386750521995,
+        "endNs": 524386750639850
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524387272378793,
+        "endNs": 524387272504688
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524387791792918,
+        "endNs": 524387791924974
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524388312769743,
+        "endNs": 524388312905703
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524388835035917,
+        "endNs": 524388835261821
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524389351658514,
+        "endNs": 524389351909129
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524389870978032,
+        "endNs": 524389871180627
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524390390732451,
+        "endNs": 524390390884618
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524390916115148,
+        "endNs": 524390916268091
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524391435220376,
+        "endNs": 524391435371944
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524391956898977,
+        "endNs": 524391957055762
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524392480412624,
+        "endNs": 524392480578863
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524393001923893,
+        "endNs": 524393002099419
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524393522354333,
+        "endNs": 524393522604101
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524394044089103,
+        "endNs": 524394044244767
+      }
+    ],
+    "usage": {
+      "calls": 20,
+      "reservedInput": 327680,
+      "reservedOutput": 5120,
+      "reportedInput": 160,
+      "reportedOutput": 80,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 20,
+    "iteration": 1,
+    "run": "771f8e60c45a48b3b067c36fa4b02b97",
+    "startNs": 524394509375331,
+    "endNs": 524404923427852,
+    "wallMs": 10414.052521,
+    "counters": {
+      "cpuTicks": 359,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 6490,
+      "writeCalls": 10874
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524394545330474,
+        "endNs": 524394545438323
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524395080758840,
+        "endNs": 524395080865745
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524395598582228,
+        "endNs": 524395598745285
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524396116086765,
+        "endNs": 524396116202218
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524396636438299,
+        "endNs": 524396636555788
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524397157364943,
+        "endNs": 524397157527302
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524397678152217,
+        "endNs": 524397678336038
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524398199039414,
+        "endNs": 524398199163797
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524398727058396,
+        "endNs": 524398727182904
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524399243227055,
+        "endNs": 524399243460955
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524399766034425,
+        "endNs": 524399766168446
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524400284216615,
+        "endNs": 524400284353654
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524400808129915,
+        "endNs": 524400808276745
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524401328351272,
+        "endNs": 524401328525483
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524401858243206,
+        "endNs": 524401858531938
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524402374118067,
+        "endNs": 524402374272648
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524402896129613,
+        "endNs": 524402896314471
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524403417119974,
+        "endNs": 524403417284121
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524403947891790,
+        "endNs": 524403948054644
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524404467911206,
+        "endNs": 524404468073507
+      }
+    ],
+    "usage": {
+      "calls": 20,
+      "reservedInput": 327680,
+      "reservedOutput": 5120,
+      "reportedInput": 160,
+      "reportedOutput": 80,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "requests": 20,
+    "iteration": 2,
+    "run": "b681ba9936e14643bf42da3630809872",
+    "startNs": 524404924429529,
+    "endNs": 524415346127472,
+    "wallMs": 10421.697943,
+    "counters": {
+      "cpuTicks": 363,
+      "readBytes": 0,
+      "writeBytes": 0,
+      "readCalls": 6635,
+      "writeCalls": 10867
+    },
+    "provider": [
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524404962347481,
+        "endNs": 524404962447078
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524405495009644,
+        "endNs": 524405495126281
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524406017662221,
+        "endNs": 524406017771776
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524406535843742,
+        "endNs": 524406535956236
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524407054073913,
+        "endNs": 524407054191454
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524407574689736,
+        "endNs": 524407574902282
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524408101081441,
+        "endNs": 524408101218238
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524408617979644,
+        "endNs": 524408618124595
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524409138564654,
+        "endNs": 524409138692837
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524409662243206,
+        "endNs": 524409662397742
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524410191775988,
+        "endNs": 524410191911811
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524410708802154,
+        "endNs": 524410708940499
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524411228350352,
+        "endNs": 524411228552009
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524411746802520,
+        "endNs": 524411746982446
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524412268750368,
+        "endNs": 524412268894152
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524412797992858,
+        "endNs": 524412798151559
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524413317745423,
+        "endNs": 524413317913859
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524413835547855,
+        "endNs": 524413835716259
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524414360057096,
+        "endNs": 524414360214014
+      },
+      {
+        "phase": "provider",
+        "model": "loop-20",
+        "startNs": 524414882892437,
+        "endNs": 524414883073473
+      }
+    ],
+    "usage": {
+      "calls": 20,
+      "reservedInput": 327680,
+      "reservedOutput": 5120,
+      "reportedInput": 160,
+      "reportedOutput": 80,
+      "unsettled": 0,
+      "reportedCachedInput": 0,
+      "reportedReasoning": 0
+    }
+  },
+  {
+    "throttleMs": 500,
+    "kind": "burst",
+    "executions": 8,
+    "requests": 40,
+    "wallMs": 4629.505741
+  }
+]

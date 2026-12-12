@@ -67,7 +67,7 @@ public static class AuthoringExtensions
                 if (property.IsDefined(typeof(RegisteredToolReferenceAttribute))) field = field with { ResourceType = "tool" };
                 configuration.Add(field);
             }
-            var exits = descriptor.Ports.Select(p => p.Name).ToArray();
+            var exits = descriptor.Ports.Where(p => p.Name != nameof(WorkflowBlock.Operation)).Select(p => p.Name).ToArray();
             if (exits.Length == 0 || exits.Any(e => !WorkflowDesign.Identifier(e)))
                 throw new InvalidDataException($"Invalid authorable outcomes for {descriptor.TypeName}");
             var module = registration.Type.BaseType;
@@ -138,7 +138,10 @@ public static class AuthoringExtensions
     }
 }
 
-public abstract class ModuleActivity : WorkflowBlock
+public abstract class ModuleActivity : WorkflowBlock;
+
+// Provider/tool adapters own protocol encoding; ordinary native modules use typed Evaluate.
+public abstract class DynamicModuleActivity : ModuleActivity
 {
     public abstract ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input);
 }
@@ -200,9 +203,4 @@ public abstract class ModuleActivity<TInput, TResult> : ModuleActivity, ITypedMo
         return (JsonSerializer.SerializeToElement(result, WorkflowDesign.Json), outcome);
     }
 
-    public sealed override async ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input)
-    {
-        var (value, outcome) = await ((ITypedModuleActivity)this).InvokeValue(context, JsonSerializer.Deserialize<JsonElement>(input));
-        return (value.GetRawText(), outcome);
-    }
 }

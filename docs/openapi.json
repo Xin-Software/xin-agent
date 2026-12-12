@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Xin Agent local service",
-    "version": "0.2.0"
+    "version": "0.2.0",
+    "description": "Explicit scheduling also supports cancellationSources (stable Cancel/Race activity IDs), independently typed Race ports and Wait for settlement. Cancellation is best effort, not confirmation of settlement. Loop selects one pinned callable body with repeatOutcome and a typed initial value; native Elsa While owns repetition. See docs/typed-workflows.md. The AI catalogue contains Managed Inference (String), Custom Inference (Context), Managed Agent (String), Custom Agent (Context), and Intelligent Dispatch (String). Custom activities return ContextResult and optionally assign contextWorkflow {binding,outcome,revision}; publication pins the revision and validates a Context input and selected Context output. Context is declared in shared contracts as {type:\"context\"}; the Context definition describes its wire value. Dispatch requires one assigned callable and has no free-text response port. initialize/capabilities exposes contextStructure, the server-owned structural view used to render nominal Context values in session, interaction and tool-input forms."
   },
   "components": {
     "schemas": {
@@ -82,6 +83,10 @@
           },
           "hasTypedResult": {
             "type": "boolean"
+          },
+          "outcome": {
+            "type": "string",
+            "description": "Stable selected terminal outcome ID for a completed workflow with named outcomes. The result remains its logical JSON value."
           }
         },
         "required": [
@@ -331,6 +336,26 @@
           },
           "responseSchema": {
             "type": "object"
+          },
+          "optionDescriptors": {
+            "type": "array",
+            "description": "Choice option IDs and display labels. Submit the ID as response.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -527,6 +552,804 @@
           "revision",
           "retired"
         ]
+      },
+      "WorkflowOutcome": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "schema"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "schema": {
+            "type": "object",
+            "description": "Bounded shared ValueSchema; named references resolve at publication."
+          }
+        },
+        "additionalProperties": false
+      },
+      "CallableOutcomeContract": {
+        "type": "object",
+        "description": "Named-outcome form of callable. Mutually exclusive with the transitional single output form. Requires Workflow Input and Return activities and typed data version 2.",
+        "required": [
+          "description",
+          "input",
+          "outcomes",
+          "grants"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "type",
+              "contract"
+            ],
+            "properties": {
+              "type": {
+                "const": "schema"
+              },
+              "contract": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          },
+          "outcomes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/WorkflowOutcome"
+            }
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "WorkflowScheduling": {
+        "type": "string",
+        "const": "explicit",
+        "description": "WorkflowDesign scheduling contract for acyclic typed Input/Return graphs. Pins native token execution and requires explicit Merge for alternatives and Join for parallel convergence. Loops are not yet supported in this mode."
+      },
+      "WorkflowConstruction": {
+        "type": "object",
+        "description": "Construct Object, Construct Array, Convert and Fallback declare responseSchema; Format text produces String. Array bindings use kind=array and ordered items containing bindings. Within construction, kind=optional with source and property explicitly omits absent optional fields/items; present null is preserved. The server checks required properties, item contracts and bounds. See docs/typed-workflows.md.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "Construct Object",
+              "Construct Array",
+              "Format text",
+              "Convert",
+              "Fallback"
+            ]
+          },
+          "responseSchema": {
+            "type": "object"
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      },
+      "EvidenceReference": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "visitId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "runId",
+          "visitId"
+        ],
+        "additionalProperties": false
+      },
+      "OperationalOrigin": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "sourceId",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "OriginObservation": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "$ref": "#/components/schemas/OperationalOrigin"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "UnsuccessfulContribution": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string"
+          },
+          "case": {
+            "enum": [
+              "failure",
+              "cancelled"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "input",
+          "case",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "InputContributions": {
+        "type": "object",
+        "properties": {
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnsuccessfulContribution"
+            }
+          }
+        },
+        "required": [
+          "inputs"
+        ],
+        "additionalProperties": false
+      },
+      "RecoveryObservation": {
+        "type": "object",
+        "properties": {
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "RaceWinner": {
+        "type": "object",
+        "properties": {
+          "visit": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "port": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "visit",
+          "source",
+          "port"
+        ],
+        "additionalProperties": false
+      },
+      "CancellationObservation": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaceWinner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "winner"
+        ],
+        "additionalProperties": false
+      },
+      "CompactionObservation": {
+        "type": "object",
+        "properties": {
+          "omittedMessages": {
+            "type": "integer"
+          },
+          "beforeBytes": {
+            "type": "integer"
+          },
+          "afterBytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "omittedMessages",
+          "beforeBytes",
+          "afterBytes"
+        ],
+        "additionalProperties": false
+      },
+      "OccurrenceProvenance": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OriginObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contributions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InputContributions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecoveryObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancellationRequest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CancellationObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cancellationSettlement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CancellationObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compaction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompactionObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "origin",
+          "contributions",
+          "recovery",
+          "cancellationRequest",
+          "cancellationSettlement",
+          "compaction"
+        ],
+        "additionalProperties": false
+      },
+      "PhaseObservation": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "observedAt",
+          "durationMs"
+        ],
+        "additionalProperties": false
+      },
+      "BackgroundPhases": {
+        "type": "object",
+        "properties": {
+          "dispatch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhaseObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhaseObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhaseObservation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dispatch",
+          "background",
+          "delivery"
+        ],
+        "additionalProperties": false
+      },
+      "EffectiveModelBinding": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "maxOutputTokens": {
+            "type": "integer"
+          },
+          "contextBytes": {
+            "type": "integer"
+          },
+          "reasoning": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temperature": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "providerOptions": {}
+        },
+        "required": [
+          "provider",
+          "model",
+          "revision",
+          "maxOutputTokens",
+          "contextBytes",
+          "reasoning",
+          "temperature",
+          "providerOptions"
+        ],
+        "additionalProperties": false
+      },
+      "ActivityOccurrence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "executionId": {
+            "type": "string"
+          },
+          "activityId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "resultCase": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "behavior": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observedDurationMs": {
+            "type": "number"
+          },
+          "activations": {
+            "type": "integer"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OccurrenceProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phases": {
+            "$ref": "#/components/schemas/BackgroundPhases"
+          },
+          "modelBinding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectiveModelBinding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "executionId",
+          "activityId",
+          "title",
+          "number",
+          "status",
+          "resultCase",
+          "behavior",
+          "outcomes",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "observedDurationMs",
+          "activations",
+          "provenance",
+          "phases",
+          "modelBinding"
+        ],
+        "additionalProperties": false
+      },
+      "OccurrencePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityOccurrence"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
+      "ContextContent": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "text"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 8192
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "call"
+              },
+              "callId": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "arguments": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "kind",
+              "callId",
+              "name",
+              "arguments"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "result"
+              },
+              "callId": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "value": {}
+            },
+            "required": [
+              "kind",
+              "callId",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "const": "image"
+              },
+              "data": {
+                "type": "string",
+                "maxLength": 8192
+              },
+              "mediaType": {
+                "enum": [
+                  "image/png",
+                  "image/jpeg",
+                  "image/webp"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "data",
+              "mediaType"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "ContextMessage": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "enum": [
+              "system",
+              "user",
+              "assistant",
+              "tool"
+            ]
+          },
+          "content": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/ContextContent"
+            }
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "additionalProperties": false
+      },
+      "Context": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "$ref": "#/components/schemas/ContextMessage"
+            }
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "additionalProperties": false,
+        "description": "Portable caller-owned Context, at most 65536 UTF-8 bytes. Call/result identity and role sequencing are server-validated. Provider continuation state is not author-editable."
+      },
+      "ModelResponse": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContextMessage"
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "finishReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "messages",
+          "text",
+          "finishReason"
+        ],
+        "additionalProperties": false
+      },
+      "ContextResult": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/Context"
+          },
+          "response": {
+            "$ref": "#/components/schemas/ModelResponse"
+          }
+        },
+        "required": [
+          "context",
+          "response"
+        ],
+        "additionalProperties": false
+      },
+      "ContextWorkflowAssignment": {
+        "type": "object",
+        "properties": {
+          "binding": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "binding",
+          "outcome"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
@@ -975,253 +1798,6 @@
             }
           }
         }
-      }
-    },
-    "/v1/runs/{id}/events": {
-      "get": {
-        "summary": "events",
-        "responses": {
-          "200": {
-            "description": "events",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Event"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Authorization, validation, conflict or capacity error"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          },
-          {
-            "name": "afterSequence",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "in": "query"
-          },
-          {
-            "name": "eventType",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "activityId",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "workflow",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "workflowVersion",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "until",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "resourceId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "outcome",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          }
-        ]
-      }
-    },
-    "/v1/runs/{id}/trace": {
-      "get": {
-        "summary": "trace",
-        "responses": {
-          "200": {
-            "description": "trace",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Event"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Authorization, validation, conflict or capacity error"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          },
-          {
-            "name": "afterSequence",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "in": "query"
-          },
-          {
-            "name": "eventType",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "activityId",
-            "schema": {
-              "type": "string"
-            },
-            "in": "query"
-          },
-          {
-            "name": "workflow",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "workflowVersion",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "until",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "resourceId",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          },
-          {
-            "name": "outcome",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "maxLength": 128
-            }
-          }
-        ]
-      }
-    },
-    "/v1/runs/{id}/stream": {
-      "get": {
-        "summary": "stream",
-        "responses": {
-          "200": {
-            "description": "stream",
-            "content": {
-              "text/event-stream": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Authorization, validation, conflict or capacity error"
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "in": "path"
-          },
-          {
-            "name": "afterSequence",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "in": "query"
-          }
-        ]
       }
     },
     "/v1/runs/{id}/usage": {
@@ -2005,6 +2581,436 @@
             }
           }
         ]
+      }
+    },
+    "/v1/executions": {
+      "get": {
+        "summary": "List owned executions",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}": {
+      "get": {
+        "summary": "Execution detail",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics. nativeCheckpointObservedAt is the latest observed successful native checkpoint, not a watermark for current record revisions or proof that subsequent activity observations are durable in native working state.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/occurrences": {
+      "get": {
+        "summary": "List activity occurrences",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccurrencePage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/occurrences/{occurrence}": {
+      "get": {
+        "summary": "Activity occurrence detail",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "occurrence",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityOccurrence"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/models": {
+      "get": {
+        "summary": "List model invocations",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/tools": {
+      "get": {
+        "summary": "List tool invocations",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/occurrences/{occurrence}/evidence/{direction}/{port}": {
+      "get": {
+        "summary": "Logical value evidence",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "occurrence",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "port",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/models/{invocation}/evidence/{direction}": {
+      "get": {
+        "summary": "Model request or response evidence",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invocation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/tools/{invocation}/evidence": {
+      "get": {
+        "summary": "Tool result evidence",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "invocation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/changes": {
+      "get": {
+        "summary": "Current and changed execution-record SSE invalidations",
+        "description": "Owner-authorized structured records. See docs/api.md for lifecycle and evidence semantics.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record, bounded page or SSE stream"
+          },
+          "404": {
+            "description": "Unknown or inaccessible execution"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/expire-evidence": {
+      "post": {
+        "summary": "Expire optional evidence for a settled owned execution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Evidence expired"
+          },
+          "409": {
+            "description": "Active, recoverable or uncertain execution protected"
+          }
+        }
+      }
+    },
+    "/v1/executions/{id}/children": {
+      "get": {
+        "summary": "Page immediate child invocation records",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner-authorized invocation items and nextCursor"
+          }
+        }
       }
     }
   }

@@ -182,3 +182,11 @@ code, .markdown { overflow-wrap: anywhere; }
   .heading { margin-bottom: 1rem; }
   main { padding-top: 1rem; }
 }
+
+/* Alternate views project the same inspector bindings; execution remains the default. */
+.relationships.data .connection .main-path { stroke: #3273dc; stroke-dasharray: 7 4; }
+.relationships.cancellation .connection .main-path { stroke: #d34f4f; stroke-dasharray: 2 5; }
+.relationships.data .input, .relationships.data .output { border-radius: 2px; }
+.relationships.cancellation .input, .relationships.cancellation .output { transform: rotate(45deg); }
+.relationships .drawflow-node { min-width: 250px; }
+.relationships .drawflow_content_node small { display: block; }

@@ -1,8 +1,21 @@
 {
   "id": "local-review",
   "title": "Local Review",
-  "start": "copy",
+  "start": "entry",
   "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "copy"
+        }
+      ]
+    },
     {
       "id": "copy",
       "title": "Copy",
@@ -12,7 +25,7 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish"
+          "to": "return-copy-done"
         }
       ],
       "op": "set",
@@ -20,6 +33,24 @@
       "value": {
         "kind": "reference",
         "source": "input"
+      }
+    },
+    {
+      "id": "return-copy-done",
+      "title": "Return Copy Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.copy.done"
       }
     }
   ],
@@ -33,10 +64,7 @@
           "$ref": "local:ReviewResult"
         }
       }
-    ],
-    "result": {
-      "$ref": "local:ReviewResult"
-    }
+    ]
   },
   "localTypes": {
     "ReviewResult": {
@@ -71,12 +99,16 @@
         "$ref": "local:ReviewResult"
       }
     },
-    "output": {
-      "type": "schema",
-      "contract": {
-        "$ref": "local:ReviewResult"
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "$ref": "local:ReviewResult"
+        }
       }
-    },
-    "grants": []
-  }
+    ]
+  },
+  "scheduling": "explicit"
 }

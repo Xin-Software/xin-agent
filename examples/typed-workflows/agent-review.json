@@ -6,7 +6,7 @@
     {
       "id": "request",
       "title": "Request",
-      "kind": "Text input",
+      "kind": "Workflow Input",
       "text": "",
       "routes": [
         {
@@ -19,7 +19,7 @@
     {
       "id": "review",
       "title": "Review",
-      "kind": "Agent",
+      "kind": "Managed Agent",
       "text": "",
       "routes": [
         {
@@ -30,7 +30,7 @@
       ],
       "value": {
         "kind": "reference",
-        "source": "request"
+        "source": "ports.request.done"
       },
       "tools": [
         "review_changes"
@@ -49,17 +49,22 @@
         {
           "id": "true",
           "label": "True",
-          "to": "findings"
+          "to": "merge-findings"
         },
         {
           "id": "false",
           "label": "False",
-          "to": "findings"
+          "to": "merge-findings"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "operation-return"
         }
       ],
       "value": {
         "kind": "reference",
-        "source": "review.accepted"
+        "source": "ports.review.done.accepted"
       },
       "op": "equals",
       "right": {
@@ -76,19 +81,59 @@
         {
           "id": "done",
           "label": "Done",
-          "to": "$finish",
-          "return": {
-            "kind": "reference",
-            "source": "review"
-          }
+          "to": "return-findings-done"
         }
       ],
       "variable": "findings",
       "op": "set",
       "value": {
         "kind": "reference",
-        "source": "review.findings"
+        "source": "ports.review.done.findings"
       }
+    },
+    {
+      "id": "return-findings-done",
+      "title": "Return Findings Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.review.done"
+      }
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "merge-findings",
+      "title": "Merge Findings",
+      "kind": "Merge",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "findings"
+        }
+      ]
     }
   ],
   "data": {
@@ -104,9 +149,26 @@
           }
         }
       }
-    ],
-    "result": {
-      "$ref": "global:ReviewResult@1"
-    }
-  }
+    ]
+  },
+  "callable": {
+    "description": "Invoke the shared review tool from an Agent",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "$ref": "global:ReviewResult@1"
+        }
+      }
+    ]
+  },
+  "scheduling": "explicit"
 }

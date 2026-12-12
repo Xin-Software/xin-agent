@@ -1,0 +1,141 @@
+{
+  "id": "explicit-parallel",
+  "title": "Parallel questions and strict Join",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Join independent answers",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "boolean"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "string"
+            },
+            "right": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "fork"
+        }
+      ]
+    },
+    {
+      "id": "fork",
+      "title": "Fork",
+      "kind": "Parallel",
+      "text": "",
+      "routes": [
+        {
+          "id": "left",
+          "label": "Left",
+          "to": "left"
+        },
+        {
+          "id": "right",
+          "label": "Right",
+          "to": "right"
+        }
+      ]
+    },
+    {
+      "id": "left",
+      "title": "Left",
+      "kind": "Text input",
+      "text": "Left answer?",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "join"
+        }
+      ]
+    },
+    {
+      "id": "right",
+      "title": "Right",
+      "kind": "Text input",
+      "text": "Right answer?",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "join"
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "title": "Join",
+      "kind": "Join",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "ret"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "outcome": "done",
+      "value": {
+        "kind": "object",
+        "properties": {
+          "left": {
+            "kind": "reference",
+            "source": "ports.left.done"
+          },
+          "right": {
+            "kind": "reference",
+            "source": "ports.right.done"
+          }
+        }
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ]
+}

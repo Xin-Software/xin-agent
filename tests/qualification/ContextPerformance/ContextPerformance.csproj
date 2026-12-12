@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../../../src/Xin.Agent.AI.Module/Xin.Agent.AI.Module.csproj" /></ItemGroup>
+</Project>

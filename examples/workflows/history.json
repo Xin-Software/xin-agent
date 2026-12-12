@@ -1,8 +1,0 @@
-{
-  "definitionId": "historical-evaluation",
-  "version": 1,
-  "root": {
-    "id": "history", "type": "Xin.Inspect", "version": 1,
-    "section": { "typeName": "String", "expression": { "type": "Literal", "value": "history" } }
-  }
-}

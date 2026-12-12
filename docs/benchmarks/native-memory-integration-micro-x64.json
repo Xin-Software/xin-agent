@@ -1,0 +1,6662 @@
+[
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 5705,
+    "samples": [
+      {
+        "ms": 0.00095,
+        "allocatedBytes": 49,
+        "heapBytes": 4147248,
+        "rssBytes": 131919872,
+        "peakBytes": 131919872,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4126952
+      },
+      {
+        "ms": 0.00134,
+        "allocatedBytes": 44,
+        "heapBytes": 4129376,
+        "rssBytes": 120471552,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4127192
+      },
+      {
+        "ms": 0.0008399999999999999,
+        "allocatedBytes": 44,
+        "heapBytes": 4129488,
+        "rssBytes": 118636544,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4127304
+      },
+      {
+        "ms": 0.0009299999999999999,
+        "allocatedBytes": 44,
+        "heapBytes": 4129600,
+        "rssBytes": 118689792,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4127416
+      },
+      {
+        "ms": 0.00089,
+        "allocatedBytes": 44,
+        "heapBytes": 4129712,
+        "rssBytes": 118743040,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4127640
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 5705,
+    "samples": [
+      {
+        "ms": 0.02665,
+        "allocatedBytes": 7332,
+        "heapBytes": 4210632,
+        "rssBytes": 119283712,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4128424
+      },
+      {
+        "ms": 0.025169999999999998,
+        "allocatedBytes": 7332,
+        "heapBytes": 4210680,
+        "rssBytes": 119414784,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4128592
+      },
+      {
+        "ms": 0.02466,
+        "allocatedBytes": 7332,
+        "heapBytes": 4209880,
+        "rssBytes": 119558144,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4128704
+      },
+      {
+        "ms": 0.02596,
+        "allocatedBytes": 7332,
+        "heapBytes": 4209992,
+        "rssBytes": 119685120,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4128912
+      },
+      {
+        "ms": 0.020499999999999997,
+        "allocatedBytes": 7332,
+        "heapBytes": 4217560,
+        "rssBytes": 119422976,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4128888
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 5549,
+    "samples": [
+      {
+        "ms": 0.030559999999999997,
+        "allocatedBytes": 8492,
+        "heapBytes": 4229520,
+        "rssBytes": 119742464,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4133856
+      },
+      {
+        "ms": 0.02902,
+        "allocatedBytes": 8492,
+        "heapBytes": 4246600,
+        "rssBytes": 119828480,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4134792
+      },
+      {
+        "ms": 0.02352,
+        "allocatedBytes": 8492,
+        "heapBytes": 4243552,
+        "rssBytes": 119848960,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4135680
+      },
+      {
+        "ms": 0.023469999999999998,
+        "allocatedBytes": 8492,
+        "heapBytes": 4235536,
+        "rssBytes": 119865344,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4135792
+      },
+      {
+        "ms": 0.03233,
+        "allocatedBytes": 8492,
+        "heapBytes": 4235392,
+        "rssBytes": 119984128,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4135960
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 5705,
+    "samples": [
+      {
+        "ms": 2.1134,
+        "allocatedBytes": 283704,
+        "heapBytes": 7050256,
+        "rssBytes": 121077760,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4198320
+      },
+      {
+        "ms": 2.12022,
+        "allocatedBytes": 283820,
+        "heapBytes": 7054104,
+        "rssBytes": 123899904,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4199872
+      },
+      {
+        "ms": 2.17822,
+        "allocatedBytes": 283682,
+        "heapBytes": 7054256,
+        "rssBytes": 126783488,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4198600
+      },
+      {
+        "ms": 1.8756,
+        "allocatedBytes": 283820,
+        "heapBytes": 7057496,
+        "rssBytes": 126812160,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4200096
+      },
+      {
+        "ms": 2.1348,
+        "allocatedBytes": 283690,
+        "heapBytes": 7054504,
+        "rssBytes": 123908096,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4198824
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 5705,
+    "samples": [
+      {
+        "ms": 1.77983,
+        "allocatedBytes": 273677,
+        "heapBytes": 6968208,
+        "rssBytes": 123957248,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4216568
+      },
+      {
+        "ms": 1.77753,
+        "allocatedBytes": 273539,
+        "heapBytes": 6967752,
+        "rssBytes": 123957248,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4215352
+      },
+      {
+        "ms": 2.01083,
+        "allocatedBytes": 273677,
+        "heapBytes": 6969416,
+        "rssBytes": 123830272,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4216848
+      },
+      {
+        "ms": 1.7622900000000001,
+        "allocatedBytes": 273539,
+        "heapBytes": 6976264,
+        "rssBytes": 123932672,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4215576
+      },
+      {
+        "ms": 1.74859,
+        "allocatedBytes": 273677,
+        "heapBytes": 6968088,
+        "rssBytes": 123936768,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4217072
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 0.00078,
+        "allocatedBytes": 164,
+        "heapBytes": 4248704,
+        "rssBytes": 121409536,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4243688
+      },
+      {
+        "ms": 0.00076,
+        "allocatedBytes": 164,
+        "heapBytes": 4246064,
+        "rssBytes": 118722560,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4243880
+      },
+      {
+        "ms": 0.00076,
+        "allocatedBytes": 164,
+        "heapBytes": 4246176,
+        "rssBytes": 118775808,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4243992
+      },
+      {
+        "ms": 0.00067,
+        "allocatedBytes": 164,
+        "heapBytes": 4246208,
+        "rssBytes": 118816768,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4244080
+      },
+      {
+        "ms": 0.00067,
+        "allocatedBytes": 164,
+        "heapBytes": 4246400,
+        "rssBytes": 118878208,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4244216
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 0.00017999999999999998,
+        "allocatedBytes": 68,
+        "heapBytes": 4242632,
+        "rssBytes": 119279616,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4244424
+      },
+      {
+        "ms": 0.00028,
+        "allocatedBytes": 68,
+        "heapBytes": 4246800,
+        "rssBytes": 119316480,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4244616
+      },
+      {
+        "ms": 0.00025,
+        "allocatedBytes": 68,
+        "heapBytes": 4246912,
+        "rssBytes": 119369728,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4244728
+      },
+      {
+        "ms": 0.00015000000000000001,
+        "allocatedBytes": 68,
+        "heapBytes": 4247024,
+        "rssBytes": 119410688,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4244840
+      },
+      {
+        "ms": 0.00028,
+        "allocatedBytes": 68,
+        "heapBytes": 4247136,
+        "rssBytes": 119468032,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4244952
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 0.0066500000000000005,
+        "allocatedBytes": 1020,
+        "heapBytes": 4260128,
+        "rssBytes": 119877632,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4245560
+      },
+      {
+        "ms": 0.00558,
+        "allocatedBytes": 1020,
+        "heapBytes": 4264296,
+        "rssBytes": 119930880,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4245728
+      },
+      {
+        "ms": 0.0047,
+        "allocatedBytes": 1020,
+        "heapBytes": 4264496,
+        "rssBytes": 120000512,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4245840
+      },
+      {
+        "ms": 0.00477,
+        "allocatedBytes": 1020,
+        "heapBytes": 4264608,
+        "rssBytes": 120061952,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4246024
+      },
+      {
+        "ms": 0.00421,
+        "allocatedBytes": 1020,
+        "heapBytes": 4268912,
+        "rssBytes": 119848960,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4246064
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 2.83978,
+        "allocatedBytes": 364792,
+        "heapBytes": 7924600,
+        "rssBytes": 124059648,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4267520
+      },
+      {
+        "ms": 2.87882,
+        "allocatedBytes": 363367,
+        "heapBytes": 7915224,
+        "rssBytes": 127750144,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4267376
+      },
+      {
+        "ms": 2.86993,
+        "allocatedBytes": 363359,
+        "heapBytes": 7923200,
+        "rssBytes": 122728448,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4267488
+      },
+      {
+        "ms": 2.49897,
+        "allocatedBytes": 363359,
+        "heapBytes": 7915344,
+        "rssBytes": 122761216,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4267600
+      },
+      {
+        "ms": 2.4974499999999997,
+        "allocatedBytes": 363359,
+        "heapBytes": 7915456,
+        "rssBytes": 122761216,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4267712
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 3.3344099999999997,
+        "allocatedBytes": 408904,
+        "heapBytes": 8378584,
+        "rssBytes": 123232256,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4274232
+      },
+      {
+        "ms": 2.91488,
+        "allocatedBytes": 408912,
+        "heapBytes": 8373408,
+        "rssBytes": 123252736,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4274208
+      },
+      {
+        "ms": 3.31259,
+        "allocatedBytes": 408904,
+        "heapBytes": 8386152,
+        "rssBytes": 123240448,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4274320
+      },
+      {
+        "ms": 2.9327,
+        "allocatedBytes": 408904,
+        "heapBytes": 8373440,
+        "rssBytes": 123265024,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4274432
+      },
+      {
+        "ms": 2.9455999999999998,
+        "allocatedBytes": 408904,
+        "heapBytes": 8381544,
+        "rssBytes": 123265024,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4274544
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 0.00078,
+        "allocatedBytes": 164,
+        "heapBytes": 4298216,
+        "rssBytes": 120659968,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4294584
+      },
+      {
+        "ms": 0.00083,
+        "allocatedBytes": 164,
+        "heapBytes": 4296960,
+        "rssBytes": 118784000,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4294776
+      },
+      {
+        "ms": 0.00081,
+        "allocatedBytes": 164,
+        "heapBytes": 4297072,
+        "rssBytes": 118837248,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4294888
+      },
+      {
+        "ms": 0.00081,
+        "allocatedBytes": 164,
+        "heapBytes": 4297184,
+        "rssBytes": 118886400,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4295000
+      },
+      {
+        "ms": 0.0007,
+        "allocatedBytes": 164,
+        "heapBytes": 4297296,
+        "rssBytes": 118935552,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4295112
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 0.00033,
+        "allocatedBytes": 68,
+        "heapBytes": 4281368,
+        "rssBytes": 119332864,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4283136
+      },
+      {
+        "ms": 0.00029,
+        "allocatedBytes": 68,
+        "heapBytes": 4285512,
+        "rssBytes": 119369728,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4283328
+      },
+      {
+        "ms": 0.00032,
+        "allocatedBytes": 68,
+        "heapBytes": 4285624,
+        "rssBytes": 119431168,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4283440
+      },
+      {
+        "ms": 0.00030000000000000003,
+        "allocatedBytes": 68,
+        "heapBytes": 4285736,
+        "rssBytes": 119480320,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4283552
+      },
+      {
+        "ms": 0.00033,
+        "allocatedBytes": 68,
+        "heapBytes": 4285848,
+        "rssBytes": 119529472,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4283664
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 0.00625,
+        "allocatedBytes": 1020,
+        "heapBytes": 4298928,
+        "rssBytes": 119939072,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4284272
+      },
+      {
+        "ms": 0.00526,
+        "allocatedBytes": 1020,
+        "heapBytes": 4303096,
+        "rssBytes": 119988224,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4284440
+      },
+      {
+        "ms": 0.00577,
+        "allocatedBytes": 1020,
+        "heapBytes": 4303208,
+        "rssBytes": 120049664,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4284552
+      },
+      {
+        "ms": 0.0055,
+        "allocatedBytes": 1020,
+        "heapBytes": 4303232,
+        "rssBytes": 120107008,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4284736
+      },
+      {
+        "ms": 0.00422,
+        "allocatedBytes": 1020,
+        "heapBytes": 4307592,
+        "rssBytes": 119906304,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4284776
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 2.0689699999999998,
+        "allocatedBytes": 274744,
+        "heapBytes": 7059856,
+        "rssBytes": 123113472,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4285680
+      },
+      {
+        "ms": 2.03237,
+        "allocatedBytes": 274332,
+        "heapBytes": 7047920,
+        "rssBytes": 125911040,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4285848
+      },
+      {
+        "ms": 2.0262000000000002,
+        "allocatedBytes": 274332,
+        "heapBytes": 7048032,
+        "rssBytes": 121782272,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4285960
+      },
+      {
+        "ms": 1.78203,
+        "allocatedBytes": 274340,
+        "heapBytes": 7051336,
+        "rssBytes": 121806848,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4286072
+      },
+      {
+        "ms": 1.76781,
+        "allocatedBytes": 274332,
+        "heapBytes": 7051344,
+        "rssBytes": 121815040,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4286184
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 3449,
+    "samples": [
+      {
+        "ms": 1.9198799999999998,
+        "allocatedBytes": 292888,
+        "heapBytes": 7243752,
+        "rssBytes": 121995264,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4292616
+      },
+      {
+        "ms": 1.9034900000000001,
+        "allocatedBytes": 292888,
+        "heapBytes": 7242560,
+        "rssBytes": 122023936,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4292784
+      },
+      {
+        "ms": 1.90002,
+        "allocatedBytes": 293923,
+        "heapBytes": 7259136,
+        "rssBytes": 122023936,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4303240
+      },
+      {
+        "ms": 1.88196,
+        "allocatedBytes": 292888,
+        "heapBytes": 7242784,
+        "rssBytes": 122036224,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4293008
+      },
+      {
+        "ms": 2.15416,
+        "allocatedBytes": 292896,
+        "heapBytes": 7243680,
+        "rssBytes": 121987072,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 4292160
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 135753,
+    "samples": [
+      {
+        "ms": 0.00099,
+        "allocatedBytes": 44,
+        "heapBytes": 8479400,
+        "rssBytes": 127246336,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8477248
+      },
+      {
+        "ms": 0.00083,
+        "allocatedBytes": 44,
+        "heapBytes": 8483760,
+        "rssBytes": 127283200,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8477416
+      },
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 8479680,
+        "rssBytes": 122171392,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8477528
+      },
+      {
+        "ms": 0.0007700000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 8479792,
+        "rssBytes": 122220544,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8477640
+      },
+      {
+        "ms": 0.00083,
+        "allocatedBytes": 44,
+        "heapBytes": 8479904,
+        "rssBytes": 122269696,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8477752
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 135753,
+    "samples": [
+      {
+        "ms": 0.08496000000000001,
+        "allocatedBytes": 251172,
+        "heapBytes": 10982040,
+        "rssBytes": 123678720,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8461592
+      },
+      {
+        "ms": 0.05233,
+        "allocatedBytes": 251172,
+        "heapBytes": 10982088,
+        "rssBytes": 123748352,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8461760
+      },
+      {
+        "ms": 0.09615,
+        "allocatedBytes": 251172,
+        "heapBytes": 10982200,
+        "rssBytes": 123817984,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8461872
+      },
+      {
+        "ms": 0.05229,
+        "allocatedBytes": 251172,
+        "heapBytes": 10982312,
+        "rssBytes": 123883520,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8461984
+      },
+      {
+        "ms": 0.09218,
+        "allocatedBytes": 251172,
+        "heapBytes": 10982424,
+        "rssBytes": 123953152,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8462096
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 127469,
+    "samples": [
+      {
+        "ms": 0.12355000000000001,
+        "allocatedBytes": 292972,
+        "heapBytes": 11407952,
+        "rssBytes": 125018112,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8470880
+      },
+      {
+        "ms": 0.07896,
+        "allocatedBytes": 292972,
+        "heapBytes": 11408000,
+        "rssBytes": 125313024,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8471048
+      },
+      {
+        "ms": 0.07908,
+        "allocatedBytes": 292972,
+        "heapBytes": 11410208,
+        "rssBytes": 125579264,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8471160
+      },
+      {
+        "ms": 0.07256,
+        "allocatedBytes": 292972,
+        "heapBytes": 11408944,
+        "rssBytes": 124338176,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8471272
+      },
+      {
+        "ms": 0.07798000000000001,
+        "allocatedBytes": 292972,
+        "heapBytes": 11410432,
+        "rssBytes": 124588032,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8471384
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 135753,
+    "samples": [
+      {
+        "ms": 2.67751,
+        "allocatedBytes": 543778,
+        "heapBytes": 13950552,
+        "rssBytes": 128401408,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8488808
+      },
+      {
+        "ms": 2.4360399999999998,
+        "allocatedBytes": 543778,
+        "heapBytes": 13948400,
+        "rssBytes": 128434176,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8488976
+      },
+      {
+        "ms": 2.46909,
+        "allocatedBytes": 543778,
+        "heapBytes": 13948512,
+        "rssBytes": 126808064,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8489088
+      },
+      {
+        "ms": 2.7290400000000004,
+        "allocatedBytes": 543778,
+        "heapBytes": 13942224,
+        "rssBytes": 126910464,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8489200
+      },
+      {
+        "ms": 2.47118,
+        "allocatedBytes": 543778,
+        "heapBytes": 13948736,
+        "rssBytes": 126943232,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8489312
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 135753,
+    "samples": [
+      {
+        "ms": 2.51065,
+        "allocatedBytes": 663683,
+        "heapBytes": 15801544,
+        "rssBytes": 131260416,
+        "peakBytes": 131260416,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9134880
+      },
+      {
+        "ms": 2.19577,
+        "allocatedBytes": 663683,
+        "heapBytes": 15789448,
+        "rssBytes": 131436544,
+        "peakBytes": 131436544,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9135048
+      },
+      {
+        "ms": 2.11537,
+        "allocatedBytes": 663683,
+        "heapBytes": 15789560,
+        "rssBytes": 131436544,
+        "peakBytes": 131436544,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9135160
+      },
+      {
+        "ms": 2.2067799999999997,
+        "allocatedBytes": 663683,
+        "heapBytes": 15789648,
+        "rssBytes": 128667648,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9135272
+      },
+      {
+        "ms": 2.08961,
+        "allocatedBytes": 663683,
+        "heapBytes": 15789784,
+        "rssBytes": 128667648,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9135384
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 0.00078,
+        "allocatedBytes": 164,
+        "heapBytes": 8915312,
+        "rssBytes": 128581632,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8911688
+      },
+      {
+        "ms": 0.0007700000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 8914008,
+        "rssBytes": 124723200,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8911856
+      },
+      {
+        "ms": 0.0008,
+        "allocatedBytes": 164,
+        "heapBytes": 8914120,
+        "rssBytes": 122613760,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8911968
+      },
+      {
+        "ms": 0.0007,
+        "allocatedBytes": 164,
+        "heapBytes": 8914232,
+        "rssBytes": 122662912,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8912080
+      },
+      {
+        "ms": 0.00065,
+        "allocatedBytes": 164,
+        "heapBytes": 8914344,
+        "rssBytes": 122712064,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8912192
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 0.00025,
+        "allocatedBytes": 68,
+        "heapBytes": 8910576,
+        "rssBytes": 123097088,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8912400
+      },
+      {
+        "ms": 0.00029,
+        "allocatedBytes": 68,
+        "heapBytes": 8914744,
+        "rssBytes": 123133952,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8912592
+      },
+      {
+        "ms": 0.00028,
+        "allocatedBytes": 68,
+        "heapBytes": 8914856,
+        "rssBytes": 123187200,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8912704
+      },
+      {
+        "ms": 0.00015000000000000001,
+        "allocatedBytes": 68,
+        "heapBytes": 8914968,
+        "rssBytes": 123236352,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8912816
+      },
+      {
+        "ms": 0.00022,
+        "allocatedBytes": 68,
+        "heapBytes": 8915080,
+        "rssBytes": 123285504,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8912928
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 0.02154,
+        "allocatedBytes": 25404,
+        "heapBytes": 9180024,
+        "rssBytes": 124080128,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8921664
+      },
+      {
+        "ms": 0.01202,
+        "allocatedBytes": 25404,
+        "heapBytes": 9184880,
+        "rssBytes": 124203008,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8921856
+      },
+      {
+        "ms": 0.01391,
+        "allocatedBytes": 25404,
+        "heapBytes": 9184992,
+        "rssBytes": 124334080,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8921968
+      },
+      {
+        "ms": 0.015989999999999997,
+        "allocatedBytes": 25404,
+        "heapBytes": 9185104,
+        "rssBytes": 123416576,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8922080
+      },
+      {
+        "ms": 0.021240000000000002,
+        "allocatedBytes": 25404,
+        "heapBytes": 9192752,
+        "rssBytes": 123731968,
+        "peakBytes": 131076096,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8922168
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 3.25378,
+        "allocatedBytes": 1272059,
+        "heapBytes": 21666712,
+        "rssBytes": 133754880,
+        "peakBytes": 133754880,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8933464
+      },
+      {
+        "ms": 2.94608,
+        "allocatedBytes": 1273468,
+        "heapBytes": 17230320,
+        "rssBytes": 134471680,
+        "peakBytes": 134471680,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8933008
+      },
+      {
+        "ms": 3.2868899999999996,
+        "allocatedBytes": 1273460,
+        "heapBytes": 17250504,
+        "rssBytes": 135012352,
+        "peakBytes": 135012352,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8933120
+      },
+      {
+        "ms": 3.19871,
+        "allocatedBytes": 1273460,
+        "heapBytes": 17245720,
+        "rssBytes": 135356416,
+        "peakBytes": 135356416,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8933232
+      },
+      {
+        "ms": 3.22609,
+        "allocatedBytes": 1273460,
+        "heapBytes": 17250776,
+        "rssBytes": 135884800,
+        "peakBytes": 135884800,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8933344
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 3.66314,
+        "allocatedBytes": 803388,
+        "heapBytes": 12605352,
+        "rssBytes": 134742016,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9071176
+      },
+      {
+        "ms": 3.3880000000000003,
+        "allocatedBytes": 802772,
+        "heapBytes": 11413096,
+        "rssBytes": 133439488,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9071344
+      },
+      {
+        "ms": 3.65666,
+        "allocatedBytes": 803380,
+        "heapBytes": 12342336,
+        "rssBytes": 130924544,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9071456
+      },
+      {
+        "ms": 3.6611800000000003,
+        "allocatedBytes": 803380,
+        "heapBytes": 12610176,
+        "rssBytes": 135684096,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9071568
+      },
+      {
+        "ms": 3.66631,
+        "allocatedBytes": 802952,
+        "heapBytes": 11412280,
+        "rssBytes": 133025792,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9071680
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 0.00078,
+        "allocatedBytes": 164,
+        "heapBytes": 8974024,
+        "rssBytes": 133353472,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8970424
+      },
+      {
+        "ms": 0.0008399999999999999,
+        "allocatedBytes": 164,
+        "heapBytes": 8976936,
+        "rssBytes": 129343488,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8970592
+      },
+      {
+        "ms": 0.00078,
+        "allocatedBytes": 164,
+        "heapBytes": 8972856,
+        "rssBytes": 123564032,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8970704
+      },
+      {
+        "ms": 0.0007,
+        "allocatedBytes": 164,
+        "heapBytes": 8972968,
+        "rssBytes": 123613184,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8970816
+      },
+      {
+        "ms": 0.0008,
+        "allocatedBytes": 164,
+        "heapBytes": 8973080,
+        "rssBytes": 123662336,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8970928
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 0.00022,
+        "allocatedBytes": 68,
+        "heapBytes": 8969312,
+        "rssBytes": 123719680,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8971136
+      },
+      {
+        "ms": 0.00029,
+        "allocatedBytes": 68,
+        "heapBytes": 8973480,
+        "rssBytes": 123760640,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8971328
+      },
+      {
+        "ms": 0.00022,
+        "allocatedBytes": 68,
+        "heapBytes": 8973592,
+        "rssBytes": 123813888,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8971440
+      },
+      {
+        "ms": 0.00032,
+        "allocatedBytes": 68,
+        "heapBytes": 8973704,
+        "rssBytes": 123863040,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8971552
+      },
+      {
+        "ms": 0.00030000000000000003,
+        "allocatedBytes": 68,
+        "heapBytes": 8973816,
+        "rssBytes": 123912192,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8971664
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 0.02152,
+        "allocatedBytes": 25404,
+        "heapBytes": 9239112,
+        "rssBytes": 124575744,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980400
+      },
+      {
+        "ms": 0.02087,
+        "allocatedBytes": 25404,
+        "heapBytes": 9242928,
+        "rssBytes": 124870656,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980664
+      },
+      {
+        "ms": 0.01662,
+        "allocatedBytes": 25404,
+        "heapBytes": 9253992,
+        "rssBytes": 125050880,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980680
+      },
+      {
+        "ms": 0.014599999999999998,
+        "allocatedBytes": 25404,
+        "heapBytes": 9243152,
+        "rssBytes": 125177856,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980816
+      },
+      {
+        "ms": 0.02121,
+        "allocatedBytes": 25404,
+        "heapBytes": 9246880,
+        "rssBytes": 125435904,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980928
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 2.41097,
+        "allocatedBytes": 1183032,
+        "heapBytes": 20832496,
+        "rssBytes": 133701632,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8981856
+      },
+      {
+        "ms": 1.9771899999999998,
+        "allocatedBytes": 1182628,
+        "heapBytes": 20827776,
+        "rssBytes": 134713344,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980048
+      },
+      {
+        "ms": 1.94312,
+        "allocatedBytes": 1182620,
+        "heapBytes": 20825784,
+        "rssBytes": 134713344,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980136
+      },
+      {
+        "ms": 1.97713,
+        "allocatedBytes": 1182620,
+        "heapBytes": 20825920,
+        "rssBytes": 133722112,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980248
+      },
+      {
+        "ms": 1.9326599999999998,
+        "allocatedBytes": 1182620,
+        "heapBytes": 20826032,
+        "rssBytes": 133722112,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 8980360
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 16,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 133497,
+    "samples": [
+      {
+        "ms": 2.60408,
+        "allocatedBytes": 687452,
+        "heapBytes": 11474152,
+        "rssBytes": 132157440,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9099960
+      },
+      {
+        "ms": 2.23305,
+        "allocatedBytes": 687452,
+        "heapBytes": 11378488,
+        "rssBytes": 132493312,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9100128
+      },
+      {
+        "ms": 2.62551,
+        "allocatedBytes": 688494,
+        "heapBytes": 11521648,
+        "rssBytes": 129470464,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9110584
+      },
+      {
+        "ms": 2.4895199999999997,
+        "allocatedBytes": 683032,
+        "heapBytes": 15960680,
+        "rssBytes": 133963776,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9100976
+      },
+      {
+        "ms": 2.18412,
+        "allocatedBytes": 683032,
+        "heapBytes": 15960696,
+        "rssBytes": 128724992,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9101088
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 38913,
+    "samples": [
+      {
+        "ms": 0.0007900000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 9303336,
+        "rssBytes": 128651264,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9300656
+      },
+      {
+        "ms": 0.00073,
+        "allocatedBytes": 44,
+        "heapBytes": 9302976,
+        "rssBytes": 124915712,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9300824
+      },
+      {
+        "ms": 0.00092,
+        "allocatedBytes": 44,
+        "heapBytes": 9303088,
+        "rssBytes": 123699200,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9300936
+      },
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 9303200,
+        "rssBytes": 123756544,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9301048
+      },
+      {
+        "ms": 0.00088,
+        "allocatedBytes": 44,
+        "heapBytes": 9303312,
+        "rssBytes": 123805696,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9301160
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 38913,
+    "samples": [
+      {
+        "ms": 0.15126,
+        "allocatedBytes": 53252,
+        "heapBytes": 9844416,
+        "rssBytes": 124891136,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9301256
+      },
+      {
+        "ms": 0.13035000000000002,
+        "allocatedBytes": 53252,
+        "heapBytes": 9840824,
+        "rssBytes": 125108224,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9301424
+      },
+      {
+        "ms": 0.11981,
+        "allocatedBytes": 53252,
+        "heapBytes": 9840936,
+        "rssBytes": 124628992,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9301536
+      },
+      {
+        "ms": 0.14992,
+        "allocatedBytes": 53252,
+        "heapBytes": 9852728,
+        "rssBytes": 125153280,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9301648
+      },
+      {
+        "ms": 0.14557,
+        "allocatedBytes": 53252,
+        "heapBytes": 9848832,
+        "rssBytes": 125665280,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9301760
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 38757,
+    "samples": [
+      {
+        "ms": 0.12556,
+        "allocatedBytes": 54412,
+        "heapBytes": 9861288,
+        "rssBytes": 125689856,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9302288
+      },
+      {
+        "ms": 0.12882,
+        "allocatedBytes": 54412,
+        "heapBytes": 9857752,
+        "rssBytes": 125689856,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9302456
+      },
+      {
+        "ms": 0.12479,
+        "allocatedBytes": 54412,
+        "heapBytes": 9861448,
+        "rssBytes": 124403712,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9302568
+      },
+      {
+        "ms": 0.15533999999999998,
+        "allocatedBytes": 54412,
+        "heapBytes": 9857976,
+        "rssBytes": 124977152,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9302680
+      },
+      {
+        "ms": 0.12561,
+        "allocatedBytes": 54412,
+        "heapBytes": 9861672,
+        "rssBytes": 125001728,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9302792
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 38913,
+    "samples": [
+      {
+        "ms": 2.24653,
+        "allocatedBytes": 350098,
+        "heapBytes": 12833128,
+        "rssBytes": 128643072,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9304216
+      },
+      {
+        "ms": 1.9995699999999998,
+        "allocatedBytes": 350098,
+        "heapBytes": 12827248,
+        "rssBytes": 128671744,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9304384
+      },
+      {
+        "ms": 1.98272,
+        "allocatedBytes": 350098,
+        "heapBytes": 12827360,
+        "rssBytes": 126898176,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9304496
+      },
+      {
+        "ms": 2.01764,
+        "allocatedBytes": 350106,
+        "heapBytes": 12835696,
+        "rssBytes": 126898176,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9304608
+      },
+      {
+        "ms": 2.01304,
+        "allocatedBytes": 350098,
+        "heapBytes": 12827584,
+        "rssBytes": 126898176,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9304720
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 38913,
+    "samples": [
+      {
+        "ms": 3.04298,
+        "allocatedBytes": 476627,
+        "heapBytes": 9617496,
+        "rssBytes": 131743744,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9372528
+      },
+      {
+        "ms": 3.02698,
+        "allocatedBytes": 476627,
+        "heapBytes": 9611736,
+        "rssBytes": 129474560,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9372768
+      },
+      {
+        "ms": 3.0019,
+        "allocatedBytes": 476627,
+        "heapBytes": 9611848,
+        "rssBytes": 130011136,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9373528
+      },
+      {
+        "ms": 2.8933299999999997,
+        "allocatedBytes": 476635,
+        "heapBytes": 9617512,
+        "rssBytes": 133681152,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9372544
+      },
+      {
+        "ms": 2.93698,
+        "allocatedBytes": 476627,
+        "heapBytes": 9609656,
+        "rssBytes": 134000640,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9370664
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 21171,
+    "samples": [
+      {
+        "ms": 0.00081,
+        "allocatedBytes": 164,
+        "heapBytes": 9348016,
+        "rssBytes": 123080704,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9329952
+      },
+      {
+        "ms": 0.00081,
+        "allocatedBytes": 164,
+        "heapBytes": 9332248,
+        "rssBytes": 123105280,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9330120
+      },
+      {
+        "ms": 0.0008699999999999999,
+        "allocatedBytes": 164,
+        "heapBytes": 9332384,
+        "rssBytes": 123162624,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9330232
+      },
+      {
+        "ms": 0.00073,
+        "allocatedBytes": 164,
+        "heapBytes": 9332496,
+        "rssBytes": 123211776,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9330344
+      },
+      {
+        "ms": 0.0013599999999999999,
+        "allocatedBytes": 164,
+        "heapBytes": 9332608,
+        "rssBytes": 123260928,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9330456
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 21171,
+    "samples": [
+      {
+        "ms": 0.00026,
+        "allocatedBytes": 68,
+        "heapBytes": 9332960,
+        "rssBytes": 123781120,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9330688
+      },
+      {
+        "ms": 0.00025,
+        "allocatedBytes": 68,
+        "heapBytes": 9333008,
+        "rssBytes": 123830272,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9330856
+      },
+      {
+        "ms": 0.00029,
+        "allocatedBytes": 68,
+        "heapBytes": 9333120,
+        "rssBytes": 123883520,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9330968
+      },
+      {
+        "ms": 0.0002,
+        "allocatedBytes": 68,
+        "heapBytes": 9333232,
+        "rssBytes": 123928576,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9331080
+      },
+      {
+        "ms": 0.00023,
+        "allocatedBytes": 68,
+        "heapBytes": 9333344,
+        "rssBytes": 123981824,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9331192
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 21171,
+    "samples": [
+      {
+        "ms": 0.006750000000000001,
+        "allocatedBytes": 1020,
+        "heapBytes": 9350544,
+        "rssBytes": 124514304,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9331824
+      },
+      {
+        "ms": 0.00495,
+        "allocatedBytes": 1020,
+        "heapBytes": 9350504,
+        "rssBytes": 124571648,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9332064
+      },
+      {
+        "ms": 0.004059999999999999,
+        "allocatedBytes": 1020,
+        "heapBytes": 9354896,
+        "rssBytes": 124604416,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9332104
+      },
+      {
+        "ms": 0.004,
+        "allocatedBytes": 1020,
+        "heapBytes": 9354976,
+        "rssBytes": 124616704,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9332216
+      },
+      {
+        "ms": 0.006379999999999999,
+        "allocatedBytes": 1020,
+        "heapBytes": 9350928,
+        "rssBytes": 124641280,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9332328
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 21171,
+    "samples": [
+      {
+        "ms": 8.65456,
+        "allocatedBytes": 1195167,
+        "heapBytes": 11804496,
+        "rssBytes": 129531904,
+        "peakBytes": 135811072,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9445688
+      },
+      {
+        "ms": 8.760290000000001,
+        "allocatedBytes": 1199452,
+        "heapBytes": 12246528,
+        "rssBytes": 132714496,
+        "peakBytes": 135811072,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9446272
+      },
+      {
+        "ms": 8.15317,
+        "allocatedBytes": 1191591,
+        "heapBytes": 11554360,
+        "rssBytes": 132669440,
+        "peakBytes": 135811072,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9445760
+      },
+      {
+        "ms": 8.475719999999999,
+        "allocatedBytes": 1199452,
+        "heapBytes": 12254704,
+        "rssBytes": 132902912,
+        "peakBytes": 135811072,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9446496
+      },
+      {
+        "ms": 8.029430000000001,
+        "allocatedBytes": 1191591,
+        "heapBytes": 11563240,
+        "rssBytes": 133513216,
+        "peakBytes": 135811072,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9445984
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 21171,
+    "samples": [
+      {
+        "ms": 11.28314,
+        "allocatedBytes": 1507564,
+        "heapBytes": 15769360,
+        "rssBytes": 132583424,
+        "peakBytes": 135811072,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9502896
+      },
+      {
+        "ms": 11.67181,
+        "allocatedBytes": 1511571,
+        "heapBytes": 10561600,
+        "rssBytes": 132112384,
+        "peakBytes": 135811072,
+        "collections": [
+          3,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9462000
+      },
+      {
+        "ms": 12.363679999999999,
+        "allocatedBytes": 1515633,
+        "heapBytes": 10789456,
+        "rssBytes": 130158592,
+        "peakBytes": 135811072,
+        "collections": [
+          3,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9501176
+      },
+      {
+        "ms": 11.41821,
+        "allocatedBytes": 1503458,
+        "heapBytes": 15725192,
+        "rssBytes": 131403776,
+        "peakBytes": 135811072,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9460224
+      },
+      {
+        "ms": 12.38072,
+        "allocatedBytes": 1515677,
+        "heapBytes": 10312088,
+        "rssBytes": 132378624,
+        "peakBytes": 135811072,
+        "collections": [
+          3,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9501400
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 21173,
+    "samples": [
+      {
+        "ms": 0.0008399999999999999,
+        "allocatedBytes": 164,
+        "heapBytes": 9408624,
+        "rssBytes": 132476928,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9400904
+      },
+      {
+        "ms": 0.00073,
+        "allocatedBytes": 164,
+        "heapBytes": 9403224,
+        "rssBytes": 128462848,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9401072
+      },
+      {
+        "ms": 0.0007900000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 9407528,
+        "rssBytes": 128499712,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9401184
+      },
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 9403448,
+        "rssBytes": 127840256,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9401296
+      },
+      {
+        "ms": 0.0007900000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 9403560,
+        "rssBytes": 127889408,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9401408
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 21173,
+    "samples": [
+      {
+        "ms": 0.00031,
+        "allocatedBytes": 68,
+        "heapBytes": 9403912,
+        "rssBytes": 127934464,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9401640
+      },
+      {
+        "ms": 0.00031,
+        "allocatedBytes": 68,
+        "heapBytes": 9403960,
+        "rssBytes": 124403712,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9401808
+      },
+      {
+        "ms": 0.00033999999999999997,
+        "allocatedBytes": 68,
+        "heapBytes": 9404072,
+        "rssBytes": 124456960,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9401920
+      },
+      {
+        "ms": 0.00026,
+        "allocatedBytes": 68,
+        "heapBytes": 9404184,
+        "rssBytes": 124506112,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9402032
+      },
+      {
+        "ms": 0.00032,
+        "allocatedBytes": 68,
+        "heapBytes": 9404296,
+        "rssBytes": 124567552,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9402144
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 21173,
+    "samples": [
+      {
+        "ms": 0.00658,
+        "allocatedBytes": 1020,
+        "heapBytes": 9421496,
+        "rssBytes": 125095936,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9402776
+      },
+      {
+        "ms": 0.00543,
+        "allocatedBytes": 1020,
+        "heapBytes": 9421456,
+        "rssBytes": 125153280,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9403016
+      },
+      {
+        "ms": 0.00389,
+        "allocatedBytes": 1020,
+        "heapBytes": 9425848,
+        "rssBytes": 125186048,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9403056
+      },
+      {
+        "ms": 0.00436,
+        "allocatedBytes": 1020,
+        "heapBytes": 9425928,
+        "rssBytes": 125186048,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9403168
+      },
+      {
+        "ms": 0.004200000000000001,
+        "allocatedBytes": 1020,
+        "heapBytes": 9426040,
+        "rssBytes": 125186048,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9403280
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 21173,
+    "samples": [
+      {
+        "ms": 2.91205,
+        "allocatedBytes": 483624,
+        "heapBytes": 14264184,
+        "rssBytes": 130265088,
+        "peakBytes": 135811072,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9404208
+      },
+      {
+        "ms": 2.58339,
+        "allocatedBytes": 483624,
+        "heapBytes": 9822640,
+        "rssBytes": 128036864,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9404328
+      },
+      {
+        "ms": 2.8851199999999997,
+        "allocatedBytes": 483632,
+        "heapBytes": 9822776,
+        "rssBytes": 129159168,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9404440
+      },
+      {
+        "ms": 2.88326,
+        "allocatedBytes": 483624,
+        "heapBytes": 9823136,
+        "rssBytes": 129761280,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9404552
+      },
+      {
+        "ms": 2.82864,
+        "allocatedBytes": 483624,
+        "heapBytes": 9823000,
+        "rssBytes": 129998848,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9404664
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 21173,
+    "samples": [
+      {
+        "ms": 3.6636699999999998,
+        "allocatedBytes": 588156,
+        "heapBytes": 10861800,
+        "rssBytes": 134565888,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9459800
+      },
+      {
+        "ms": 3.6844099999999997,
+        "allocatedBytes": 588156,
+        "heapBytes": 10861304,
+        "rssBytes": 134197248,
+        "peakBytes": 135811072,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9459968
+      },
+      {
+        "ms": 3.53347,
+        "allocatedBytes": 588112,
+        "heapBytes": 10861352,
+        "rssBytes": 137035776,
+        "peakBytes": 137035776,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9460080
+      },
+      {
+        "ms": 3.37678,
+        "allocatedBytes": 588156,
+        "heapBytes": 10868304,
+        "rssBytes": 134197248,
+        "peakBytes": 136314880,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9460192
+      },
+      {
+        "ms": 3.54985,
+        "allocatedBytes": 588156,
+        "heapBytes": 10861680,
+        "rssBytes": 137035776,
+        "peakBytes": 137035776,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 9460304
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 1079297,
+    "samples": [
+      {
+        "ms": 0.00088,
+        "allocatedBytes": 44,
+        "heapBytes": 40908320,
+        "rssBytes": 146333696,
+        "peakBytes": 155959296,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40901976
+      },
+      {
+        "ms": 0.00076,
+        "allocatedBytes": 44,
+        "heapBytes": 40908488,
+        "rssBytes": 145412096,
+        "peakBytes": 155959296,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40902144
+      },
+      {
+        "ms": 0.00101,
+        "allocatedBytes": 44,
+        "heapBytes": 40904408,
+        "rssBytes": 140214272,
+        "peakBytes": 155959296,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40902256
+      },
+      {
+        "ms": 0.00081,
+        "allocatedBytes": 44,
+        "heapBytes": 40904520,
+        "rssBytes": 140263424,
+        "peakBytes": 155959296,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40902368
+      },
+      {
+        "ms": 0.00097,
+        "allocatedBytes": 44,
+        "heapBytes": 40904696,
+        "rssBytes": 140333056,
+        "peakBytes": 155959296,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40902480
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 1079297,
+    "samples": [
+      {
+        "ms": 0.9190400000000001,
+        "allocatedBytes": 2117764,
+        "heapBytes": 62071256,
+        "rssBytes": 157728768,
+        "peakBytes": 157728768,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40886320
+      },
+      {
+        "ms": 0.6447,
+        "allocatedBytes": 2117764,
+        "heapBytes": 62071304,
+        "rssBytes": 157863936,
+        "peakBytes": 157863936,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40886488
+      },
+      {
+        "ms": 0.7926599999999999,
+        "allocatedBytes": 2117764,
+        "heapBytes": 62071416,
+        "rssBytes": 158011392,
+        "peakBytes": 158011392,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40886600
+      },
+      {
+        "ms": 0.66691,
+        "allocatedBytes": 2117764,
+        "heapBytes": 62071528,
+        "rssBytes": 158146560,
+        "peakBytes": 158146560,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40886712
+      },
+      {
+        "ms": 0.79097,
+        "allocatedBytes": 2117764,
+        "heapBytes": 62079864,
+        "rssBytes": 158289920,
+        "peakBytes": 158289920,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40886824
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 1071013,
+    "samples": [
+      {
+        "ms": 1.08261,
+        "allocatedBytes": 2159564,
+        "heapBytes": 62500424,
+        "rssBytes": 161181696,
+        "peakBytes": 161181696,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40895480
+      },
+      {
+        "ms": 0.66354,
+        "allocatedBytes": 2159564,
+        "heapBytes": 62500752,
+        "rssBytes": 160006144,
+        "peakBytes": 160284672,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40895648
+      },
+      {
+        "ms": 0.89979,
+        "allocatedBytes": 2159564,
+        "heapBytes": 62501608,
+        "rssBytes": 160399360,
+        "peakBytes": 160399360,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40895760
+      },
+      {
+        "ms": 0.67854,
+        "allocatedBytes": 2159564,
+        "heapBytes": 62500696,
+        "rssBytes": 160784384,
+        "peakBytes": 160784384,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40895872
+      },
+      {
+        "ms": 0.9078200000000001,
+        "allocatedBytes": 2159564,
+        "heapBytes": 62507600,
+        "rssBytes": 161193984,
+        "peakBytes": 161193984,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40895984
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 1079297,
+    "samples": [
+      {
+        "ms": 7.179550000000001,
+        "allocatedBytes": 2430866,
+        "heapBytes": 65246040,
+        "rssBytes": 167100416,
+        "peakBytes": 167100416,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40913408
+      },
+      {
+        "ms": 6.82093,
+        "allocatedBytes": 2430866,
+        "heapBytes": 65243880,
+        "rssBytes": 167133184,
+        "peakBytes": 167133184,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40913576
+      },
+      {
+        "ms": 6.7858,
+        "allocatedBytes": 2430874,
+        "heapBytes": 65252136,
+        "rssBytes": 166739968,
+        "peakBytes": 166739968,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40910264
+      },
+      {
+        "ms": 6.79932,
+        "allocatedBytes": 2430866,
+        "heapBytes": 65248784,
+        "rssBytes": 166739968,
+        "peakBytes": 166739968,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40910304
+      },
+      {
+        "ms": 6.80636,
+        "allocatedBytes": 2430874,
+        "heapBytes": 65248896,
+        "rssBytes": 166739968,
+        "peakBytes": 166739968,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 40910416
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 1079297,
+    "samples": [
+      {
+        "ms": 6.72008,
+        "allocatedBytes": 3605982,
+        "heapBytes": 72775664,
+        "rssBytes": 176193536,
+        "peakBytes": 176193536,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 46196752
+      },
+      {
+        "ms": 6.31168,
+        "allocatedBytes": 3605982,
+        "heapBytes": 72831904,
+        "rssBytes": 176455680,
+        "peakBytes": 176455680,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 46196920
+      },
+      {
+        "ms": 5.94749,
+        "allocatedBytes": 3605990,
+        "heapBytes": 72823832,
+        "rssBytes": 176455680,
+        "peakBytes": 176455680,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 46197032
+      },
+      {
+        "ms": 6.516540000000001,
+        "allocatedBytes": 3605982,
+        "heapBytes": 72823912,
+        "rssBytes": 175869952,
+        "peakBytes": 175869952,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 46197144
+      },
+      {
+        "ms": 5.94545,
+        "allocatedBytes": 3605990,
+        "heapBytes": 72824024,
+        "rssBytes": 175869952,
+        "peakBytes": 175869952,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 46195336
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 1061557,
+    "samples": [
+      {
+        "ms": 0.0007900000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 44096920,
+        "rssBytes": 161280000,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44089200
+      },
+      {
+        "ms": 0.00089,
+        "allocatedBytes": 164,
+        "heapBytes": 44095712,
+        "rssBytes": 159952896,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44089368
+      },
+      {
+        "ms": 0.0007900000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 44091632,
+        "rssBytes": 151887872,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44089480
+      },
+      {
+        "ms": 0.00075,
+        "allocatedBytes": 164,
+        "heapBytes": 44091744,
+        "rssBytes": 151937024,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44089592
+      },
+      {
+        "ms": 0.00159,
+        "allocatedBytes": 164,
+        "heapBytes": 44091856,
+        "rssBytes": 149737472,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44089704
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 1061557,
+    "samples": [
+      {
+        "ms": 0.00031,
+        "allocatedBytes": 68,
+        "heapBytes": 44092208,
+        "rssBytes": 147787776,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44089936
+      },
+      {
+        "ms": 0.00025,
+        "allocatedBytes": 68,
+        "heapBytes": 44092256,
+        "rssBytes": 146223104,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44090104
+      },
+      {
+        "ms": 0.00019,
+        "allocatedBytes": 68,
+        "heapBytes": 44092368,
+        "rssBytes": 146276352,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44090216
+      },
+      {
+        "ms": 0.00033,
+        "allocatedBytes": 68,
+        "heapBytes": 44092480,
+        "rssBytes": 146325504,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44090328
+      },
+      {
+        "ms": 0.00025,
+        "allocatedBytes": 68,
+        "heapBytes": 44092592,
+        "rssBytes": 146374656,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44090440
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 1061557,
+    "samples": [
+      {
+        "ms": 0.02098,
+        "allocatedBytes": 25404,
+        "heapBytes": 44361992,
+        "rssBytes": 147062784,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44099200
+      },
+      {
+        "ms": 0.020139999999999998,
+        "allocatedBytes": 25404,
+        "heapBytes": 44362056,
+        "rssBytes": 147365888,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44099368
+      },
+      {
+        "ms": 0.02093,
+        "allocatedBytes": 25404,
+        "heapBytes": 44361816,
+        "rssBytes": 147681280,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44099552
+      },
+      {
+        "ms": 0.01431,
+        "allocatedBytes": 25404,
+        "heapBytes": 44363304,
+        "rssBytes": 147709952,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44099592
+      },
+      {
+        "ms": 0.01309,
+        "allocatedBytes": 25404,
+        "heapBytes": 44364456,
+        "rssBytes": 146137088,
+        "peakBytes": 175579136,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44099704
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 1061557,
+    "samples": [
+      {
+        "ms": 11.83366,
+        "allocatedBytes": 8462357,
+        "heapBytes": 113860232,
+        "rssBytes": 202727424,
+        "peakBytes": 202727424,
+        "collections": [
+          3,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44182136
+      },
+      {
+        "ms": 11.7429,
+        "allocatedBytes": 8465918,
+        "heapBytes": 111236128,
+        "rssBytes": 225304576,
+        "peakBytes": 225304576,
+        "collections": [
+          3,
+          2,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44141240
+      },
+      {
+        "ms": 11.32437,
+        "allocatedBytes": 8470210,
+        "heapBytes": 111331600,
+        "rssBytes": 225308672,
+        "peakBytes": 225308672,
+        "collections": [
+          3,
+          2,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44182416
+      },
+      {
+        "ms": 11.26325,
+        "allocatedBytes": 8465918,
+        "heapBytes": 111240624,
+        "rssBytes": 225312768,
+        "peakBytes": 225312768,
+        "collections": [
+          3,
+          2,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44141464
+      },
+      {
+        "ms": 11.39192,
+        "allocatedBytes": 8470218,
+        "heapBytes": 111323720,
+        "rssBytes": 225312768,
+        "peakBytes": 225312768,
+        "collections": [
+          3,
+          2,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44180640
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 1061557,
+    "samples": [
+      {
+        "ms": 14.019319999999999,
+        "allocatedBytes": 4650287,
+        "heapBytes": 62685088,
+        "rssBytes": 197980160,
+        "peakBytes": 224395264,
+        "collections": [
+          5,
+          2,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45261680
+      },
+      {
+        "ms": 14.503380000000002,
+        "allocatedBytes": 4653783,
+        "heapBytes": 62768856,
+        "rssBytes": 164675584,
+        "peakBytes": 224395264,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45220784
+      },
+      {
+        "ms": 14.03494,
+        "allocatedBytes": 4657897,
+        "heapBytes": 62785424,
+        "rssBytes": 164679680,
+        "peakBytes": 224395264,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45261960
+      },
+      {
+        "ms": 14.031120000000001,
+        "allocatedBytes": 4653791,
+        "heapBytes": 62752048,
+        "rssBytes": 164696064,
+        "peakBytes": 224395264,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45221008
+      },
+      {
+        "ms": 14.04044,
+        "allocatedBytes": 4657897,
+        "heapBytes": 62802352,
+        "rssBytes": 164696064,
+        "peakBytes": 224395264,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45262184
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 1061556,
+    "samples": [
+      {
+        "ms": 0.0008,
+        "allocatedBytes": 164,
+        "heapBytes": 44137856,
+        "rssBytes": 153604096,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44130136
+      },
+      {
+        "ms": 0.00075,
+        "allocatedBytes": 164,
+        "heapBytes": 44132456,
+        "rssBytes": 149602304,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44130304
+      },
+      {
+        "ms": 0.0007900000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 44132568,
+        "rssBytes": 145596416,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44130416
+      },
+      {
+        "ms": 0.00081,
+        "allocatedBytes": 164,
+        "heapBytes": 44132680,
+        "rssBytes": 145645568,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44130528
+      },
+      {
+        "ms": 0.00071,
+        "allocatedBytes": 164,
+        "heapBytes": 44132792,
+        "rssBytes": 145694720,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44130640
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 1061556,
+    "samples": [
+      {
+        "ms": 0.00025,
+        "allocatedBytes": 68,
+        "heapBytes": 44133144,
+        "rssBytes": 146100224,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44130872
+      },
+      {
+        "ms": 0.00033999999999999997,
+        "allocatedBytes": 68,
+        "heapBytes": 44133192,
+        "rssBytes": 146149376,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44131040
+      },
+      {
+        "ms": 0.00033,
+        "allocatedBytes": 68,
+        "heapBytes": 44133304,
+        "rssBytes": 146202624,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44131152
+      },
+      {
+        "ms": 0.00030000000000000003,
+        "allocatedBytes": 68,
+        "heapBytes": 44133416,
+        "rssBytes": 146251776,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44131264
+      },
+      {
+        "ms": 0.0002,
+        "allocatedBytes": 68,
+        "heapBytes": 44133528,
+        "rssBytes": 146292736,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44131376
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 1061556,
+    "samples": [
+      {
+        "ms": 0.02148,
+        "allocatedBytes": 25404,
+        "heapBytes": 44402944,
+        "rssBytes": 146993152,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44140136
+      },
+      {
+        "ms": 0.02286,
+        "allocatedBytes": 25404,
+        "heapBytes": 44412240,
+        "rssBytes": 147312640,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44140280
+      },
+      {
+        "ms": 0.021310000000000003,
+        "allocatedBytes": 25404,
+        "heapBytes": 44402752,
+        "rssBytes": 147619840,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44140488
+      },
+      {
+        "ms": 0.018459999999999997,
+        "allocatedBytes": 25404,
+        "heapBytes": 44402864,
+        "rssBytes": 147558400,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44140528
+      },
+      {
+        "ms": 0.02006,
+        "allocatedBytes": 25404,
+        "heapBytes": 44406592,
+        "rssBytes": 147820544,
+        "peakBytes": 224395264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44140640
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 1061556,
+    "samples": [
+      {
+        "ms": 6.03444,
+        "allocatedBytes": 7758767,
+        "heapBytes": 112005680,
+        "rssBytes": 201547776,
+        "peakBytes": 224395264,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44140944
+      },
+      {
+        "ms": 5.84718,
+        "allocatedBytes": 7764574,
+        "heapBytes": 110445664,
+        "rssBytes": 225357824,
+        "peakBytes": 225357824,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44141544
+      },
+      {
+        "ms": 5.63748,
+        "allocatedBytes": 7764582,
+        "heapBytes": 110451448,
+        "rssBytes": 225337344,
+        "peakBytes": 225337344,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44141656
+      },
+      {
+        "ms": 5.64553,
+        "allocatedBytes": 7764574,
+        "heapBytes": 110451920,
+        "rssBytes": 225337344,
+        "peakBytes": 225337344,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44141768
+      },
+      {
+        "ms": 5.92413,
+        "allocatedBytes": 7764574,
+        "heapBytes": 110454200,
+        "rssBytes": 224444416,
+        "peakBytes": 224481280,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 44141856
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 128,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 1061556,
+    "samples": [
+      {
+        "ms": 6.18645,
+        "allocatedBytes": 3725524,
+        "heapBytes": 60554888,
+        "rssBytes": 200024064,
+        "peakBytes": 224481280,
+        "collections": [
+          4,
+          2,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45221288
+      },
+      {
+        "ms": 5.9435899999999995,
+        "allocatedBytes": 3725283,
+        "heapBytes": 60482168,
+        "rssBytes": 166834176,
+        "peakBytes": 224481280,
+        "collections": [
+          4,
+          3,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45221456
+      },
+      {
+        "ms": 5.76046,
+        "allocatedBytes": 3725524,
+        "heapBytes": 60481472,
+        "rssBytes": 166834176,
+        "peakBytes": 224481280,
+        "collections": [
+          4,
+          3,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45221568
+      },
+      {
+        "ms": 5.76937,
+        "allocatedBytes": 3725516,
+        "heapBytes": 60488688,
+        "rssBytes": 166846464,
+        "peakBytes": 224481280,
+        "collections": [
+          4,
+          3,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45221680
+      },
+      {
+        "ms": 5.709020000000001,
+        "allocatedBytes": 3725283,
+        "heapBytes": 60482256,
+        "rssBytes": 166846464,
+        "peakBytes": 224481280,
+        "collections": [
+          4,
+          3,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 45221792
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 153345,
+    "samples": [
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 41652256,
+        "rssBytes": 169291776,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645168
+      },
+      {
+        "ms": 0.0007700000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 41651680,
+        "rssBytes": 165269504,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645336
+      },
+      {
+        "ms": 0.00086,
+        "allocatedBytes": 44,
+        "heapBytes": 41647600,
+        "rssBytes": 157204480,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645448
+      },
+      {
+        "ms": 0.00083,
+        "allocatedBytes": 44,
+        "heapBytes": 41647712,
+        "rssBytes": 157253632,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645560
+      },
+      {
+        "ms": 0.0008500000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 41647824,
+        "rssBytes": 157302784,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645672
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 153345,
+    "samples": [
+      {
+        "ms": 0.48861,
+        "allocatedBytes": 211796,
+        "heapBytes": 43774848,
+        "rssBytes": 157659136,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645624
+      },
+      {
+        "ms": 0.49200999999999995,
+        "allocatedBytes": 211796,
+        "heapBytes": 43779704,
+        "rssBytes": 154353664,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645792
+      },
+      {
+        "ms": 0.48517,
+        "allocatedBytes": 211796,
+        "heapBytes": 43772872,
+        "rssBytes": 154701824,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41646048
+      },
+      {
+        "ms": 0.47144,
+        "allocatedBytes": 211796,
+        "heapBytes": 43776600,
+        "rssBytes": 154873856,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41645992
+      },
+      {
+        "ms": 0.48027,
+        "allocatedBytes": 211796,
+        "heapBytes": 43777952,
+        "rssBytes": 155082752,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41646104
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 153189,
+    "samples": [
+      {
+        "ms": 0.47138,
+        "allocatedBytes": 212956,
+        "heapBytes": 43788696,
+        "rssBytes": 155103232,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41646680
+      },
+      {
+        "ms": 0.48997999999999997,
+        "allocatedBytes": 212956,
+        "heapBytes": 43785848,
+        "rssBytes": 146354176,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41646968
+      },
+      {
+        "ms": 0.47180999999999995,
+        "allocatedBytes": 212956,
+        "heapBytes": 43787272,
+        "rssBytes": 146386944,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41646960
+      },
+      {
+        "ms": 0.46755,
+        "allocatedBytes": 212956,
+        "heapBytes": 43797192,
+        "rssBytes": 146403328,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41647048
+      },
+      {
+        "ms": 0.4869,
+        "allocatedBytes": 212956,
+        "heapBytes": 43789128,
+        "rssBytes": 146751488,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41647160
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 153345,
+    "samples": [
+      {
+        "ms": 2.67595,
+        "allocatedBytes": 578962,
+        "heapBytes": 47458048,
+        "rssBytes": 149004288,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41648472
+      },
+      {
+        "ms": 2.37803,
+        "allocatedBytes": 578962,
+        "heapBytes": 47468088,
+        "rssBytes": 147865600,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41648640
+      },
+      {
+        "ms": 2.38409,
+        "allocatedBytes": 578962,
+        "heapBytes": 47460016,
+        "rssBytes": 147873792,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41648752
+      },
+      {
+        "ms": 2.38938,
+        "allocatedBytes": 578962,
+        "heapBytes": 47460128,
+        "rssBytes": 147873792,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41648864
+      },
+      {
+        "ms": 2.45174,
+        "allocatedBytes": 578962,
+        "heapBytes": 47468424,
+        "rssBytes": 147517440,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41648976
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 153345,
+    "samples": [
+      {
+        "ms": 5.7582,
+        "allocatedBytes": 1190672,
+        "heapBytes": 49129784,
+        "rssBytes": 153808896,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41932032
+      },
+      {
+        "ms": 5.78509,
+        "allocatedBytes": 1190904,
+        "heapBytes": 48062408,
+        "rssBytes": 152875008,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41932224
+      },
+      {
+        "ms": 5.71917,
+        "allocatedBytes": 1190912,
+        "heapBytes": 48069728,
+        "rssBytes": 155525120,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41932336
+      },
+      {
+        "ms": 5.53502,
+        "allocatedBytes": 1190904,
+        "heapBytes": 48071568,
+        "rssBytes": 159252480,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41932448
+      },
+      {
+        "ms": 5.36299,
+        "allocatedBytes": 1190904,
+        "heapBytes": 48063744,
+        "rssBytes": 159252480,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41932560
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 0.0007700000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 41648696,
+        "rssBytes": 153083904,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41640976
+      },
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 41643296,
+        "rssBytes": 149073920,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41641144
+      },
+      {
+        "ms": 0.0008,
+        "allocatedBytes": 164,
+        "heapBytes": 41643408,
+        "rssBytes": 145068032,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41641256
+      },
+      {
+        "ms": 0.00073,
+        "allocatedBytes": 164,
+        "heapBytes": 41643520,
+        "rssBytes": 145117184,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41641368
+      },
+      {
+        "ms": 0.00075,
+        "allocatedBytes": 164,
+        "heapBytes": 41643632,
+        "rssBytes": 145166336,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41641480
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 0.00030000000000000003,
+        "allocatedBytes": 68,
+        "heapBytes": 41643984,
+        "rssBytes": 145559552,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41641712
+      },
+      {
+        "ms": 0.00027,
+        "allocatedBytes": 68,
+        "heapBytes": 41644032,
+        "rssBytes": 145612800,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41641880
+      },
+      {
+        "ms": 0.0002,
+        "allocatedBytes": 68,
+        "heapBytes": 41644144,
+        "rssBytes": 145666048,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41641992
+      },
+      {
+        "ms": 0.00032,
+        "allocatedBytes": 68,
+        "heapBytes": 41644256,
+        "rssBytes": 145723392,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41642104
+      },
+      {
+        "ms": 0.00020999999999999998,
+        "allocatedBytes": 68,
+        "heapBytes": 41644368,
+        "rssBytes": 145772544,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41642216
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 0.0050799999999999994,
+        "allocatedBytes": 1020,
+        "heapBytes": 41661568,
+        "rssBytes": 146178048,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41642848
+      },
+      {
+        "ms": 0.0056300000000000005,
+        "allocatedBytes": 1020,
+        "heapBytes": 41661528,
+        "rssBytes": 146239488,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41643016
+      },
+      {
+        "ms": 0.00572,
+        "allocatedBytes": 1020,
+        "heapBytes": 41661640,
+        "rssBytes": 146300928,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41643128
+      },
+      {
+        "ms": 0.00613,
+        "allocatedBytes": 1020,
+        "heapBytes": 41661840,
+        "rssBytes": 146358272,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41643240
+      },
+      {
+        "ms": 0.00554,
+        "allocatedBytes": 1020,
+        "heapBytes": 41661952,
+        "rssBytes": 146415616,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41643352
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 27.065890000000003,
+        "allocatedBytes": 4006380,
+        "heapBytes": 54806880,
+        "rssBytes": 154599424,
+        "peakBytes": 224481280,
+        "collections": [
+          6,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41890040
+      },
+      {
+        "ms": 27.56767,
+        "allocatedBytes": 4017426,
+        "heapBytes": 53928888,
+        "rssBytes": 158908416,
+        "peakBytes": 224481280,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41890208
+      },
+      {
+        "ms": 27.48125,
+        "allocatedBytes": 4017434,
+        "heapBytes": 53845728,
+        "rssBytes": 156983296,
+        "peakBytes": 224481280,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41888320
+      },
+      {
+        "ms": 27.58497,
+        "allocatedBytes": 4018469,
+        "heapBytes": 53508576,
+        "rssBytes": 156078080,
+        "peakBytes": 224481280,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41888552
+      },
+      {
+        "ms": 27.49998,
+        "allocatedBytes": 4018051,
+        "heapBytes": 53484144,
+        "rssBytes": 157806592,
+        "peakBytes": 224481280,
+        "collections": [
+          5,
+          4,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41888664
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 39.97737,
+        "allocatedBytes": 5286440,
+        "heapBytes": 45524304,
+        "rssBytes": 155656192,
+        "peakBytes": 224481280,
+        "collections": [
+          8,
+          3,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 42196544
+      },
+      {
+        "ms": 40.57822,
+        "allocatedBytes": 5299790,
+        "heapBytes": 46049360,
+        "rssBytes": 157863936,
+        "peakBytes": 224481280,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 42196712
+      },
+      {
+        "ms": 40.443560000000005,
+        "allocatedBytes": 5299790,
+        "heapBytes": 46190656,
+        "rssBytes": 157868032,
+        "peakBytes": 224481280,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 42196824
+      },
+      {
+        "ms": 40.395030000000006,
+        "allocatedBytes": 5299790,
+        "heapBytes": 46230032,
+        "rssBytes": 157896704,
+        "peakBytes": 224481280,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 42196936
+      },
+      {
+        "ms": 40.35669,
+        "allocatedBytes": 5299790,
+        "heapBytes": 46231192,
+        "rssBytes": 157868032,
+        "peakBytes": 224481280,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 42197048
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "five-reads",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 41688928,
+        "rssBytes": 157425664,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41681208
+      },
+      {
+        "ms": 0.0008500000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 41687720,
+        "rssBytes": 153407488,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41681376
+      },
+      {
+        "ms": 0.00086,
+        "allocatedBytes": 164,
+        "heapBytes": 41683640,
+        "rssBytes": 147431424,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41681488
+      },
+      {
+        "ms": 0.0008,
+        "allocatedBytes": 164,
+        "heapBytes": 41683752,
+        "rssBytes": 147480576,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41681600
+      },
+      {
+        "ms": 0.0008399999999999999,
+        "allocatedBytes": 164,
+        "heapBytes": 41683864,
+        "rssBytes": 147529728,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41681712
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "small-update",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 0.00035,
+        "allocatedBytes": 68,
+        "heapBytes": 41684216,
+        "rssBytes": 147574784,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41681944
+      },
+      {
+        "ms": 0.00031,
+        "allocatedBytes": 68,
+        "heapBytes": 41684264,
+        "rssBytes": 146001920,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41682112
+      },
+      {
+        "ms": 0.00028,
+        "allocatedBytes": 68,
+        "heapBytes": 41684376,
+        "rssBytes": 146055168,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41682224
+      },
+      {
+        "ms": 0.00023999999999999998,
+        "allocatedBytes": 68,
+        "heapBytes": 41684488,
+        "rssBytes": 146104320,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41682336
+      },
+      {
+        "ms": 0.00030000000000000003,
+        "allocatedBytes": 68,
+        "heapBytes": 41684600,
+        "rssBytes": 146161664,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41682448
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "large-replacement",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 0.00587,
+        "allocatedBytes": 1020,
+        "heapBytes": 41701800,
+        "rssBytes": 146571264,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41683080
+      },
+      {
+        "ms": 0.00566,
+        "allocatedBytes": 1020,
+        "heapBytes": 41701760,
+        "rssBytes": 146628608,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41683248
+      },
+      {
+        "ms": 0.005050000000000001,
+        "allocatedBytes": 1020,
+        "heapBytes": 41701872,
+        "rssBytes": 146690048,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41683360
+      },
+      {
+        "ms": 0.0057799999999999995,
+        "allocatedBytes": 1020,
+        "heapBytes": 41702072,
+        "rssBytes": 146747392,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41683472
+      },
+      {
+        "ms": 0.00538,
+        "allocatedBytes": 1020,
+        "heapBytes": 41702184,
+        "rssBytes": 146804736,
+        "peakBytes": 224481280,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41683584
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "save-boundary",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 5.18361,
+        "allocatedBytes": 1205364,
+        "heapBytes": 48449712,
+        "rssBytes": 151457792,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41683888
+      },
+      {
+        "ms": 5.07838,
+        "allocatedBytes": 1205356,
+        "heapBytes": 49412800,
+        "rssBytes": 152535040,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41683976
+      },
+      {
+        "ms": 5.18755,
+        "allocatedBytes": 1205356,
+        "heapBytes": 48465544,
+        "rssBytes": 157143040,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41684168
+      },
+      {
+        "ms": 4.9360599999999994,
+        "allocatedBytes": 1205364,
+        "heapBytes": 49419384,
+        "rssBytes": 154894336,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41684280
+      },
+      {
+        "ms": 5.06821,
+        "allocatedBytes": 1205356,
+        "heapBytes": 48515136,
+        "rssBytes": 159313920,
+        "peakBytes": 224481280,
+        "collections": [
+          1,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41684392
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 64,
+    "mode": "restore-boundary",
+    "stateBytes": 82229,
+    "samples": [
+      {
+        "ms": 8.10713,
+        "allocatedBytes": 1606495,
+        "heapBytes": 47560656,
+        "rssBytes": 155406336,
+        "peakBytes": 224481280,
+        "collections": [
+          2,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41909064
+      },
+      {
+        "ms": 8.43849,
+        "allocatedBytes": 1610187,
+        "heapBytes": 46310584,
+        "rssBytes": 158371840,
+        "peakBytes": 224481280,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41909352
+      },
+      {
+        "ms": 8.34355,
+        "allocatedBytes": 1610179,
+        "heapBytes": 46316928,
+        "rssBytes": 159649792,
+        "peakBytes": 224481280,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41909464
+      },
+      {
+        "ms": 8.27844,
+        "allocatedBytes": 1610187,
+        "heapBytes": 46311056,
+        "rssBytes": 159649792,
+        "peakBytes": 224481280,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41909576
+      },
+      {
+        "ms": 8.47068,
+        "allocatedBytes": 1614285,
+        "heapBytes": 46350304,
+        "rssBytes": 156332032,
+        "peakBytes": 224481280,
+        "collections": [
+          2,
+          1,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 41950752
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 4314881,
+    "samples": [
+      {
+        "ms": 0.00083,
+        "allocatedBytes": 44,
+        "heapBytes": 159106216,
+        "rssBytes": 277676032,
+        "peakBytes": 294207488,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159099872
+      },
+      {
+        "ms": 0.0009299999999999999,
+        "allocatedBytes": 44,
+        "heapBytes": 159102192,
+        "rssBytes": 273678336,
+        "peakBytes": 294207488,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159100040
+      },
+      {
+        "ms": 0.0009299999999999999,
+        "allocatedBytes": 44,
+        "heapBytes": 159102304,
+        "rssBytes": 237015040,
+        "peakBytes": 294207488,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159100152
+      },
+      {
+        "ms": 0.0009299999999999999,
+        "allocatedBytes": 44,
+        "heapBytes": 159102416,
+        "rssBytes": 237068288,
+        "peakBytes": 294207488,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159100264
+      },
+      {
+        "ms": 0.0009400000000000001,
+        "allocatedBytes": 44,
+        "heapBytes": 159102528,
+        "rssBytes": 237121536,
+        "peakBytes": 294207488,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159100376
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 4314881,
+    "samples": [
+      {
+        "ms": 4.3615,
+        "allocatedBytes": 8518612,
+        "heapBytes": 244287544,
+        "rssBytes": 305729536,
+        "peakBytes": 305729536,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159084216
+      },
+      {
+        "ms": 4.58237,
+        "allocatedBytes": 8518612,
+        "heapBytes": 244280888,
+        "rssBytes": 264601600,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159084384
+      },
+      {
+        "ms": 3.75861,
+        "allocatedBytes": 8518612,
+        "heapBytes": 244286424,
+        "rssBytes": 264982528,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159084496
+      },
+      {
+        "ms": 4.57948,
+        "allocatedBytes": 8518612,
+        "heapBytes": 244281112,
+        "rssBytes": 265326592,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159084528
+      },
+      {
+        "ms": 3.7488,
+        "allocatedBytes": 8518612,
+        "heapBytes": 244284536,
+        "rssBytes": 265572352,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159084720
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 4306597,
+    "samples": [
+      {
+        "ms": 4.858890000000001,
+        "allocatedBytes": 8560412,
+        "heapBytes": 244712200,
+        "rssBytes": 264925184,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159091456
+      },
+      {
+        "ms": 4.37108,
+        "allocatedBytes": 8560412,
+        "heapBytes": 244707256,
+        "rssBytes": 273895424,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159091600
+      },
+      {
+        "ms": 4.33254,
+        "allocatedBytes": 8560412,
+        "heapBytes": 244707368,
+        "rssBytes": 273657856,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159091736
+      },
+      {
+        "ms": 4.266360000000001,
+        "allocatedBytes": 8560412,
+        "heapBytes": 244716560,
+        "rssBytes": 273498112,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159091848
+      },
+      {
+        "ms": 4.3311399999999995,
+        "allocatedBytes": 8560412,
+        "heapBytes": 244710272,
+        "rssBytes": 273952768,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159091960
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 4314881,
+    "samples": [
+      {
+        "ms": 23.05838,
+        "allocatedBytes": 8902042,
+        "heapBytes": 248153776,
+        "rssBytes": 276856832,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159109384
+      },
+      {
+        "ms": 22.77609,
+        "allocatedBytes": 8902042,
+        "heapBytes": 248159720,
+        "rssBytes": 276262912,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159109552
+      },
+      {
+        "ms": 22.82868,
+        "allocatedBytes": 8902042,
+        "heapBytes": 248159840,
+        "rssBytes": 276262912,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159109664
+      },
+      {
+        "ms": 22.79382,
+        "allocatedBytes": 8902042,
+        "heapBytes": 248159936,
+        "rssBytes": 276262912,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159109776
+      },
+      {
+        "ms": 22.80695,
+        "allocatedBytes": 8902050,
+        "heapBytes": 248160008,
+        "rssBytes": 276262912,
+        "peakBytes": 304779264,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 159109888
+      }
+    ]
+  },
+  {
+    "representation": "parsed-checkpoint",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 4314881,
+    "samples": [
+      {
+        "ms": 21.351580000000002,
+        "allocatedBytes": 13716924,
+        "heapBytes": 270102560,
+        "rssBytes": 288555008,
+        "peakBytes": 304779264,
+        "collections": [
+          8,
+          6,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 180315488
+      },
+      {
+        "ms": 20.52587,
+        "allocatedBytes": 13718981,
+        "heapBytes": 270082696,
+        "rssBytes": 303906816,
+        "peakBytes": 307380224,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 180315656
+      },
+      {
+        "ms": 20.502959999999998,
+        "allocatedBytes": 13718981,
+        "heapBytes": 270082528,
+        "rssBytes": 306032640,
+        "peakBytes": 307384320,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 180315768
+      },
+      {
+        "ms": 20.3679,
+        "allocatedBytes": 13718981,
+        "heapBytes": 270082920,
+        "rssBytes": 306040832,
+        "peakBytes": 307388416,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 180315880
+      },
+      {
+        "ms": 20.39135,
+        "allocatedBytes": 13718981,
+        "heapBytes": 270083032,
+        "rssBytes": 306040832,
+        "peakBytes": 307396608,
+        "collections": [
+          8,
+          7,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 180315992
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 171721232,
+        "rssBytes": 251162624,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171714192
+      },
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 171720680,
+        "rssBytes": 247140352,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171714360
+      },
+      {
+        "ms": 0.00074,
+        "allocatedBytes": 164,
+        "heapBytes": 171716600,
+        "rssBytes": 239091712,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171714448
+      },
+      {
+        "ms": 0.00081,
+        "allocatedBytes": 164,
+        "heapBytes": 171716712,
+        "rssBytes": 239144960,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171714584
+      },
+      {
+        "ms": 0.0008399999999999999,
+        "allocatedBytes": 164,
+        "heapBytes": 171716824,
+        "rssBytes": 239194112,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171714696
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 0.00027,
+        "allocatedBytes": 68,
+        "heapBytes": 171717176,
+        "rssBytes": 239583232,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171714928
+      },
+      {
+        "ms": 0.00025,
+        "allocatedBytes": 68,
+        "heapBytes": 171717224,
+        "rssBytes": 239636480,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171715096
+      },
+      {
+        "ms": 0.00027,
+        "allocatedBytes": 68,
+        "heapBytes": 171717336,
+        "rssBytes": 239689728,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171715208
+      },
+      {
+        "ms": 0.00033999999999999997,
+        "allocatedBytes": 68,
+        "heapBytes": 171717448,
+        "rssBytes": 239738880,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171715320
+      },
+      {
+        "ms": 0.00023999999999999998,
+        "allocatedBytes": 68,
+        "heapBytes": 171717560,
+        "rssBytes": 205160448,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171715432
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 0.02346,
+        "allocatedBytes": 25404,
+        "heapBytes": 171986976,
+        "rssBytes": 205717504,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171724168
+      },
+      {
+        "ms": 0.02137,
+        "allocatedBytes": 25404,
+        "heapBytes": 171986672,
+        "rssBytes": 206020608,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171724336
+      },
+      {
+        "ms": 0.02138,
+        "allocatedBytes": 25404,
+        "heapBytes": 171986784,
+        "rssBytes": 206327808,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171724448
+      },
+      {
+        "ms": 0.0223,
+        "allocatedBytes": 25404,
+        "heapBytes": 171986896,
+        "rssBytes": 206630912,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171724560
+      },
+      {
+        "ms": 0.0228,
+        "allocatedBytes": 25404,
+        "heapBytes": 171987008,
+        "rssBytes": 206934016,
+        "peakBytes": 307396608,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171724672
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 42.154070000000004,
+        "allocatedBytes": 33108493,
+        "heapBytes": 199046752,
+        "rssBytes": 350474240,
+        "peakBytes": 377630720,
+        "collections": [
+          13,
+          11,
+          1
+        ],
+        "retainedHeapBytesAfterCollection": 171724032
+      },
+      {
+        "ms": 37.36623,
+        "allocatedBytes": 33112034,
+        "heapBytes": 439550128,
+        "rssBytes": 405585920,
+        "peakBytes": 405585920,
+        "collections": [
+          12,
+          10,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171970584
+      },
+      {
+        "ms": 36.09626,
+        "allocatedBytes": 33112660,
+        "heapBytes": 198117320,
+        "rssBytes": 373755904,
+        "peakBytes": 404938752,
+        "collections": [
+          13,
+          12,
+          1
+        ],
+        "retainedHeapBytesAfterCollection": 171724312
+      },
+      {
+        "ms": 36.04376,
+        "allocatedBytes": 33112600,
+        "heapBytes": 198088768,
+        "rssBytes": 364642304,
+        "peakBytes": 404938752,
+        "collections": [
+          13,
+          12,
+          1
+        ],
+        "retainedHeapBytesAfterCollection": 171724424
+      },
+      {
+        "ms": 36.01077,
+        "allocatedBytes": 33112703,
+        "heapBytes": 198097752,
+        "rssBytes": 362786816,
+        "peakBytes": 404938752,
+        "collections": [
+          13,
+          12,
+          1
+        ],
+        "retainedHeapBytesAfterCollection": 171724536
+      }
+    ]
+  },
+  {
+    "representation": "native-variable",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 52.675959999999996,
+        "allocatedBytes": 17798320,
+        "heapBytes": 188985632,
+        "rssBytes": 310276096,
+        "peakBytes": 404938752,
+        "collections": [
+          25,
+          14,
+          4
+        ],
+        "retainedHeapBytesAfterCollection": 176095568
+      },
+      {
+        "ms": 52.977340000000005,
+        "allocatedBytes": 17805462,
+        "heapBytes": 194591984,
+        "rssBytes": 207478784,
+        "peakBytes": 404938752,
+        "collections": [
+          25,
+          14,
+          4
+        ],
+        "retainedHeapBytesAfterCollection": 176136800
+      },
+      {
+        "ms": 52.63866,
+        "allocatedBytes": 17801540,
+        "heapBytes": 182028024,
+        "rssBytes": 207388672,
+        "peakBytes": 404938752,
+        "collections": [
+          25,
+          14,
+          4
+        ],
+        "retainedHeapBytesAfterCollection": 176139128
+      },
+      {
+        "ms": 52.11065,
+        "allocatedBytes": 17800699,
+        "heapBytes": 188944488,
+        "rssBytes": 204951552,
+        "peakBytes": 404938752,
+        "collections": [
+          25,
+          14,
+          4
+        ],
+        "retainedHeapBytesAfterCollection": 176137024
+      },
+      {
+        "ms": 51.4543,
+        "allocatedBytes": 17801175,
+        "heapBytes": 194535440,
+        "rssBytes": 205086720,
+        "peakBytes": 404938752,
+        "collections": [
+          25,
+          14,
+          4
+        ],
+        "retainedHeapBytesAfterCollection": 176137136
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "five-reads",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 0.0008200000000000001,
+        "allocatedBytes": 164,
+        "heapBytes": 171762408,
+        "rssBytes": 191578112,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171755360
+      },
+      {
+        "ms": 0.00091,
+        "allocatedBytes": 164,
+        "heapBytes": 171761904,
+        "rssBytes": 187555840,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171755528
+      },
+      {
+        "ms": 0.0008699999999999999,
+        "allocatedBytes": 164,
+        "heapBytes": 171757824,
+        "rssBytes": 179494912,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171755616
+      },
+      {
+        "ms": 0.00083,
+        "allocatedBytes": 164,
+        "heapBytes": 171757936,
+        "rssBytes": 179552256,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171755752
+      },
+      {
+        "ms": 0.00083,
+        "allocatedBytes": 164,
+        "heapBytes": 171758048,
+        "rssBytes": 179601408,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171755864
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "small-update",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 0.00033,
+        "allocatedBytes": 68,
+        "heapBytes": 171758400,
+        "rssBytes": 179859456,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171756096
+      },
+      {
+        "ms": 0.00028,
+        "allocatedBytes": 68,
+        "heapBytes": 171758448,
+        "rssBytes": 179908608,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171756264
+      },
+      {
+        "ms": 0.00032,
+        "allocatedBytes": 68,
+        "heapBytes": 171758560,
+        "rssBytes": 179961856,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171756376
+      },
+      {
+        "ms": 0.00023,
+        "allocatedBytes": 68,
+        "heapBytes": 171758672,
+        "rssBytes": 180011008,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171756488
+      },
+      {
+        "ms": 0.00029,
+        "allocatedBytes": 68,
+        "heapBytes": 171758784,
+        "rssBytes": 180060160,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171756600
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "large-replacement",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 0.02273,
+        "allocatedBytes": 25404,
+        "heapBytes": 172036560,
+        "rssBytes": 180895744,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171765336
+      },
+      {
+        "ms": 0.02187,
+        "allocatedBytes": 25404,
+        "heapBytes": 172027896,
+        "rssBytes": 181202944,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171765504
+      },
+      {
+        "ms": 0.02074,
+        "allocatedBytes": 25404,
+        "heapBytes": 172028008,
+        "rssBytes": 181510144,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171765616
+      },
+      {
+        "ms": 0.02313,
+        "allocatedBytes": 25404,
+        "heapBytes": 172028120,
+        "rssBytes": 181813248,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171765728
+      },
+      {
+        "ms": 0.02295,
+        "allocatedBytes": 25404,
+        "heapBytes": 172028232,
+        "rssBytes": 182120448,
+        "peakBytes": 404938752,
+        "collections": [
+          0,
+          0,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171765840
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "save-boundary",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 20.30045,
+        "allocatedBytes": 30315946,
+        "heapBytes": 435674264,
+        "rssBytes": 403431424,
+        "peakBytes": 404938752,
+        "collections": [
+          7,
+          5,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171766288
+      },
+      {
+        "ms": 14.93663,
+        "allocatedBytes": 30320052,
+        "heapBytes": 435673496,
+        "rssBytes": 407498752,
+        "peakBytes": 408780800,
+        "collections": [
+          7,
+          5,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171807520
+      },
+      {
+        "ms": 14.25068,
+        "allocatedBytes": 30315946,
+        "heapBytes": 435668528,
+        "rssBytes": 405286912,
+        "peakBytes": 408780800,
+        "collections": [
+          7,
+          6,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171766424
+      },
+      {
+        "ms": 14.89791,
+        "allocatedBytes": 30315946,
+        "heapBytes": 435655440,
+        "rssBytes": 405291008,
+        "peakBytes": 408780800,
+        "collections": [
+          7,
+          6,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171766536
+      },
+      {
+        "ms": 14.06046,
+        "allocatedBytes": 30315946,
+        "heapBytes": 435671776,
+        "rssBytes": 405291008,
+        "peakBytes": 408780800,
+        "collections": [
+          7,
+          6,
+          0
+        ],
+        "retainedHeapBytesAfterCollection": 171763224
+      }
+    ]
+  },
+  {
+    "representation": "native-structured",
+    "count": 512,
+    "payloadBytes": 8192,
+    "mode": "restore-boundary",
+    "stateBytes": 4243765,
+    "samples": [
+      {
+        "ms": 20.659280000000003,
+        "allocatedBytes": 14143908,
+        "heapBytes": 178856312,
+        "rssBytes": 345546752,
+        "peakBytes": 408780800,
+        "collections": [
+          18,
+          10,
+          3
+        ],
+        "retainedHeapBytesAfterCollection": 176133104
+      },
+      {
+        "ms": 20.14723,
+        "allocatedBytes": 14144148,
+        "heapBytes": 190454032,
+        "rssBytes": 311533568,
+        "peakBytes": 408780800,
+        "collections": [
+          17,
+          9,
+          2
+        ],
+        "retainedHeapBytesAfterCollection": 176133272
+      },
+      {
+        "ms": 19.79306,
+        "allocatedBytes": 14146384,
+        "heapBytes": 196269488,
+        "rssBytes": 266997760,
+        "peakBytes": 408780800,
+        "collections": [
+          17,
+          9,
+          2
+        ],
+        "retainedHeapBytesAfterCollection": 176133384
+      },
+      {
+        "ms": 19.66294,
+        "allocatedBytes": 14146384,
+        "heapBytes": 196284888,
+        "rssBytes": 226267136,
+        "peakBytes": 408780800,
+        "collections": [
+          17,
+          9,
+          2
+        ],
+        "retainedHeapBytesAfterCollection": 176133496
+      },
+      {
+        "ms": 19.72449,
+        "allocatedBytes": 14145988,
+        "heapBytes": 196293568,
+        "rssBytes": 216391680,
+        "peakBytes": 408780800,
+        "collections": [
+          17,
+          9,
+          2
+        ],
+        "retainedHeapBytesAfterCollection": 176133608
+      }
+    ]
+  }
+]

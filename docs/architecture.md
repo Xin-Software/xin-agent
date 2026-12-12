@@ -8,7 +8,7 @@ The base and AI executables each compose one local service. Both use the same HT
 | --- | --- |
 | Xin.Agent.Core | Plain .NET execution contracts, resource metadata, grants, principal, catalog and persisted authoring types. |
 | Xin.Agent.Elsa | Native activities, descriptor discovery, definition import, bookmark handling and execution coordination. Its persistence dependencies are Core interfaces. |
-| Xin.Agent.Persistence.Sqlite | Application state, migrations, journal and accounting. Commands share one write transaction when multiple records must agree. |
+| Xin.Agent.Persistence.Sqlite | Execution records, operational state and accounting. Commands share one write transaction when multiple records must agree. |
 | Xin.Agent.Tools | Independently registered workspace tools, Bubblewrap isolation and network controls. |
 | Xin.Agent.Hosting | Shared bootstrap, transports, authentication, telemetry and wiring for the two databases. Owns the optional external delegation HTTP adapter. |
 | Xin.Agent.AI.Module | Agent and inference activities, provider registration, model resolution and Agent Framework tool adapters. |
@@ -22,7 +22,7 @@ The executable supplies compiled `IXinModule` instances. Each registers resource
 
 Use `AddAuthorableActivity<T>` for a module activity. The editor discovers its version, typed inputs, defaults and outcomes from the native Elsa descriptor and the server adds any grant requirement. Bounded strings, booleans and ranged integers are supported. The independent manifest validator exercises both outcomes, typed configuration, grant denial and restart through the production editor and RPC. [Qualification module](../tests/qualification/ModuleAuthoring/ManifestModule.cs)
 
-The row design adds presentation, templates and routing metadata. Publication yields native Elsa activities and connections. The `ModuleActivity` input and result still exchange bounded strings, with structured values encoded as JSON. General typed inter-block dataflow is future work.
+The row design adds presentation and explicit execution, data and cancellation relationships. Publication produces a native token-based Elsa flowchart. Module authors implement `ModuleActivity<TInput,TResult>.Evaluate` using ordinary successful CLR values; the generic module no longer routes through a string execution adapter. Common activity infrastructure handles operational Failure and Cancelled before substantive module logic. Public schemas describe only the successful types. Provider and tool protocol adapters use `DynamicModuleActivity` where their selected resource determines the contract. Run values live in individually addressed native Elsa variables. Operational envelopes preserve successful values, Failure and Cancelled; missing slots remain distinct from successful null. Native execution-turn commits persist the variables, and a strict persistence adapter rejects malformed state. See [native memory integration](native-memory-implementation.md).
 
 ## Execution and recovery
 
@@ -32,11 +32,9 @@ One writer coordinates the application transactions for idempotency, admission, 
 
 ## Compatibility
 
-Persisted activity names such as `Xin.InvokePinned` and `Xin.WorkflowBlock` are explicit Elsa identifiers. The historical row dispatcher, bounded sequence importer and original child lookup remain necessary for pinned definitions and instances. Extension assemblies using the former CLR namespaces must update imports and rebuild. The integration namespace is `Xin.Agent.Workflows`. Custom host composition registers Elsa activities through `IXinModule.RegisterActivities`. A custom invocation adapter must implement `Consume` as one transaction returning the receipts it marked delivered.
+Only the explicit typed workflow representation is accepted for publication. Workflow Input and Return implement independently declared input and terminal outcome contracts. Obsolete pre-release native definitions and string workflow authoring are not migrated; recreate development state and templates. Extension assemblies must rebuild against .NET 11/C# 15 and the typed module API. The integration namespace is `Xin.Agent.Workflows`.
 
-The legacy native Agent uses a session binding and staged checkpoint. Authored Agents reconstruct the requested history from completed turns. An Agent awaiting workflow tools also persists its in-progress framework session with its Elsa bookmark. For upgrade tests, set `XIN_UPGRADE_FROM_BINARY` and `XIN_UPGRADE_FROM_CORE_BINARY` to previous AI and base executables using the same database provider. Keep the same deployment profile across restarts.
-
-Each host creates its own Elsa feature module. This avoids the pinned umbrella package’s process-wide service-collection registry. The host selects Elsa's native runtime, management, flowchart and execution pipelines explicitly. Built-in descriptors cover the workflow wrapper, sequence, parallel, condition, flowchart and bookmark event activities. Modules register their own activities and any additional native activity types their definitions use. The host does not scan the entire Elsa core activity assembly. It does not install the Elsa HTTP API, Studio, scripting-language packages, external schedulers or a distributed runtime. The native literal evaluator, runtime maintenance, version store and execution evidence remain in service.
+An Agent awaiting workflow tools persists its in-progress framework session with its Elsa bookmark. Exact callable revisions, authority and original tool-call identifiers survive recovery. Workflow history consists of completed turns; provider and model selection belongs to individual activities.
 
 Published bodies and historical pins live in SQLite. A host retains the installed capability metadata, the active workflow-to-version map and a bounded FIFO of validated revisions. An evicted pin is retrieved by exact content hash. Eviction performs no database writes. Active callable discovery and exact historical binding resolution both pass through the resource and publication checks at invocation. Custom implementations of the definition store must support exact-version body and publication lookups and lightweight active-file references.
 
@@ -52,3 +50,11 @@ Elsa’s management and runtime stores use `Elsa.Persistence.Dapper` 3.11.0 with
 The shell entry point delegates administration to the selected self-contained host. Tomlyn parses versioned operator configuration. Compiled modules declare configuration fields, defaults, credential references and validation through `IConfigurableModule`. A module binds its own options from `IConfiguration`. Protected credential values enter only the trusted service configuration and redaction registry.
 
 The AI module registers named adapters through `INamedInferenceProvider`. Providers describe authentication, discovery, model capabilities and client construction. Adapters may validate activity-owned `providerOptions`; built-in connections accept the documented shared inference settings. A connection revision identifies its adapter, endpoint and credential reference. The grant key is `provider/NAME`. The bounded client cache leases one client per connection and model, and evicts idle clients. The Elsa activity records the resolved binding; the application ledger independently pins each connection revision used by a session. Neither admission nor accounting depends on the model discovery cache.
+
+Native workflow resumes use Elsa 3.11's instance-locking runtime client with its local file lock provider. This serializes human and background-bookmark resumes before they load the same persisted instance. Xin remains a single-host SQLite server; no cluster service is required. See [the concurrency qualification finding](functional-refinement-review.md#concurrent-resume-defect-found-during-qualification).
+
+## Execution history ownership
+
+Xin owns first-class execution and occurrence records, while Elsa owns scheduling, working memory and durable engine state. Activity/tool budgets, session-mutation receipts and model-attempt correlation are independent of optional payload evidence. Native diagnostic history is disabled by default through the installed log-sink extension points; bookmarks, variables, workflow instances and background receipts remain enabled.
+
+The [implementation report](execution-records-implementation.md) records the current consolidation and remaining consumer cutover. The [earlier native-history investigation](execution-history-investigation.md) is historical engineering evidence, not the selected public history architecture. Elsa Dapper has no shared cross-store commit transaction: persisted record observations, native checkpoint confirmation and operational settlement remain distinct.

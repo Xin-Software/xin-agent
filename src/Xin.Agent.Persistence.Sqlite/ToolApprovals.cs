@@ -16,13 +16,14 @@ public sealed partial class RunStore
         return (proposal, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(proposal))));
     }
 
-    public void StageToolApproval(string run, string visit, string block, Resource tool, JsonElement arguments) => writer.Write(() =>
+    public void StageToolApproval(string run, string visit, string block, Resource tool, JsonElement arguments, string? operationId = null) => writer.Write(() =>
     {
-        var (proposal, digest) = ToolProposal(run, visit, tool, arguments);
-        writer.Exec("INSERT INTO block_questions VALUES($0,$1,$2,'confirm',$3,$4,$5,'staged',NULL,NULL,NULL,$6,$7)", visit, run, block,
-            "Approve " + tool.Id + " once?", proposal, "[\"approve\",\"reject\"]", Now(), DateTimeOffset.UtcNow.AddHours(1).ToString("O"));
-        writer.Exec("INSERT INTO tool_approvals VALUES($0,$1,NULL)", visit, digest);
-        journal.Append(run, "tool.proposed", new { tool = tool.Id, tool.Revision, interactionId = visit });
+        var id = operationId ?? visit;
+        var (proposal, digest) = ToolProposal(run, id, tool, arguments);
+        writer.Exec("INSERT INTO block_questions VALUES($0,$1,$2,'confirm',$3,$4,$5,'staged',NULL,NULL,NULL,$6,$7,$8)", id, run, block,
+            "Approve " + tool.Id + " once?", proposal, "[\"approve\",\"reject\"]", Now(), DateTimeOffset.UtcNow.AddHours(1).ToString("O"), visit);
+        writer.Exec("INSERT INTO tool_approvals VALUES($0,$1,NULL)", id, digest);
+        writer.Changed(run);
         return 0;
     });
 
@@ -30,14 +31,15 @@ public sealed partial class RunStore
     {
         var block = Catalog.CurrentBlock.Value;
         if (block?.Run != run) throw new InvalidOperationException("tool_approval_required");
-        var (_, digest) = ToolProposal(run, block.Value.Visit, tool, arguments);
-        if (writer.Exec("""
+        var id = ToolInvocationScope.ApprovalId ?? block.Value.Visit;
+        var (_, digest) = ToolProposal(run, id, tool, arguments);
+        if (!OperationAdmitted(run) || writer.Exec("""
             UPDATE tool_approvals SET call=$0 WHERE call IS NULL AND digest=$1 AND visit=$2 AND EXISTS
-            (SELECT 1 FROM block_questions q JOIN runs r ON r.id=q.run WHERE q.id=$2 AND q.run=$3 AND q.state='resolved'
-            AND q.answer='approve' AND q.expires>$4 AND r.state='running')
-            """, call, digest, block.Value.Visit, run, Now()) != 1)
+            (SELECT 1 FROM block_questions q JOIN runs r ON r.id=q.run WHERE q.id=$2 AND q.run=$3 AND q.visit=$5 AND q.state='resolved'
+            AND q.answer='approve' AND q.expires>$4)
+            """, call, digest, id, run, Now(), block.Value.Visit) != 1)
             throw new InvalidOperationException("tool_approval_required");
-        journal.Append(run, "tool.approved", new { tool = tool.Id, interactionId = block.Value.Visit });
+        writer.Changed(run);
         return 0;
     });
 }

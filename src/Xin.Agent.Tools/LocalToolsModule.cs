@@ -53,7 +53,7 @@ public sealed class LocalToolsModule : IXinModule, IConfigurableModule
                 services.AddSingleton(tool);
             }
             services.AddSingleton<ILocalToolRunner>(sp => sp.GetRequiredService<LocalTools>());
-            if (commandsEnabled) catalog.Register("local", "xin-local-v1");
+            if (commandsEnabled) catalog.Register("local", "xin-local-v2");
         }
         if (services.Any(s => s.ImplementationInstance is ToolPackage or ProcessTool))
         {
@@ -74,6 +74,6 @@ public sealed class LocalToolsModule : IXinModule, IConfigurableModule
     {
         elsa.AddAuthorableActivity<InvokeTool>();
         if (elsa.Services.Any(s => s.ImplementationInstance is LocalTools local && local.CommandsEnabled))
-            elsa.AddActivity<LocalTool>();
+            elsa.AddAuthorableActivity<LocalTool>();
     }
 }

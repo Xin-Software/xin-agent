@@ -30,23 +30,19 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
     {
         var mode = config["XIN_PROVIDER"] ?? "fixture";
         catalog.Secrets.Register(config["OPENAI_API_KEY"]);
-        catalog.Register("tool-loop", "xin-tool-loop-v1");
-        catalog.Register("live-agent", "xin-live-agent-v1");
-        catalog.Register("classified", "xin-classified-v1");
-        catalog.Register("composed", "xin-composed-v1");
-        catalog.Register("synthesized-review", "xin-synthesized-review-v1");
-        catalog.Register("routed", "xin-routed-v1");
-        catalog.Register("parallel-review", "xin-parallel-review-v1");
-        catalog.Register("budget-review", "xin-budget-review-v1");
-        catalog.Register("chain", "xin-chain-v1");
-        catalog.Register("agent", "xin-agent-v1");
-        catalog.RegisterLegacyCall("inference", "xin-inference-v1", ["model/default"]);
-        catalog.Register("inference", "xin-inference-v1");
+        catalog.Register("tool-loop", "xin-tool-loop-v2");
+        catalog.Register("live-agent", "xin-live-agent-v2");
+        catalog.Register("classified", "xin-classified-v2");
+        catalog.Register("composed", "xin-composed-v2");
+        catalog.Register("synthesized-review", "xin-synthesized-review-v2");
+        catalog.Register("routed", "xin-routed-v2");
+        catalog.Register("parallel-review", "xin-parallel-review-v2");
+        catalog.Register("budget-review", "xin-budget-review-v2");
+        catalog.Register("chain", "xin-chain-v2");
+        catalog.Register("agent", "xin-agent-v2");
+        catalog.Register("inference", "xin-inference-v2");
         if (services.Any(s => s.ServiceType == typeof(ILocalToolRunner)))
-            catalog.Register("workspace-agent", "xin-workspace-agent-v1");
-        catalog.EnableSessionModel("agent");
-        catalog.EnableSessionModel("workspace-agent");
-        LegacyActivities.Register(catalog);
+            catalog.Register("workspace-agent", "xin-workspace-agent-v2");
         var serviceName = new NativeTool(new("tool", "service_name", 1, "v1", "Read the service name"),
             new("object", []), new("string"), "none", "none", (_, run, ledger, _) => Task.FromResult(ledger.ServiceName(run)));
         catalog.AddResource(serviceName.Resource);
@@ -65,17 +61,13 @@ public sealed class AiModule(params IInferenceProvider[] additionalProviders) : 
 
     public void RegisterActivities(IModule module)
     {
-        module.AddWorkflowActivity<AuthoredAgent>(new("Agent", ["text", "model", "tools", "memory", "schema"], ["done"], ["task"], ["result"]));
-        module.AddWorkflowActivity<AuthoredInference>(new("Inference", ["text", "model", "tools", "memory", "schema"], ["done"], ["prompt"], ["result"]));
-        module.AddActivity<Agent>();
-        module.AddActivity<ApprovalAgent>();
-        module.AddActivity<ProposeTool>();
-        module.AddActivity<ExecuteTool>();
-        module.AddActivity<CompleteTool>();
-        module.AddActivity<Inference>();
-        module.AddActivity<SelectResources>();
-        module.AddActivity<ChooseBundle>();
-        module.AddActivity<PrepareReview>();
-        module.AddActivity<CollectResults>();
+        module.AddWorkflowActivity<CustomInference>(new("Custom Inference", ["text", "model", "tools"], ["done"], ["context"], ["result"], InputSchema: ContextContract.Schema, OutputSchema: ContextResults.Schema));
+        module.AddWorkflowActivity<CustomAgent>(new("Custom Agent", ["text", "model", "tools"], ["done"], ["context"], ["result"], InputSchema: ContextContract.Schema, OutputSchema: ContextResults.Schema));
+        module.AddWorkflowActivity<CreateContext>(new("Create Context", ["text"], ["done"], ["text"], ["context"], InputSchema: System.Text.Json.JsonSerializer.SerializeToElement(new { type = "string" }), OutputSchema: ContextContract.Schema));
+        module.AddWorkflowActivity<AppendContext>(new("Append Context", ["text"], ["done"], ["context"], ["context"], InputSchema: AppendContext.InputSchema, OutputSchema: ContextContract.Schema));
+        module.AddWorkflowActivity<SelectContext>(new("Select Context", ["text"], ["done"], ["context"], ["context"], InputSchema: SelectContext.InputSchema, OutputSchema: ContextContract.Schema));
+        module.AddWorkflowActivity<ManagedInference>(new("Managed Inference", ["text", "model", "schema"], ["done"], ["prompt"], ["result"]));
+        module.AddWorkflowActivity<AuthoredAgent>(new("Managed Agent", ["text", "model", "tools", "memory", "schema"], ["done"], ["task"], ["result"]));
+        module.AddWorkflowActivity<IntelligentDispatch>(new("Intelligent Dispatch", ["text", "model", "tools"], ["done"], ["prompt"], ["result"]));
     }
 }

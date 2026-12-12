@@ -1,11 +1,79 @@
 {
-  "id": "xin-local-v1",
-  "definitionId": "local",
-  "name": "Workspace tools",
-  "version": 1,
-  "root": {
-    "type": "Xin.LocalTool",
-    "version": 1,
-    "id": "local-result"
-  }
+  "id": "local",
+  "title": "Local",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Local",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Workflow Input",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "operation"
+        }
+      ]
+    },
+    {
+      "id": "operation",
+      "title": "Local",
+      "kind": "Xin.LocalTool",
+      "text": "",
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.Done"
+      }
+    }
+  ]
 }

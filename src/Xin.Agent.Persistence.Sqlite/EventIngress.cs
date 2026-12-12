@@ -19,7 +19,7 @@ public sealed partial class RunStore
         if (Convert.ToInt64(writer.Scalar("SELECT count(*) FROM callbacks WHERE run=$0", run)) >= 128) throw new ApiError(429, "callback_capacity");
         writer.Exec("INSERT INTO callbacks VALUES($0,$1,$2)", id, run, digest);
         writer.Exec("UPDATE external SET due=$1 WHERE run=$0", run, Now());
-        journal.Append(run, "external.status_requested");
+        writer.Changed(run);
         return 0;
     });
 
@@ -30,15 +30,20 @@ public sealed partial class RunStore
             if (digest != previous) throw new ApiError(409, "event_conflict");
             return 0;
         }
-        var state = writer.Scalar("SELECT state FROM runs WHERE id=$0 AND version='xin-wait-event-v1'", run) as string;
+        var state = writer.Scalar("SELECT state FROM runs WHERE id=$0 AND version='xin-wait-event-v2'", run) as string;
         if (state == null) throw new ApiError(404, "unknown_event_target");
         if (state is not ("queued" or "running" or "suspended") || writer.Scalar("SELECT event FROM inbox WHERE run=$0", run) != null)
             throw new ApiError(409, "event_target_closed");
         writer.Exec("INSERT INTO inbox VALUES($0,$1,$2,$3)", id, run, value, digest);
-        journal.Append(run, "event.received");
+        writer.Changed(run);
         if (state == "suspended") Change(run, "resuming");
         return 0;
     });
+
+    public bool HasEventReceipt(string run)
+    {
+        lock (writer.Sync) return writer.Scalar("SELECT event FROM inbox WHERE run=$0", run) != null;
+    }
 
     public string EventValue(string run)
     {

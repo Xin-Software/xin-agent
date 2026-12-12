@@ -1,17 +1,41 @@
 {
   "id": "file-processing",
-  "title": "Count words in a workspace file",
-  "start": "ask",
+  "title": "File Processing",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "file-processing",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
   "rows": [
     {
-      "id": "ask",
-      "title": "Ask",
-      "kind": "Text input",
-      "text": "Enter the relative path",
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
       "routes": [
         {
           "id": "done",
-          "label": "Done",
+          "label": "done",
           "to": "read"
         }
       ]
@@ -20,7 +44,7 @@
       "id": "read",
       "title": "Read",
       "kind": "Xin.InvokeTool",
-      "text": "{\"path\":\"{{input}}\",\"start\":1,\"count\":64}",
+      "text": "",
       "routes": [
         {
           "id": "Done",
@@ -30,13 +54,30 @@
       ],
       "configuration": {
         "tool": "workspace_read"
+      },
+      "value": {
+        "kind": "object",
+        "properties": {
+          "path": {
+            "kind": "reference",
+            "source": "ports.entry.done"
+          },
+          "start": {
+            "kind": "literal",
+            "value": 1
+          },
+          "count": {
+            "kind": "literal",
+            "value": 64
+          }
+        }
       }
     },
     {
       "id": "count",
       "title": "Count",
       "kind": "Xin.InvokeTool",
-      "text": "{\"text\":\"{{read.content}}\"}",
+      "text": "",
       "routes": [
         {
           "id": "Done",
@@ -46,24 +87,59 @@
       ],
       "configuration": {
         "tool": "count_words"
+      },
+      "value": {
+        "kind": "object",
+        "properties": {
+          "text": {
+            "kind": "reference",
+            "source": "ports.read.Done.content"
+          }
+        }
       }
     },
     {
       "id": "retain",
-      "title": "Retain word count",
+      "title": "Retain",
       "kind": "Xin.InvokeTool",
-      "text": "{\"text\":\"{{count.stdout}}\"}",
-      "configuration": {
-        "tool": "store_artifact"
-      },
+      "text": "",
       "routes": [
         {
           "id": "Done",
           "label": "Done",
-          "to": "$finish",
-          "value": "{{count.result}}"
+          "to": "ret"
         }
-      ]
+      ],
+      "configuration": {
+        "tool": "store_artifact"
+      },
+      "value": {
+        "kind": "object",
+        "properties": {
+          "text": {
+            "kind": "reference",
+            "source": "ports.count.Done.stdout"
+          }
+        }
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.count.Done.stdout"
+      }
     }
   ]
 }

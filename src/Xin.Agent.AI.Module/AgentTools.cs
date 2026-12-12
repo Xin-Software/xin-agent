@@ -21,7 +21,7 @@ public static class AgentTools
 
 internal sealed class RegisteredFunction(IRegisteredTool tool, ActivityExecutionContext context) : AIFunction
 {
-    internal bool FixtureJson => tool.Descriptor.Implementation == "external-process";
+    internal bool FixtureJson => tool.Descriptor.Implementation == "external-process" || tool.Resource.Type == "command";
     public override string Name => tool.Descriptor.Name;
     public override string Description => tool.Resource.Description;
     public override JsonElement JsonSchema => tool.Descriptor.InputSchema;
@@ -30,8 +30,6 @@ internal sealed class RegisteredFunction(IRegisteredTool tool, ActivityExecution
     {
         var args = JsonSerializer.SerializeToElement(arguments);
         var run = context.ExecutionRunId();
-        var typed = context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run));
-        var result = await tool.InvokeForWorkflowAsync(args, run, context.GetRequiredService<IToolOperations>(), cancellationToken, typed);
-        return JsonSerializer.Deserialize<JsonElement>(result);
+        return await tool.InvokeValueAsync(args, run, context.GetRequiredService<IToolOperations>(), cancellationToken);
     }
 }

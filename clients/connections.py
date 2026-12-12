@@ -80,11 +80,10 @@ def open_service(url, token):
         features = capabilities.get("features")
         if not isinstance(features, list) or not {
             "sessions",
-            "execution-replay",
-            "trace",
+            "execution-records",
         }.issubset(feature for feature in features if isinstance(feature, str)):
             raise ValueError(
-                "Incompatible server. This client needs sessions, execution replay and tracing."
+                "Incompatible server. This client needs sessions and execution records."
             )
         ws.capabilities = capabilities
         return ws

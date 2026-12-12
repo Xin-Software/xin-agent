@@ -1,6 +1,6 @@
 import { toolBuilder } from "./tool-builder.mjs";
 import { Graph } from "./graph.mjs";
-import { editor, canvas, rpc, toolInputs, typeAdministration, responseFields } from "./editor.mjs";
+import { editor, canvas, rpc, typeAdministration, responseFields } from "./editor.mjs";
 let source,
   refreshTimer,
   epoch = 0;
@@ -46,62 +46,27 @@ async function inspection(root, base) {
       if (labels) labels.before(marker);
       else content.append(marker);
     }
-    let cursor = 0,
-      syncing = false;
-    const states = new Map(),
-      started = new Map(),
-      routes = new Set();
+    let syncing = false;
+    const states = new Map(), routes = new Set();
     box.updateEvidence = async () => {
       if (syncing) return;
       syncing = true;
       try {
-        while (box.isConnected) {
-          const page = await rpc(base, "trace", {
-            runId: run,
-            afterSequence: cursor,
-          });
-          if (!page.length) break;
-          for (const event of page) {
-            if (event.sequence <= cursor)
-              throw Error("Journal cursor did not advance");
-            cursor = event.sequence;
-            const {
-              activityId: id,
-              type: kind,
-              occurredAt: time,
-              occurrenceId: occurrence,
-            } = event;
-            if (!graph.row(id)) continue;
-            const exit = event.payload?.exit;
-            if (kind === "block.routed") {
-              routes.add(id + "|" + exit);
-              states.set(id, "Routed");
-            }
-            if (kind === "activity.started") {
-              started.set(id, { occurrence, time: Date.parse(time) });
-              states.set(id, "Running");
-            }
-            if (kind === "activity.waiting") states.set(id, "Waiting");
-            if (kind === "activity.failed") states.set(id, "Failed");
-            if (kind === "activity.completed") {
-              const start = started.get(id);
-              const ms =
-                start?.occurrence === occurrence
-                  ? Date.parse(time) - start.time
-                  : NaN;
-              started.delete(id);
-              states.set(
-                id,
-                "Completed" +
-                  (Number.isFinite(ms) && ms >= 0 ? " · " + ms + " ms" : ""),
-              );
-            }
+        states.clear(); routes.clear();
+        let after;
+        do {
+          const page = await rpc(base, "occurrences", { executionId: run, ...(after ? {after} : {}), limit: 100 });
+          for (const record of page.items) {
+            if (!graph.row(record.activityId)) continue;
+            states.set(record.activityId, [record.status, record.resultCase, record.behavior].filter(Boolean).join(" · "));
+            for (const outcome of record.outcomes) routes.add(record.activityId + "|" + outcome);
           }
-          if (page.length < 64) break;
-        }
+          if (page.nextCursor === after && after) throw Error("Occurrence cursor did not advance");
+          after = page.nextCursor;
+        } while (after && box.isConnected);
       } catch (e) {
         if (box.isConnected) {
-          box.setAttribute("aria-label", "Execution graph · trace unavailable");
+          box.setAttribute("aria-label", "Execution graph · records unavailable");
           const msg = document.createElement("p");
           msg.textContent = e.message;
           box.after(msg);
@@ -147,16 +112,6 @@ function init() {
   const typePanel = root.querySelector("[data-type-admin]");
   if (typePanel) typeAdministration(typePanel, base).catch(error=>{typePanel.textContent=error.message;});
   toolBuilder(root.querySelector("[data-tool-builder]"));
-  for (const panel of root.querySelectorAll("[data-tool-inputs]")) {
-    const prompt = panel.closest("form").querySelector("textarea[name=prompt]");
-    const row = { text: prompt.value };
-    function renderInputs() {
-      panel.replaceChildren();
-      toolInputs(panel, JSON.parse(panel.dataset.toolInputs), row, [], () => { prompt.value = row.text; }, renderInputs, false);
-    }
-    renderInputs();
-    prompt.closest("label").hidden = true;
-  }
   if (root.querySelector("#author"))
     editor(root.querySelector("#author"), base).catch(
       (e) => (document.querySelector("#feedback").textContent = e.message),
@@ -183,7 +138,8 @@ function init() {
     showPreview();
   });
   let busy = false,
-    again = false;
+    again = false,
+    retryDelay = 120;
   async function refresh() {
     if (current !== epoch) return;
     if (busy) {
@@ -195,11 +151,12 @@ function init() {
       const response = await fetch(location.href, {
         headers: { "HX-Target": "workspace" },
       });
-      if (!response.ok) return;
+      if (!response.ok) { retryDelay = Math.min(5000, Math.max(1000, retryDelay * 2)); again = true; return; }
       const next = new DOMParser()
         .parseFromString(await response.text(), "text/html")
         .querySelector("#snapshot");
       if (!next || current !== epoch) return;
+      retryDelay = 120;
       // Keep a partially answered request intact until the user leaves the field.
       if (
         snap.contains(document.activeElement) &&
@@ -225,6 +182,9 @@ function init() {
       if (existing?.updateEvidence) await existing.updateEvidence();
       else await inspection(root, base);
       if (!next.dataset.stream) source.close();
+    } catch (error) {
+      retryDelay = Math.min(5000, Math.max(1000, retryDelay * 2));
+      again = true;
     } finally {
       busy = false;
       if (again) {
@@ -238,7 +198,7 @@ function init() {
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       refresh();
-    }, 120);
+    }, retryDelay);
   }
   source.addEventListener("snapshot", schedule);
   source.addEventListener("terminal", () => {
@@ -254,6 +214,7 @@ function init() {
     }
   });
   source.onopen = schedule;
+  source.onerror = schedule;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-confirm]");

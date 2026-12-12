@@ -27,7 +27,7 @@ public sealed partial class RunStore
         }
     }
 
-    public void RouteInput(string run, string source, string target, string value, string[]? grants) => writer.Write(() =>
+    public void RouteInput(string run, string source, string target, string value, string[]? grants, bool persistValue = true) => writer.Write(() =>
     {
         // A join can only keep grants available on every contributing leg.
         var inherited = Scope(run, source);
@@ -35,6 +35,7 @@ public sealed partial class RunStore
         var scopes = new[] { inherited, grants, previous }.OfType<string[]>().ToArray();
         if (scopes.Length != 0)
             SaveScope(run, target, scopes.Skip(1).Aggregate(scopes[0].AsEnumerable(), (a, b) => a.Intersect(b)));
+        if (!persistValue) return 0;
         return writer.Exec("INSERT OR REPLACE INTO block_values VALUES($0,$1,$2)", run, "input." + target, Catalog.Secrets.Redact(value));
     });
 }

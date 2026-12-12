@@ -6,7 +6,7 @@
     {
       "id": "task",
       "title": "Task",
-      "kind": "Text input",
+      "kind": "Workflow Input",
       "text": "",
       "routes": [
         {
@@ -19,7 +19,7 @@
     {
       "id": "classify",
       "title": "Classify",
-      "kind": "Inference",
+      "kind": "Managed Inference",
       "text": "",
       "routes": [
         {
@@ -32,7 +32,7 @@
       "model": "classifier",
       "value": {
         "kind": "template",
-        "value": "Classify this task as routine or complex: {{task}}"
+        "value": "Classify this task as routine or complex: {{ports.task.done}}"
       },
       "responseSchema": {
         "type": "string",
@@ -57,11 +57,16 @@
           "id": "false",
           "label": "false",
           "to": "small"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "operation-return"
         }
       ],
       "value": {
         "kind": "reference",
-        "source": "classify"
+        "source": "ports.classify.done"
       },
       "right": {
         "kind": "literal",
@@ -78,7 +83,7 @@
         {
           "id": "done",
           "label": "done",
-          "to": "answer"
+          "to": "merge-answer"
         }
       ],
       "op": "set",
@@ -97,7 +102,7 @@
         {
           "id": "done",
           "label": "done",
-          "to": "answer"
+          "to": "merge-answer"
         }
       ],
       "op": "set",
@@ -110,13 +115,13 @@
     {
       "id": "answer",
       "title": "Answer",
-      "kind": "Agent",
+      "kind": "Managed Agent",
       "text": "",
       "routes": [
         {
           "id": "done",
           "label": "done",
-          "to": "$finish"
+          "to": "return-answer-done"
         }
       ],
       "model": "",
@@ -132,15 +137,56 @@
       },
       "value": {
         "kind": "reference",
-        "source": "task"
+        "source": "ports.task.done"
       }
+    },
+    {
+      "id": "return-answer-done",
+      "title": "Return Answer Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.answer.done"
+      }
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "merge-answer",
+      "title": "Merge Answer",
+      "kind": "Merge",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "answer"
+        }
+      ]
     }
   ],
   "data": {
     "version": 2,
-    "result": {
-      "type": "string"
-    },
     "variables": [
       {
         "name": "provider",
@@ -158,5 +204,25 @@
         }
       }
     ]
-  }
+  },
+  "callable": {
+    "description": "Dynamic Model",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ]
+  },
+  "scheduling": "explicit"
 }

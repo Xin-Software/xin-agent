@@ -19,6 +19,7 @@ export function dataEditor({
     "object",
     "array",
     "null",
+    "context",
   ];
   const latest = () =>
     [...new Map((catalog.types || []).map((t) => [t.id, t])).values()].filter(
@@ -50,7 +51,7 @@ export function dataEditor({
               key === "global:" + t.id + "@" + t.revision,
           )?.schema;
     }
-    return s || {};
+    return (Array.isArray(s?.type) ? s.type.includes("context") : s?.type === "context") ? {...catalog.contextStructure, ...s, properties:catalog.contextStructure?.properties, required:["messages"]} : s || {};
   };
   const primary = (s) =>
     Array.isArray(s.type) ? s.type.find((t) => t !== "null") : s.type;
@@ -58,7 +59,7 @@ export function dataEditor({
     if (depth > 12) throw Error("Type nesting limit exceeded.");
     s = resolve(s);
     if (s.enum) return s.enum[0];
-    if (primary(s) === "object")
+    if (["object","context"].includes(primary(s)))
       return Object.fromEntries(
         (s.required || []).map((key) => [
           key,
@@ -234,7 +235,7 @@ export function dataEditor({
       field(panel, name, JSON.stringify(value), (v) => save(JSON.parse(v)), {
         options: s.enum.map((v) => [String(v), JSON.stringify(v)]),
       });
-    } else if (type === "object") {
+    } else if (["object","context"].includes(type)) {
       for (const [key, child] of Object.entries(s.properties || {})) {
         const box = group(panel, key);
         if (!(s.required || []).includes(key)) {
@@ -318,6 +319,8 @@ export function dataEditor({
     refresh,
     after = false,
     any = false,
+    allowAbsent = false,
+    recovery = false,
   ) {
     const type = primary(resolve(s));
     const modes = any
@@ -326,7 +329,9 @@ export function dataEditor({
           "literal",
           "reference",
           ...(type === "string" ? ["template"] : []),
-          ...(type === "object" ? ["object"] : []),
+          ...(["object","context"].includes(type) ? ["object"] : []),
+          ...(type === "array" ? ["array"] : []),
+          ...(allowAbsent ? ["optional"] : []),
           "has",
           "require",
           "safe",
@@ -345,6 +350,8 @@ export function dataEditor({
               ? { kind: v, value: "" }
               : v === "object"
                 ? { kind: v, properties: {} }
+                : v === "array"
+                  ? { kind: v, items: [] }
                 : v === "convert"
                   ? {
                       kind: v,
@@ -360,7 +367,7 @@ export function dataEditor({
       { options: [["Choose a value", ""], ...modes] },
     );
     if (!b) return;
-    if (["has", "require", "safe", "coalesce"].includes(b.kind)) {
+    if (["has", "require", "safe", "coalesce", "optional"].includes(b.kind)) {
       const selected = field(
         panel,
         name + " object",
@@ -376,6 +383,7 @@ export function dataEditor({
       rpc(base, "bindings", {
         design: doc,
         activity: row.id,
+        recovery,
         schema: { type: "object" },
         after: !!after,
         ...(typeof after === "string" ? { outcome: after } : {}),
@@ -383,16 +391,15 @@ export function dataEditor({
         .then((items) => {
           if (!selected.isConnected) return;
           const objects = items.filter(
-            (item) => primary(item.schema) === "object",
+            (item) => ["object","array","context"].includes(primary(item.schema)),
           );
           selected.replaceChildren(
             new Option("Select object", ""),
             ...objects.map((item) => new Option(item.source, item.source)),
           );
           selected.value = b.source || "";
-          const props =
-            objects.find((item) => item.source === b.source)?.schema
-              .properties || {};
+          const selectedSchema=resolve(objects.find(item=>item.source===b.source)?.schema);
+          const props=primary(selectedSchema)==="array" ? Object.fromEntries(Array.from({length:selectedSchema.maxItems ?? 256},(_,i)=>[String(i),selectedSchema.items])) : selectedSchema.properties || {};
           field(
             panel,
             name + " property",
@@ -408,6 +415,7 @@ export function dataEditor({
         .catch((error) => {
           selected.title = error.message;
         });
+      if (b.kind === "optional") panel.append(el("p", "An absent property is omitted. A present null remains null and must be permitted by the contract."));
       if (b.kind === "coalesce")
         binding(
           panel,
@@ -421,6 +429,7 @@ export function dataEditor({
           row,
           refresh,
           after,
+          false, false, recovery,
         );
     } else if (b.kind === "reference") {
       const control = field(
@@ -436,6 +445,7 @@ export function dataEditor({
       rpc(base, "bindings", {
         design: doc,
         activity: row.id,
+        recovery,
         schema: s,
         after: !!after,
         ...(typeof after === "string" ? { outcome: after } : {}),
@@ -461,21 +471,41 @@ export function dataEditor({
         .catch((error) => {
           control.title = error.message;
         });
+    } else if (b.kind === "array") {
+      (b.items || []).forEach((item, index) => {
+        const box = group(panel, "Input " + (index + 1));
+        binding(box, "Item", resolve(s).items, item, value => {
+          b.items[index] = value; save(b);
+        }, row, refresh, after, false, true, recovery);
+        box.append(button("Remove input", () => {
+          b.items.splice(index, 1); save(b); refresh();
+        }));
+        if (index > 0) box.append(button("Move input up", () => {
+          [b.items[index - 1], b.items[index]] = [b.items[index], b.items[index - 1]];
+          save(b); refresh();
+        }));
+      });
+      panel.append(button("Add input", () => {
+        b.items = [...(b.items || []), {kind:"literal", value:initial(resolve(s).items)}];
+        save(b); refresh();
+      }));
+      panel.append(el("p", "Items follow this declared order, independently of execution order. Remove an input to omit it; null is an explicit value."));
     } else if (b.kind === "object") {
-      for (const [key, prop] of Object.entries(resolve(s).properties || {}))
-        binding(
-          group(panel, key),
-          key,
-          prop,
-          b.properties?.[key],
-          (v) => {
-            b.properties = { ...b.properties, [key]: v };
-            save(b);
-          },
-          row,
-          refresh,
-          after,
-        );
+      for (const [key, prop] of Object.entries(resolve(s).properties || {})) {
+        const box = group(panel, key);
+        if (!(resolve(s).required || []).includes(key)) {
+          field(box, "Include " + key, Object.hasOwn(b.properties || {}, key), on => {
+            b.properties ||= {};
+            if (on) b.properties[key] = {kind:"literal", value:initial(prop)};
+            else delete b.properties[key];
+            save(b); refresh();
+          }, {type:"checkbox"});
+          if (!Object.hasOwn(b.properties || {}, key)) continue;
+        }
+        binding(box, key, prop, b.properties?.[key], v => {
+          b.properties = {...b.properties, [key]:v}; save(b);
+        }, row, refresh, after, false, !(resolve(s).required || []).includes(key), recovery);
+      }
     } else if (b.kind === "convert") {
       const choices = [["Parse JSON text", "parse-json"]];
       if (type === "string")
@@ -527,6 +557,7 @@ export function dataEditor({
         refresh,
         after,
         b.to === "json-text",
+        false, recovery,
       );
     } else if (b.kind === "template") {
       const input = field(
@@ -556,6 +587,7 @@ export function dataEditor({
       rpc(base, "bindings", {
         design: doc,
         activity: row.id,
+        recovery,
         schema: { type: "string" },
         after: !!after,
         ...(typeof after === "string" ? { outcome: after } : {}),

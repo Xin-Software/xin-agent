@@ -16,7 +16,11 @@ public sealed record Run(string RunId, string Workflow, string WorkflowVersion, 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool HasTypedResult => TypedResult.ValueKind != JsonValueKind.Undefined;
     public string? Reason { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Outcome { get; init; }
 }
+public sealed record DecisionOption(string Id, string Label);
+
 public sealed record Decision(string InteractionId, string RunId, long Revision, string State, string? Response, string ExpiresAt, string Kind, string Description, string CreatedAt)
 {
     [System.Text.Json.Serialization.JsonIgnore] public string? Question { get; init; }
@@ -26,14 +30,11 @@ public sealed record Decision(string InteractionId, string RunId, long Revision,
     public JsonElement? ResponseSchema { get; init; }
     public string Authority => Kind is "confirm" or "live-agent" ? "operator" : "owner";
     public string? Operation => Kind == "live-agent" ? "service_name:{}" : null;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DecisionOption[]? OptionDescriptors { get; init; }
     public string[] Options => Choices ?? Kind switch { "confirm" or "live-agent" => ["approve", "reject"], "choice" => ["draft", "review"], _ => [] };
 }
-public sealed record JournalEvent(string EventId, string RunId, long Sequence, string OccurredAt, string Type, string? ActivityId, string? OccurrenceId, JsonElement Payload)
-{
-    public int SchemaVersion => 1;
-    public string TraceId { get; init; } = RunId;
-    public string Durability => "durable";
-}
+
 
 public static class Fields
 {

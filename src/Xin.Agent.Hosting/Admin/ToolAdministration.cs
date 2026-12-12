@@ -28,7 +28,7 @@ internal static partial class Administration
         var options = new Dictionary<string, string> { ["tool"] = tool };
         if (workspace != null) options["workspaceId"] = workspace;
         var test = await Post("/v1/workflows/manage/tool-test-session", options);
-        var run = await Post("/v1/runs", new { sessionId = test.GetProperty("sessionId").GetString(), input = new { prompt }, idempotencyKey = Guid.NewGuid().ToString("N") });
+        var run = await Post("/v1/runs", new { sessionId = test.GetProperty("sessionId").GetString(), input = new { value = input.RootElement }, idempotencyKey = Guid.NewGuid().ToString("N") });
         var id = run.GetProperty("runId").GetString();
         Console.WriteLine($"Test execution {id}");
         for (var i = 0; i < 240; i++)

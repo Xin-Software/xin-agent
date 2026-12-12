@@ -1,25 +1,102 @@
 {
   "id": "typed-counter",
-  "title": "Typed counter",
-  "start": "increment",
+  "title": "typed-counter",
+  "start": "entry",
+  "scheduling": "explicit",
   "data": {
     "version": 2,
-    "variables": [{"name":"retryCount","scope":"run","schema":{"type":"integer"},"initialValue":0}],
-    "result": {"type":"integer"}
+    "variables": []
+  },
+  "callable": {
+    "description": "typed-counter",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "integer"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ],
+    "grants": [
+      "workflow/counter-iteration"
+    ]
   },
   "rows": [
     {
-      "id":"increment","title":"Increment retry count","kind":"Set variable","variable":"retryCount","op":"add","text":"",
-      "value":{"kind":"literal","value":1},
-      "routes":[{"id":"done","label":"Done","to":"threshold"}]
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "loop"
+        }
+      ]
     },
     {
-      "id":"threshold","title":"Reached the threshold?","kind":"Condition","op":"atLeast","text":"",
-      "value":{"kind":"reference","source":"vars.retryCount"},
-      "right":{"kind":"literal","value":3},
-      "routes":[
-        {"id":"true","label":"Reached","to":"$finish","return":{"kind":"reference","source":"vars.retryCount"}},
-        {"id":"false","label":"Repeat","to":"increment"}
+      "id": "loop",
+      "title": "Loop",
+      "kind": "Loop",
+      "text": "",
+      "routes": [
+        {
+          "id": "6f568d23381dc2c4290f1abb7669a3a419c7901e4bced61d07feaf2eff9d12ce",
+          "label": "6F568D23381Dc2C4290F1Abb7669A3A419C7901E4Bced61D07Feaf2Eff9D12Ce",
+          "to": "ret"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "operation-return"
+        }
+      ],
+      "tools": [
+        "workflow:counter-iteration@replace-with-published-revision"
+      ],
+      "repeatOutcome": "repeat",
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.loop.6f568d23381dc2c4290f1abb7669a3a419c7901e4bced61d07feaf2eff9d12ce"
+      }
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
       ]
     }
   ]

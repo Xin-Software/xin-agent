@@ -1,0 +1,234 @@
+{
+  "id": "outcome-child",
+  "title": "Independent terminal outcomes",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Choose an independently typed outcome",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "accepted",
+        "label": "Accepted",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "accepted": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "accepted"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "clarify",
+        "label": "Clarification",
+        "schema": {
+          "type": "string"
+        }
+      },
+      {
+        "id": "absent",
+        "label": "Not found",
+        "schema": {
+          "type": "null"
+        }
+      },
+      {
+        "id": "rejected",
+        "label": "Rejected",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "choose"
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "title": "Select outcome",
+      "kind": "Choice",
+      "text": "Choose for {{ports.entry.done}}",
+      "routes": [
+        {
+          "id": "accepted",
+          "label": "Accepted",
+          "to": "return-accepted",
+          "output": {
+            "schema": {
+              "type": "null"
+            },
+            "value": null
+          }
+        },
+        {
+          "id": "clarify",
+          "label": "Clarify",
+          "to": "return-clarify",
+          "output": {
+            "schema": {
+              "type": "null"
+            },
+            "value": null
+          }
+        },
+        {
+          "id": "absent",
+          "label": "Absent",
+          "to": "return-absent",
+          "output": {
+            "schema": {
+              "type": "null"
+            },
+            "value": null
+          }
+        },
+        {
+          "id": "rejected",
+          "label": "Rejected",
+          "to": "return-rejected",
+          "output": {
+            "schema": {
+              "type": "null"
+            },
+            "value": null
+          }
+        },
+        {
+          "id": "operational",
+          "label": "Failure or cancellation",
+          "to": "operation-return"
+        }
+      ]
+    },
+    {
+      "id": "return-accepted",
+      "title": "Return accepted",
+      "kind": "Return",
+      "text": "",
+      "outcome": "accepted",
+      "value": {
+        "kind": "literal",
+        "value": {
+          "accepted": true
+        }
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "return-clarify",
+      "title": "Return clarify",
+      "kind": "Return",
+      "text": "",
+      "outcome": "clarify",
+      "value": {
+        "kind": "literal",
+        "value": "[1,2]"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "return-absent",
+      "title": "Return absent",
+      "kind": "Return",
+      "text": "",
+      "outcome": "absent",
+      "value": {
+        "kind": "literal",
+        "value": null
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "return-rejected",
+      "title": "Return rejected",
+      "kind": "Return",
+      "text": "",
+      "outcome": "rejected",
+      "value": {
+        "kind": "literal",
+        "value": {
+          "code": "declined",
+          "message": "Application rejected the proposal."
+        }
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "operation-return",
+      "title": "Propagate",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+Ready 1.010 s, idle RSS 131620 KiB
+binding discovery ms: median 2.26, range 1.42–14.33
+block start to tool start ms: median 1.04, range 0.90–1.32
+native value checkpoint bytes: median 383.00, range 383.00–383.00
+publication ms: median 24.13, range 21.84–53.02
+tool start to completion ms: median 28.14, range 27.61–30.15
+tool workflow ms: median 64.66, range 59.70–78.45
+validation ms: median 1.80, range 1.08–3.16

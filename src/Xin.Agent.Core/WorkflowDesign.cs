@@ -10,10 +10,15 @@ public interface IWorkflowResourceValidation
     string? Validate(WorkflowRow row);
 }
 
-public sealed record WorkflowRoute(string Id, string Label, string? To, string? Value = null,
+// A literal output belongs to its stable execution outcome, never its display label.
+public sealed record WorkflowPortValue(JsonElement Schema, JsonElement Value);
+
+public sealed record WorkflowRoute(string Id, string Label, string? To,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     string[]? Grants = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? Return = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowPortValue? Output = null);
+
+public sealed record ContextWorkflowAssignment(string Binding, string Outcome, string? Revision = null);
 
 public sealed record WorkflowRow(
     string Id,
@@ -21,7 +26,7 @@ public sealed record WorkflowRow(
     string Kind,
     string Text,
     WorkflowRoute[] Routes,
-    string Model = "session.model",
+    string Model = "default",
     string[]? Tools = null,
     string? Variable = null,
     string? Op = null,
@@ -45,12 +50,32 @@ public sealed record WorkflowRow(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PinnedToolContract? ToolContract = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolRevisions = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? InferenceSettings = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, ValueBinding>? BoundArguments = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, Dictionary<string, ValueBinding>>? ToolArguments = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, Dictionary<string, ValueBinding>>? ToolArguments = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Outcome = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, string>? ToolAssignmentIds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? CancellationSources = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RepeatOutcome = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ValueBinding? RecoveryInput = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ContextWorkflowAssignment? ContextWorkflow = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Instructions = null
 )
 {
+    [JsonIgnore] public bool IsAi => Kind is "Managed Agent" or "Managed Inference" or "Custom Agent" or "Custom Inference" or "Intelligent Dispatch";
+    [JsonIgnore] public bool IsCustomAi => Kind is "Custom Agent" or "Custom Inference";
     public Dictionary<string, ValueBinding>? ArgumentsFor(string binding) =>
-        ToolArguments?.GetValueOrDefault(binding) ?? BoundArguments;
+        ToolArguments?.GetValueOrDefault(binding);
+
+    // Configuration discovery for conservative publication analysis. Runtime selection remains lazy.
+    internal IEnumerable<ValueBinding> Bindings()
+    {
+        if (Value != null) yield return Value;
+        else if (WorkflowDesign.Human(Kind)) yield return new("template", JsonSerializer.SerializeToElement(Text));
+        if (Right != null) yield return Right;
+        if (RecoveryInput != null) yield return RecoveryInput;
+        foreach (var binding in InferenceSettings?.Values ?? Enumerable.Empty<ValueBinding>()) yield return binding;
+        foreach (var arguments in ToolArguments?.Values ?? Enumerable.Empty<Dictionary<string, ValueBinding>>())
+            foreach (var binding in arguments.Values) yield return binding;
+    }
 
     internal string VariableKey() => (VariableScope == "session" ? "vars.session." : "vars.") + Variable;
 }
@@ -59,13 +84,13 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] CallableContract? Callable = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Dictionary<string, JsonElement>? LocalTypes = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WorkflowData? Data = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TypeDependencies = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? TypeDependencies = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Scheduling = null)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
     };
-    private static readonly HashSet<string> LegacyKinds = ["Text input", "Choice", "Confirmation", "Condition", "Set variable", "Parallel", "Agent", "Inference"];
 
     internal static readonly Regex Binding = new(
         @"\{\{([\w-]+)(?:\.([\w.-]+))?\}\}",
@@ -81,6 +106,12 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
 
 
 
+    [JsonIgnore]
+    public bool UsesExplicitScheduling => Scheduling == "explicit";
+
+    [JsonIgnore]
+    public bool HasExplicitBoundary => Rows.Any(r => r.Kind is "Workflow Input" or "Return");
+
     public static bool Human(string kind) => kind is "Text input" or "Choice" or "Confirmation";
 
     public static string[] Ports(WorkflowRow row) =>
@@ -88,8 +119,8 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
         {
             "Condition" => ["true", "false"],
             "Confirmation" => ["approve", "reject"],
-            "Choice" or "Parallel" => row
-                .Routes.Where(r => r.Id != "failed")
+            "Choice" or "Parallel" or "Race" => row
+                .Routes.Where(r => r.Id is not ("failed" or "operational"))
                 .Select(r => r.Id)
                 .ToArray(),
             _ => ["done"],
@@ -97,20 +128,24 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
 
     internal WorkflowDesign PinTypes(Catalog catalog)
     {
-        if (Data == null && LocalTypes == null && Callable?.Input?.Contract == null && Callable?.Output?.Contract == null) return this;
+        if (Data == null && LocalTypes == null && Callable?.Input?.Contract == null) return this;
         var types = catalog.Types;
         var definitions = NamedTypes.Definitions(types, LocalTypes);
         var schemas = (LocalTypes?.Values.AsEnumerable() ?? []).Concat(Data?.Variables?.Where(v => v != null).Select(v => v.Schema) ?? [])
-            .Concat(Rows.Select(r => r.ResponseSchema).Append(Callable?.Input?.Contract).Append(Callable?.Output?.Contract)
-                .Append(Data?.Result).OfType<JsonElement>());
-        var pins = NamedTypes.Dependencies(types, schemas).Concat(TypeDependencies ?? []).Distinct().Order(StringComparer.Ordinal).ToArray();
+            .Concat(Rows.Select(r => r.ResponseSchema).Append(Callable?.Input?.Contract)
+                .OfType<JsonElement>())
+            .Concat(Callable?.Outcomes?.Where(o => o != null).Select(o => o.Schema) ?? [])
+            .Concat(Rows.SelectMany(r => r.Routes ?? []).Where(e => e.Output != null).Select(e => e.Output!.Schema));
+        var pins = NamedTypes.Dependencies(types, schemas.Where(s => s.ValueKind != JsonValueKind.Undefined)).Concat(TypeDependencies ?? []).Distinct().Order(StringComparer.Ordinal).ToArray();
         return this with
         {
             TypeDependencies = pins.Length == 0 ? null : pins,
             Data = Data?.Pin(definitions),
             Rows = Rows.Select(r => r with
             {
+                Routes = r.Routes.Select(e => e with { Output = e.Output is { } port ? port with { Schema = ValueSchema.Compile(port.Schema, definitions).Document } : null }).ToArray(),
                 ResponseSchema = r.ResponseSchema is { } schema ? ValueSchema.Compile(schema, definitions).Document : null,
+                ContextWorkflow = r.ContextWorkflow is { } manager ? manager with { Revision = manager.Revision ?? catalog.ToolRevision(manager.Binding) } : null,
                 ToolContract = Data == null ? null : r.ToolContract ?? catalog.PinTool(r),
                 ToolRevisions = Data == null || r.Tools is not { Length: > 0 } ? null :
                     r.ToolRevisions ?? r.Tools.Distinct().ToDictionary(key => key, key => catalog.ToolRevision(key) ?? throw new InvalidDataException("Unknown tool revision."))
@@ -119,7 +154,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             Callable = Callable == null ? null : Callable with
             {
                 Input = Callable.Input?.Pin(definitions) ?? throw new InvalidDataException("Missing callable input."),
-                Output = Callable.Output?.Pin(definitions) ?? throw new InvalidDataException("Missing callable output.")
+                Outcomes = Callable.Outcomes == null ? null : WorkflowOutcome.Pin(Callable.Outcomes, definitions)
             }
         };
     }
@@ -131,23 +166,41 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             !Identifier(Id)
             || Title is not { Length: > 0 and <= 256 }
             || Rows is not { Length: > 0 and <= 64 }
+            || Rows.Any(r => r == null || r.Routes == null || r.Routes.Any(e => e == null))
         )
             return ["Give the workflow an ID, title and 1–64 blocks."];
+        if (Data?.Version != 2 || Scheduling != "explicit" || Callable?.Input.Type != "schema" || Callable.Outcomes == null)
+            return ["Workflows require typed data version 2, explicit scheduling, a schema input and named terminal outcomes. Recreate obsolete development definitions."];
         WorkflowDesign pinned;
         try
         {
             pinned = PinTypes(catalog);
-            if (Data == null && Rows.Any(r => r.Value != null || r.Right != null || r.ToolContract != null || r.ResponseSchema != null || r.Routes?.Any(e => e.Return != null) == true))
-                errors.Add("Typed bindings require workflow data version 2.");
-            if (pinned.Data != null && pinned.Callable != null && (pinned.Callable.Output.Contract == null || pinned.Callable.Output.Type != "schema" ||
-                !ValueSchema.Compile(pinned.Data.Result).AssignableTo(ValueSchema.Compile(pinned.Callable.Output.Contract!.Value))))
-                errors.Add("Typed callable output must accept the workflow result contract.");
             if (pinned.Data != null && pinned.Callable?.Input.Type == "schema" && pinned.Rows.Any(r => r.Id == Start && Human(r.Kind)))
                 errors.Add("A typed callable must start with a data activity. Place human questions after its entry.");
             if (pinned.Callable is { } contract)
-                catalog.ValidateCallable(new(Id, Id, "draft", contract.Description, contract.Input, contract.Output, contract.Grants));
+                catalog.ValidateCallable(new(Id, Id, "draft", contract.Description, contract.Input, contract.Grants, contract.Outcomes));
         }
         catch (InvalidDataException e) { return [e.Message]; }
+        if (Callable?.Outcomes != null && !HasExplicitBoundary) errors.Add("Named terminal outcomes require Workflow Input and Return activities.");
+        if (HasExplicitBoundary)
+        {
+            if (Data == null || Callable?.Input.Type != "schema" || Callable.Outcomes == null)
+                errors.Add("Workflow Input and Return require declared typed input and output contracts.");
+            if (Rows.Count(r => r.Kind == "Workflow Input") != 1 || Rows.FirstOrDefault(r => r.Id == Start)?.Kind != "Workflow Input")
+                errors.Add("An explicit workflow must have exactly one Workflow Input at its entry.");
+            if (!Rows.Any(r => r.Kind == "Return")) errors.Add("Implement the declared output contract with a Return activity.");
+            foreach (var r in Rows)
+            {
+                if (r.Routes.Any(e => e.To == Start)) errors.Add($"{r.Id} · Workflow Input cannot be reactivated. Loop over an internal region instead.");
+                if (r.Kind == "Return" && (r.Routes.Length != 1 || r.Routes[0].Id != "done" || r.Routes[0].To != "$finish"))
+                    errors.Add($"{r.Id} · Return completes the declared outcome directly and cannot continue execution.");
+                if (r.Kind != "Return" && r.Routes.Any(e => e.To == "$finish"))
+                    errors.Add($"{r.Id} · Connect terminal execution paths to a Return activity.");
+            }
+        }
+        if (Scheduling != null && !UsesExplicitScheduling) errors.Add("Unsupported scheduling contract.");
+        if (UsesExplicitScheduling && (Data == null || !HasExplicitBoundary)) errors.Add("Explicit scheduling requires typed Workflow Input and Return boundaries.");
+        if (!UsesExplicitScheduling && Rows.Any(r => r.Kind is "Merge" or "Join")) errors.Add("Merge and Join require explicit scheduling.");
         var ids = Rows.Select(r => r.Id).ToHashSet();
         if (ids.Count != Rows.Length || !ids.Contains(Start))
             errors.Add("Choose one entry and use unique block IDs.");
@@ -157,7 +210,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             if (
                 !Identifier(row.Id)
                 || Data != null && row.Id == "failure" && Rows.Any(r => r.Routes?.Any(e => e.Id == "failed") == true)
-                || row.Id is "input" or "vars" or "root"
+                || row.Id is "input" or "vars" or "root" or "ports" or "error"
                 || !catalog.Activities.ContainsKey(row.Kind)
                 || string.IsNullOrWhiteSpace(row.Title)
                 || row.Text == null
@@ -195,21 +248,36 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 }
                 else if (
                     !dynamicModel && !catalog.Models.Any(m =>
-                        (row.Model == "session.model" || m.Id == row.Model) && ModelAllowed(m, Id)
+                        m.Id == row.Model && ModelAllowed(m, Id)
                     )
                 )
                     Error(catalog.Models.Count == 0 ? "Select a provider connection and enter a model identifier." : "Model profile unavailable.");
             }
-            if (row.StreamResponse && (row.Provider == null && row.InferenceSettings?.ContainsKey("provider") != true || row.Kind is not ("Agent" or "Inference")))
+            if (row.StreamResponse && (row.Provider == null && row.InferenceSettings?.ContainsKey("provider") != true || !row.IsAi))
                 Error("Live responses require a named provider on an Agent or Inference activity.");
-            if (row.Kind == "Call workflow" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
+            if (row.Kind is "Call workflow" or "Loop" && (row.Tools?.Length != 1 || !catalog.TryCallable(row.Tools[0], out _)))
                 Error("Select exactly one callable workflow.");
             if (Data == null && row.Kind == "Call workflow" && row.Tools is [var binding] && catalog.TryCallable(binding, out var callable) && !Binding.IsMatch(row.Text))
             {
                 try { callable.Input.Validate(row.Text); }
                 catch (Exception e) when (e is InvalidDataException or JsonException) { Error("Literal input does not match the callable contract."); }
             }
-            if (row.Kind == "Inference" && row.Tools?.Any(t => !catalog.TryCallable(t, out _)) == true)
+            if (row.Kind == "Intelligent Dispatch" && row.Tools is not { Length: > 0 }) Error("Assign at least one callable workflow.");
+            if (row.Kind == "Managed Inference" && row.Tools is { Length: > 0 }) Error("Managed Inference does not invoke tools.");
+            if (row.History && row.Kind != "Managed Agent") Error("Managed conversation history belongs to Managed Agent only.");
+            if (row.IsCustomAi && (row.InferenceSettings?.ContainsKey("skills") == true || row.History || row.Skills is { Length: > 0 } || row.Instructions != null || row.StreamResponse))
+                Error("Custom activities use only their explicit Context; managed history, skills, instructions and text streaming are unavailable.");
+            if (row.Instructions != null && (row.Kind is not ("Managed Inference" or "Managed Agent" or "Intelligent Dispatch") || row.Instructions.Length > 8192))
+                Error("Instructions require a managed activity or Intelligent Dispatch and must fit the text bound.");
+            if (pinned.Rows.Single(r => r.Id == row.Id).ContextWorkflow is { } management)
+            {
+                if (!row.IsCustomAi || !catalog.TryCallable(management.Binding, out var manager) || manager.Input.Contract is not { } managerInput ||
+                    !ValueSchema.Compile(ContextContract.Schema).AssignableTo(ValueSchema.Compile(managerInput)) ||
+                    manager.Outcomes?.SingleOrDefault(o => o.Id == management.Outcome) is not { } terminal ||
+                    !ValueSchema.Compile(terminal.Schema).AssignableTo(ValueSchema.Compile(ContextContract.Schema)) || management.Revision != catalog.ToolRevision(management.Binding))
+                    Error("Select a pinned Context-to-Context callable and an explicit Context output outcome.");
+            }
+            if (row.Kind == "Intelligent Dispatch" && row.Tools?.Any(t => !catalog.TryCallable(t, out _)) == true)
                 Error("Inference tools must be callable workflows.");
             foreach (var tool in row.Tools ?? [])
                 if (!catalog.Activities[row.Kind].Fields.Contains("tools") || !catalog.HasTool(tool))
@@ -221,6 +289,27 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 Error("Choose a variable and set or add.");
             if (row.VariableScope != null && (row.Kind != "Set variable" || row.VariableScope is not ("run" or "session")))
                 Error("Choose Run or Session scope for a variable assignment.");
+            if ((row.CancellationSources != null || row.Kind is "Cancel" or "Race" or "Wait for settlement") && !UsesExplicitScheduling)
+                Error("Cancellation and settlement require explicit scheduling.");
+            if (row.CancellationSources is { } subscriptions && (subscriptions.Length > 16 || subscriptions.Distinct().Count() != subscriptions.Length ||
+                subscriptions.Any(source => source == row.Id || !Rows.Any(r => r.Id == source && r.Kind is "Cancel" or "Race")) ||
+                row.Kind is "Workflow Input" or "Return" or "Join" or "Merge" or "Parallel" or "Wait for settlement"))
+                Error("Select distinct cancellation sources on cancellable activities, not execution boundaries or synchronisation nodes.");
+            if (row.RepeatOutcome != null && row.Kind != "Loop") Error("Only Loop selects a repeat outcome.");
+            if (row.Kind == "Loop")
+            {
+                if (!UsesExplicitScheduling) Error("Loop requires explicit scheduling.");
+                if (row.Tools is [var bodyBinding] && catalog.TryCallable(bodyBinding, out var body))
+                {
+                    var repeat = body.Outcomes?.SingleOrDefault(o => o.Id == row.RepeatOutcome);
+                    if (repeat == null || body.Outcomes!.Length < 2 || !ValueSchema.Compile(repeat.Schema).AssignableTo(ValueSchema.Compile(JsonSerializer.SerializeToElement(body.Input.Schema()))))
+                        Error("Select a repeat outcome compatible with the body input and at least one terminal outcome.");
+                }
+            }
+            if (row.Outcome != null && row.Kind != "Return") Error("Only Return selects a workflow terminal outcome.");
+            if (Data == null && row.ToolAssignmentIds != null) Error("Callable outcome ports require typed workflow data.");
+            if (Data == null && row.Kind is "Construct Object" or "Construct Array" or "Convert" or "Fallback" or "Format text")
+                Error("This activity requires typed workflow data.");
             if (row.Kind == "Coalesce")
             {
                 var inputs = Binding.Matches(row.Text);
@@ -240,7 +329,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 && row.Routes.Select(r => r.Label).Distinct().Count() != row.Routes.Length
             )
                 Error("Choice labels must be unique.");
-            if (Data == null && (row.InferenceSettings != null || row.BoundArguments != null || row.ToolArguments != null)) Error("Inference bindings require typed workflow data.");
+            if (row.Routes.Any(e => e.Output != null) && (Data == null || row.Kind != "Choice")) Error("Literal output ports require a typed Choice activity.");
             if (Data == null && row.Kind == "Condition" && row.Id == Start)
                 Error("Condition requires an upstream value.");
             var extension = catalog.Activities.GetValueOrDefault(row.Kind);
@@ -257,7 +346,14 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                 }
             }
             else if (row.Configuration != null) Error("Unexpected activity configuration.");
-            var ports = extension is { DynamicExits: false } ? extension.Exits : Ports(row);
+            string[] ports;
+            try
+            {
+                ports = Data != null && new TypedWorkflow(pinned, catalog).ProjectsCallableOutcomes(row)
+                ? new TypedWorkflow(pinned, catalog).DeclaredOutcomes(row).Select(o => o.Id).ToArray()
+                : extension is { DynamicExits: false } ? extension.Exits : Ports(row);
+            }
+            catch (InvalidDataException e) { Error(e.Message); continue; }
             if (
                 ports.Length == 0
                 || row.Routes.Length > 32
@@ -270,16 +366,17 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     route.Grants is { Length: > 128 } || route.Grants?.Any(g => string.IsNullOrEmpty(g) || g.Length > 192 || !g.Contains('/')) == true
                     || !Identifier(route.Id)
                     || string.IsNullOrWhiteSpace(route.Label)
-                    || (!ports.Contains(route.Id) && route.Id != "failed")
+                    || (!ports.Contains(route.Id) && route.Id is not ("failed" or "operational"))
                     || (route.To != "$finish" && (route.To == null || !ids.Contains(route.To)))
                 )
                     Error($"Connect exit {route.Label}.");
             foreach (
-                var template in row.Routes.Select(r => r.Value).Append(row.Text).Append(row.Operand).Append(row.Provider).Append(row.Model).Append(row.ReasoningEffort)
+                var template in new[] { row.Text, row.Operand, row.Provider, row.Model, row.ReasoningEffort }
             )
                 foreach (Match match in Binding.Matches(template ?? ""))
                     if (
                         match.Groups[1].Value is not ("input" or "vars")
+                        && !(Data != null && match.Groups[1].Value == "ports")
                         && !ids.Contains(match.Groups[1].Value)
                     )
                         Error($"Unknown input {match.Value}.");
@@ -306,7 +403,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
         m.Workflows.Contains(id)
         || (m.Id is "default" or "review" && m.Workflows.Contains("agent"));
 
-    internal string Native(Catalog catalog, bool historicalLiteralTypes = false)
+    internal string Native(Catalog catalog)
     {
         var pinned = PinTypes(catalog);
         var activities = pinned.Rows.Select(row =>
@@ -327,8 +424,11 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     expression = new { type = "Literal", value = JsonSerializer.Serialize(projected, Json) }
                 }
             }, Json)!.AsObject();
+            if (row.Kind == "Loop") node["iterations"] = LoopNative(row);
+            if (UsesExplicitScheduling && (row.CancellationSources is { Length: > 0 } || row.IsCustomAi)) node["operation"] = OperationNative(row);
+            if (UsesExplicitScheduling) node["customProperties"] = new JsonObject { ["mergeMode"] = row.Kind == "Join" ? "Merge" : "Cascade" };
             foreach (var field in descriptor?.Configuration ?? [])
-                node[field.Name] = Literal(historicalLiteralTypes ? "Int32" : field.Type, row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default);
+                node[field.Name] = Literal(field.Type, row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default);
             return node;
         });
         var connections = Rows.SelectMany(row =>
@@ -360,6 +460,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
         if (Callable == null && LocalTypes == null && Data == null) return body;
         var native = JsonNode.Parse(body)!.AsObject();
         var custom = new JsonObject();
+        if (Scheduling != null) custom["xinScheduling"] = Scheduling;
         if (Callable != null) custom["xinCallable"] = JsonSerializer.SerializeToNode(pinned.Callable, Json);
         if (LocalTypes != null) custom["xinLocalTypes"] = JsonSerializer.SerializeToNode(pinned.LocalTypes, Json);
         if (Data != null) custom["xinData"] = JsonSerializer.SerializeToNode(pinned.Data, Json);
@@ -368,10 +469,22 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
         return native.ToJsonString(Json);
     }
 
+    private static JsonNode OperationNative(WorkflowRow row) => JsonSerializer.SerializeToNode(new
+    { id = row.Id + "__operation", type = "Xin.AsyncOperationBlock", version = 1, runAsynchronously = true })!;
+
+    private static JsonNode LoopNative(WorkflowRow row) => JsonSerializer.SerializeToNode(new
+    {
+        id = row.Id + "__while",
+        type = "Elsa.While",
+        version = 1,
+        condition = new { typeName = "Boolean", expression = new { type = "XinLoopContinue" } },
+        body = new { id = row.Id + "__iteration", type = "Xin.LoopIterationBlock", version = 1 }
+    })!;
+
     internal static CallableContract? ReadContract(JsonElement def)
     {
         if (!def.TryGetProperty("customProperties", out var properties)) return null;
-        Fields.Object(properties, "xinCallable", "xinLocalTypes", "xinData", "xinTypeDependencies");
+        Fields.Object(properties, "xinCallable", "xinLocalTypes", "xinData", "xinTypeDependencies", "xinScheduling");
         if (!properties.TryGetProperty("xinCallable", out _)) return null;
         return properties.GetProperty("xinCallable").Deserialize<CallableContract>(Json) ?? throw new InvalidDataException("invalid_callable");
     }
@@ -412,7 +525,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             {
                 var type = activity.GetProperty("type").GetString()!;
                 var descriptor = catalog.ActivityTypes.GetValueOrDefault(type);
-                Fields.Object(activity, ["id", "type", "version", "settings", .. (descriptor?.Configuration ?? []).Select(f => f.Name)]);
+                Fields.Object(activity, ["id", "type", "version", "settings", "customProperties", "operation", .. (descriptor?.Kind == "Loop" ? new[] { "iterations" } : []), .. (descriptor?.Configuration ?? []).Select(f => f.Name)]);
                 var settings = activity.GetProperty("settings");
                 Fields.Object(settings, "typeName", "expression");
                 Fields.Object(settings.GetProperty("expression"), "type", "value");
@@ -421,7 +534,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     || settings.GetProperty("typeName").GetString() != "String"
                 )
                     throw new InvalidDataException("Unsupported block settings.");
-                if (type != "Xin.WorkflowBlock" && descriptor == null)
+                if (descriptor == null)
                     throw new InvalidDataException("Unsupported graph activity.");
                 var expr = activity.GetProperty("settings").GetProperty("expression");
                 if (expr.GetProperty("type").GetString() != "Literal")
@@ -430,14 +543,18 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
                     expr.GetProperty("value").GetString()!,
                     Json
                 )!;
-                if (type == "Xin.WorkflowBlock" ? !LegacyKinds.Contains(row.Kind) : descriptor?.Kind != row.Kind)
+                if (activity.TryGetProperty("operation", out var operation) &&
+                    (row.CancellationSources is not { Length: > 0 } && !row.IsCustomAi || !JsonNode.DeepEquals(JsonNode.Parse(operation.GetRawText()), OperationNative(row))))
+                    throw new InvalidDataException("Native operation differs from the pinned contract.");
+                if (row.Kind == "Loop" && (!activity.TryGetProperty("iterations", out var iterations) || !JsonNode.DeepEquals(JsonNode.Parse(iterations.GetRawText()), LoopNative(row))))
+                    throw new InvalidDataException("Native Loop semantics differ from the pinned contract.");
+                if (descriptor.Kind != row.Kind)
                     throw new InvalidDataException("Activity type mismatch.");
                 foreach (var field in descriptor?.Configuration ?? [])
                 {
                     var value = row.Configuration?.GetValueOrDefault(field.Name, field.Default) ?? field.Default;
                     var stored = JsonNode.Parse(activity.GetProperty(field.Name).GetRawText());
-                    // First-generation module publications tagged every typed literal as Int32.
-                    if (!JsonNode.DeepEquals(stored, Literal(field.Type, value)) && !JsonNode.DeepEquals(stored, Literal("Int32", value)))
+                    if (!JsonNode.DeepEquals(stored, Literal(field.Type, value)))
                         throw new InvalidDataException("Activity configuration mismatch.");
                 }
                 if (row.Id != activity.GetProperty("id").GetString())
@@ -485,8 +602,22 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             rows, ReadContract(def), def.TryGetProperty("customProperties", out var custom) && custom.TryGetProperty("xinLocalTypes", out var types)
                 ? types.Deserialize<Dictionary<string, JsonElement>>(Json) : null,
             custom.ValueKind == JsonValueKind.Object && custom.TryGetProperty("xinData", out var data) ? data.Deserialize<WorkflowData>(Json) : null,
-            custom.ValueKind == JsonValueKind.Object && custom.TryGetProperty("xinTypeDependencies", out var deps) ? deps.Deserialize<string[]>() : null
+            custom.ValueKind == JsonValueKind.Object && custom.TryGetProperty("xinTypeDependencies", out var deps) ? deps.Deserialize<string[]>() : null,
+            custom.ValueKind == JsonValueKind.Object && custom.TryGetProperty("xinScheduling", out var scheduling) ? scheduling.GetString() : null
         );
+        foreach (var activity in root.GetProperty("activities").EnumerateArray())
+        {
+            var row = rows.Single(r => r.Id == activity.GetProperty("id").GetString());
+            var hasMetadata = activity.TryGetProperty("customProperties", out var metadata);
+            if (graph.UsesExplicitScheduling)
+            {
+                if (!hasMetadata) throw new InvalidDataException("Missing pinned merge semantics.");
+                Fields.Object(metadata, "mergeMode");
+                if (Fields.Text(metadata, "mergeMode", 16) != (row.Kind == "Join" ? "Merge" : "Cascade"))
+                    throw new InvalidDataException("Activity merge semantics differ from the scheduling contract.");
+            }
+            else if (hasMetadata) throw new InvalidDataException("Unexpected activity scheduling metadata.");
+        }
         // Only drafts may depend on a mutable catalogue alias. Imported native definitions
         // already have a content hash, so all their schemas must be self-contained.
         foreach (var schema in graph.LocalTypes?.Values ?? Enumerable.Empty<JsonElement>()) ValueSchema.Compile(schema);
@@ -496,6 +627,7 @@ public sealed record WorkflowDesign(string Id, string Title, string Start, Workf
             foreach (var row in rows)
             {
                 if (row.ResponseSchema is { } response) ValueSchema.Compile(response);
+                if (row.ContextWorkflow is { Revision: null }) throw new InvalidDataException("Missing Context workflow revision.");
                 if (row.Tools is { Length: > 0 } && row.ToolRevisions == null) throw new InvalidDataException("Missing tool revisions.");
                 if (catalog.SelectedTool(row) != null && row.ToolContract == null)
                     throw new InvalidDataException("Typed tool invocation needs a pinned contract.");

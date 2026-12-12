@@ -12,8 +12,8 @@ public sealed partial class RunStore
             throw new ApiError(422, "invalid_metric");
         if (Convert.ToInt64(writer.Scalar("SELECT count(*) FROM metrics WHERE run=$0", run)) >= 32)
             throw new ApiError(429, "metric_limit");
-        journal.Append(run, "metric.recorded", new { name, value });
-        var seq = Convert.ToInt64(writer.Scalar("SELECT MAX(seq) FROM journal WHERE run=$0", run));
+        writer.Changed(run);
+        var seq = Convert.ToInt64(writer.Scalar("SELECT COALESCE(MAX(seq),0)+1 FROM metrics WHERE run=$0", run));
         writer.Exec("INSERT INTO metrics VALUES($0,$1,$2,$3)", run, name, value, seq);
         return new Metric(name, value, seq);
     });
@@ -36,15 +36,15 @@ public sealed partial class RunStore
             var snapshot = Snapshot(run);
             object records = section switch
             {
-                "trace" => Events(owner, run, Math.Max(0, snapshot.AsOfSequence - 16), false),
-                "tools" => Events(owner, run, 0, false, "tool.completed"),
+                "trace" => Occurrences(owner, run, limit: 16),
+                "tools" => ToolInvocations(owner, run),
                 "metrics" => Metrics(owner, run),
                 "usage" => snapshot.Usage,
                 "budget" => snapshot.RemainingCalls,
                 "history" => History(owner, Get(owner, run).Workflow, 8),
                 _ => throw new ApiError(422, "unknown_evidence_section")
             };
-            return new { snapshot.AsOfSequence, snapshot.Incomplete, section, records };
+            return new { snapshot.RecordRevision, snapshot.Incomplete, section, records };
         }
     }
 }

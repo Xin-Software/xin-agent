@@ -1,8 +1,21 @@
 {
   "id": "optional-summary",
   "title": "Optional Summary",
-  "start": "summary",
+  "start": "entry",
   "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "summary"
+        }
+      ]
+    },
     {
       "id": "summary",
       "title": "Summary",
@@ -12,7 +25,7 @@
         {
           "id": "done",
           "label": "done",
-          "to": "$finish"
+          "to": "return-summary-done"
         }
       ],
       "op": "set",
@@ -26,13 +39,28 @@
           "value": "No summary available"
         }
       }
+    },
+    {
+      "id": "return-summary-done",
+      "title": "Return Summary Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.summary.done"
+      }
     }
   ],
   "data": {
     "version": 2,
-    "result": {
-      "type": "string"
-    },
     "variables": [
       {
         "name": "summary",
@@ -64,11 +92,15 @@
         "additionalProperties": false
       }
     },
-    "output": {
-      "type": "schema",
-      "contract": {
-        "type": "string"
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
       }
-    }
-  }
+    ]
+  },
+  "scheduling": "explicit"
 }

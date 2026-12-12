@@ -174,7 +174,7 @@ internal static partial class Administration
                 command.CommandText = """
                     SELECT (SELECT count(*) FROM workflow_files),
                            (SELECT count(*) FROM runs WHERE state IN ('queued','running','resuming','suspended','cancelling')),
-                           (SELECT count(*) FROM interactions WHERE state='pending') + (SELECT count(*) FROM block_questions WHERE state='pending')
+                           (SELECT count(*) FROM block_questions WHERE state='pending')
                     """;
                 using var row = command.ExecuteReader();
                 if (row.Read())

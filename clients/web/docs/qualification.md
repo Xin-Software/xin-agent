@@ -1,5 +1,7 @@
 # Independent web client engineering report
 
+Historical report for the December 9 client. Journal/replay and compatibility descriptions below are superseded by [execution records](../../../docs/execution-records-implementation.md). Current clients require execution-records and reconcile authoritative snapshots.
+
 Qualified on 9 December 2026 on Fedora Linux x64, kernel 7.3.6, Intel Core i5-8400. The starting repository revision was `2ebf77e`. The local packaging exercise used version `0.3.1` for the candidate and a synthetic later version for update testing. These versions were not published by this exercise.
 
 ## Implementation

@@ -73,9 +73,7 @@ public static class HostApplication
         else if (File.Exists(Path.Combine(directory, "xin.db")))
             throw new InvalidDataException("Application ledger without its Elsa database. Restore the pair or use a fresh XIN_STATE directory.");
         var connection = new SqliteConnectionStringBuilder { DataSource = database }.ToString();
-        foreach (var gate in new[] { "choice", "text", "structured" }) catalog.Register(gate, $"xin-{gate}-v1");
-        InvokePinned.Register(catalog);
-        catalog.RegisterLegacyCall("echo", "xin-echo-v1", []);
+        foreach (var gate in new[] { "choice", "text", "structured" }) catalog.Register(gate, $"xin-{gate}-v2");
         builder.Services.AddSingleton<IWorkflowInvocations>(sp => sp.GetRequiredService<RunStore>());
         foreach (var module in modules) module.Configure(builder.Services, catalog, directory, config);
         var eventSecret = config["XIN_EVENT_SECRET"];
@@ -99,16 +97,16 @@ public static class HostApplication
                 hashes.Add(hash);
                 if (name == "XIN_EVENT_TOKEN") tokenHash = hash;
             }
-            builder.Services.AddSingleton(sp => new ResumeInput("wait-event", sp.GetRequiredService<RunStore>().EventValue));
+            builder.Services.AddSingleton(sp => new ResumeInput("wait-event", sp.GetRequiredService<RunStore>().EventValue, "Wait for event", sp.GetRequiredService<RunStore>().HasEventReceipt));
             ingress = new EventIngress(source, new[] { eventSecret, previous }.OfType<string>().ToArray(), tokenHash);
-            catalog.Register("wait-event", "xin-wait-event-v1");
+            catalog.Register("wait-event", "xin-wait-event-v2");
         }
         var skills = new Skills(config["XIN_SKILLS"]);
         builder.Services.AddSingleton(skills);
         catalog.RegisterResources(skills);
         builder.Services.AddSingleton(new Profiles(config["XIN_PROFILES"], skills, catalog));
         if (ingress != null) catalog.AddResource(new Resource("event-subscription", source, 1, "v1", "Signed external event source"));
-        if (skills.Metadata.Any()) catalog.Register("skill", "xin-skill-v1");
+        if (skills.Metadata.Any()) catalog.Register("skill", "xin-skill-v2");
         var limits = config["XIN_LIMITS"] != null ? ExecutionLimits.Load(config["XIN_LIMITS"]) : ExecutionLimits.Validate(config.GetSection("Limits").Get<ExecutionLimits>() ?? new());
         var policyDigest = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(limits)));
         catalog.AddResource(new Resource("execution-policy", "default", 1, policyDigest, "Run-level resource limits"));
@@ -140,10 +138,15 @@ public static class HostApplication
         telemetry.WithTracing(t => { t.AddSource(Observability.Name); if (export) t.AddOtlpExporter(o => o.Endpoint = new Uri(config["OTEL_EXPORTER_OTLP_ENDPOINT"]!)); });
         telemetry.WithMetrics(m => { m.AddMeter(Observability.Name); if (export) m.AddOtlpExporter(o => o.Endpoint = new Uri(config["OTEL_EXPORTER_OTLP_ENDPOINT"]!)); });
         builder.Services.AddSingleton<Elsa.Workflows.IActivityExecutionPipelineContributor, ActivityEvidence>();
+        builder.Services.AddSingleton<Elsa.Workflows.IActivityExecutionPipelineContributor, FlowchartExecution>();
         var elsa = builder.Services.CreateModule();
         elsa.Configure<Elsa.Common.Features.MediatorFeature>();
         elsa.Configure<Elsa.Workflows.Features.FlowchartFeature>();
-        elsa.Configure<Elsa.Workflows.Runtime.Features.DefaultWorkflowRuntimeFeature>();
+        // Native instance locks serialize dispatcher and background-bookmark resumes before
+        // either loads state. The local client alone permits competing checkpoint writes.
+        elsa.Configure<CompletionWorkerFeature>();
+        builder.Services.Configure<Elsa.Common.DistributedHosting.DistributedLockingOptions>(options =>
+            options.AllowLocalLockProviderInDistributedRuntime = true); // Xin remains a single-host SQLite server.
         elsa.UseWorkflows(w => w.WithDefaultWorkflowExecutionPipeline().WithDefaultActivityExecutionPipeline());
         elsa.AddActivity<Elsa.Workflows.Activities.Workflow>();
         elsa.AddActivity<Elsa.Workflows.Activities.Sequence>();
@@ -151,31 +154,43 @@ public static class HostApplication
         elsa.AddActivity<Elsa.Workflows.Activities.If>();
         elsa.AddActivity<Elsa.Workflows.Activities.Flowchart.Activities.Flowchart>();
         elsa.AddActivity<Elsa.Workflows.Runtime.Activities.Event>();
-        elsa.AddActivity<Echo>();
         elsa.AddActivity<WorkflowBlock>();
+        elsa.AddActivity<AsyncOperationBlock>();
+        builder.Services.AddSingleton<OperationTokens>();
+        builder.Services.AddNotificationHandler<OperationResumed>();
         elsa.AddWorkflowActivities();
-        elsa.AddActivity<Inspect>();
-        elsa.AddActivity<InvokePinned>();
-        elsa.AddActivity<BudgetAvailable>();
-        elsa.AddActivity<ReadEvidence>();
+        elsa.AddNativeMemoryTypes();
+        if (ingress != null) elsa.AddWorkflowActivity<WaitForEvent>(new("Wait for event", [], ["done"], [], ["result"],
+            InputSchema: JsonSerializer.SerializeToElement(new { type = "null" }), OutputSchema: JsonSerializer.SerializeToElement(new { type = "string" })));
         foreach (var module in modules) module.RegisterActivities(elsa);
-        elsa.AddActivity<ReadSkill>();
+        elsa.AddAuthorableActivity<ReadSkill>();
         elsa.UseDapper(store =>
         {
             store.DbConnectionProvider = _ => new SqliteDbConnectionProvider(connection);
             store.UseMigrations(runner => runner.AddSQLite().WithGlobalConnectionString(connection)
                 .ScanIn(typeof(Elsa.Persistence.Dapper.Migrations.Management.Initial).Assembly, typeof(WorkflowParentIndex).Assembly).For.Migrations());
         });
-        elsa.UseWorkflowManagement(management => management.UseDapper());
+        elsa.UseWorkflowManagement(management =>
+        {
+            management.UseDapper();
+            // Xin owns public execution records. Optional native payloads stay excluded;
+            // operationResult is a mandatory context receipt, independent of log output capture.
+            management.SetDefaultLogPersistenceMode(Elsa.Workflows.LogPersistence.LogPersistenceMode.Exclude);
+        });
         elsa.UseWorkflowRuntime(runtime => runtime.UseDapper());
         elsa.Apply();
+        if (!bool.Parse(config["XIN_ENGINE_DIAGNOSTICS"] ?? "false"))
+        {
+            builder.Services.AddScoped<Elsa.Workflows.Runtime.ILogRecordSink<Elsa.Workflows.Runtime.Entities.ActivityExecutionRecord>, DisabledEngineDiagnostics>();
+            builder.Services.AddScoped<Elsa.Workflows.Runtime.ILogRecordSink<Elsa.Workflows.Runtime.Entities.WorkflowExecutionLogRecord>, DisabledEngineDiagnostics>();
+        }
         var databaseMiB = int.Parse(config["XIN_DATABASE_MIB"] ?? "512");
         builder.Services.AddSingleton<ActiveRunRegistry>();
-        builder.Services.AddSingleton(sp => new RunStore(Path.Combine(directory, "xin.db"), limits, databaseMiB, catalog, sp.GetRequiredService<ActiveRunRegistry>()));
+        builder.Services.AddSingleton(sp => new RunStore(Path.Combine(directory, "xin.db"), limits, databaseMiB, catalog, sp.GetRequiredService<ActiveRunRegistry>(), bool.Parse(config["XIN_CAPTURE_EVIDENCE"] ?? "true")));
         builder.Services.AddSingleton<IRunAdmission>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<ISessionStore>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IResourceAccounting>(sp => sp.GetRequiredService<RunStore>().Accounting);
-        builder.Services.AddSingleton<IExecutionJournal>(sp => sp.GetRequiredService<RunStore>());
+        builder.Services.AddSingleton<IExecutionRecords>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IWorkflowDefinitions>(sp => sp.GetRequiredService<RunStore>().Definitions);
         builder.Services.AddSingleton<IHumanInteractions>(sp => sp.GetRequiredService<RunStore>());
         builder.Services.AddSingleton<IRunDispatch>(sp => sp.GetRequiredService<RunStore>());
@@ -205,11 +220,6 @@ public static class HostApplication
                     if (!ctx.RequestServices.GetRequiredService<Execution>().Ready) throw new ApiError(503, "starting");
                 }
                 await next();
-            }
-            catch (ReplayGap gap) when (!ctx.Response.HasStarted)
-            {
-                ctx.Response.StatusCode = 409;
-                await ctx.Response.WriteAsJsonAsync(new { error = gap.Message, gap.EarliestSequence });
             }
             catch (ApiError error) when (!ctx.Response.HasStarted)
             {
@@ -274,7 +284,7 @@ public static class HostApplication
             Fields.Object(body.RootElement, "note");
             return db.Annotate(Protocol.Owner(ctx), id, Fields.Text(body.RootElement, "note", 512) ?? throw new ApiError(422, "missing_note"));
         });
-        app.MapGet("/v1/runs/{id}/children", (string id, HttpContext ctx, RunStore db) => db.Children(Protocol.Owner(ctx), id));
+        app.MapGet("/v1/executions/{id}/children", (string id, HttpContext ctx, RunStore db, string? after, int? limit) => db.ChildInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
         app.MapGet("/v1/runs/{id}/usage", (string id, bool? inclusive, HttpContext ctx, IResourceAccounting db) => db.GetUsage(Protocol.Owner(ctx), id, inclusive ?? true));
         app.MapGet("/v1/sessions", (HttpContext ctx, ISessionStore db) => db.Sessions(Protocol.Owner(ctx)));
         app.MapGet("/v1/sessions/{id}", (string id, HttpContext ctx, ISessionStore db) => db.Session(Protocol.Owner(ctx), id));
@@ -290,6 +300,16 @@ public static class HostApplication
             return await library.Manage(action, doc.RootElement, Protocol.Owner(ctx));
         });
         app.MapGet("/v1/workflows", () => Protocol.Workflows(catalog));
+        app.MapGet("/v1/executions", (HttpContext ctx, RunStore db, string? after, int? limit, string? workflow, string? status) => db.Executions(Protocol.Owner(ctx), after, limit ?? 50, workflow, status));
+        app.MapGet("/v1/executions/{id}", (HttpContext ctx, RunStore db, string id) => db.Execution(Protocol.Owner(ctx), id));
+        app.MapGet("/v1/executions/{id}/occurrences", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.Occurrences(Protocol.Owner(ctx), id, after, limit ?? 50));
+        app.MapGet("/v1/executions/{id}/occurrences/{occurrence}", (HttpContext ctx, RunStore db, string id, string occurrence) => db.Occurrence(Protocol.Owner(ctx), id, occurrence));
+        app.MapGet("/v1/executions/{id}/occurrences/{occurrence}/evidence/{direction}/{port}", (HttpContext ctx, RunStore db, string id, string occurrence, string direction, string port) => db.EvidenceValue(Protocol.Owner(ctx), id, occurrence, direction, port));
+        app.MapGet("/v1/executions/{id}/models", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.ModelInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
+        app.MapGet("/v1/executions/{id}/models/{invocation}/evidence/{direction}", (HttpContext ctx, RunStore db, string id, string invocation, string direction) => db.ModelEvidence(Protocol.Owner(ctx), id, invocation, direction));
+        app.MapGet("/v1/executions/{id}/tools/{invocation}/evidence", (HttpContext ctx, RunStore db, string id, string invocation) => db.ToolEvidence(Protocol.Owner(ctx), id, invocation));
+        app.MapPost("/v1/executions/{id}/expire-evidence", (HttpContext ctx, RunStore db, string id) => { db.ExpireEvidence(Protocol.Owner(ctx), id); return new { expired = true }; });
+        app.MapGet("/v1/executions/{id}/tools", (HttpContext ctx, RunStore db, string id, string? after, int? limit) => db.ToolInvocations(Protocol.Owner(ctx), id, after, limit ?? 50));
         app.MapGet("/v1/runs", (HttpContext ctx, IRunAdmission db) => db.List(Protocol.Owner(ctx)));
         app.MapGet("/v1/runs/{id}", (string id, HttpContext ctx, IRunAdmission db) => db.Get(Protocol.Owner(ctx), id));
         app.MapPost("/v1/runs", async (HttpContext ctx, IRunAdmission db) =>
@@ -299,10 +319,7 @@ public static class HostApplication
             return Results.Accepted($"/v1/runs/{run.RunId}", run);
         });
         app.MapPost("/v1/runs/{id}/cancel", (string id, HttpContext ctx, IRunAdmission db) => db.Cancel(Protocol.Owner(ctx), id));
-        app.MapGet("/v1/runs/{id}/stream", Replay.Stream);
-        foreach (var route in new[] { "events", "trace" })
-            app.MapGet("/v1/runs/{id}/" + route, (string id, long? afterSequence, string? eventType, string? activityId, HttpContext ctx, IExecutionJournal db) =>
-                db.Events(Protocol.Owner(ctx), id, afterSequence is < 0 ? throw new ApiError(422, "invalid_cursor") : afterSequence ?? 0, replay: route == "events", eventType: eventType, activity: activityId, filter: TraceFilter.Parse(name => ctx.Request.Query[name].FirstOrDefault())));
+        app.MapGet("/v1/executions/{id}/changes", ExecutionChanges.Stream);
         app.MapGet("/v1/interactions", (HttpContext ctx, string? runId, IHumanInteractions db) => db.Interactions(Protocol.DecisionScope(ctx), run: runId));
         app.MapGet("/v1/interactions/{id}", (string id, HttpContext ctx, RunStore db) => Protocol.Interaction(db, Protocol.DecisionScope(ctx), id));
         app.MapPost("/v1/interactions/{id}/respond", async (string id, HttpContext ctx, RunStore db) =>

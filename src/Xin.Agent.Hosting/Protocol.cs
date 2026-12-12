@@ -12,13 +12,14 @@ public static class Protocol
     public static ExecutionPrincipal Principal(HttpContext ctx) => (ExecutionPrincipal)ctx.Items[typeof(ExecutionPrincipal)]!;
     public static string Owner(HttpContext ctx) => Principal(ctx).Subject;
     public static string? DecisionScope(HttpContext ctx) => Principal(ctx).IsOperator ? null : Owner(ctx);
-    public static object Workflows(Catalog catalog) => catalog.Builtins.Where(x => catalog.ShowExamples && !catalog.Active.ContainsKey(x.Key)).Concat(catalog.Active.ToArray()).Select(x => new { name = x.Key, version = x.Value, modelProfiles = catalog.Choices(x.Key, x.Value), entry = catalog.Entry(x.Value) }).ToArray();
+    public static object Workflows(Catalog catalog) => catalog.Builtins.Where(x => catalog.ShowExamples && !catalog.Active.ContainsKey(x.Key)).Concat(catalog.Active.ToArray()).Select(x => new { name = x.Key, version = x.Value, entry = catalog.Entry(x.Value) }).ToArray();
     public static object Capabilities(Catalog catalog, bool registration = false) => new
     {
         protocolVersion = 1,
+        contextStructure = ContextContract.Structure,
         workflows = Workflows(catalog),
-        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-replay", "sse", "confirmation", "choice", "structured-input", "trace", "annotations", "execution-topology", "model-prompts", "tool-artifacts", "registered-tools", "assistant-previews", "value-schemas-v1", "per-tool-workflow-bindings" }.Concat(registration ? new[] { "tool-registration" } : []).Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
-        maxReplayPage = 64,
+        features = new[] { "workflow-authoring", "durable-admission", "sessions", "execution-records", "sse", "confirmation", "choice", "structured-input", "annotations", "execution-topology", "model-evidence", "tool-artifacts", "registered-tools", "assistant-previews", "value-schemas-v1", "per-tool-workflow-bindings" }.Concat(registration ? new[] { "tool-registration" } : []).Concat(catalog.Resources.Any(r => r.Type == "workspace") ? new[] { "session-workspaces" } : []),
+        maxRecordPage = 100,
         maxSubscriptions = 4
     };
 
@@ -31,9 +32,9 @@ public static class Protocol
 
     public static RunSession CreateSession(ISessionStore db, string owner, JsonElement p, string? fallback)
     {
-        Fields.Object(p, "workflow", "modelProfile", "workspaceId");
+        Fields.Object(p, "workflow", "workspaceId");
         var workflow = Fields.Text(p, "workflow", 128) ?? db.Default(owner) ?? fallback ?? throw new ApiError(422, "workflow_required");
-        return db.CreateSession(owner, workflow, Fields.Text(p, "modelProfile", 64), workspaceId: Fields.Text(p, "workspaceId", 64));
+        return db.CreateSession(owner, workflow, workspaceId: Fields.Text(p, "workspaceId", 64));
     }
 
     public static Decision Interaction(RunStore db, string? owner, string id) =>
@@ -71,7 +72,7 @@ public static class Protocol
             throw new ApiError(400, "native_websocket_required");
         using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
-        var subscriptions = new Dictionary<string, long>();
+        var subscriptions = new Dictionary<string, long?>();
         var previews = new Dictionary<string, ExecutionPreviews.Preview?>();
         var owner = Owner(ctx);
         var human = Principal(ctx).IsOperator;
@@ -112,7 +113,6 @@ public static class Protocol
                     catch (JsonException) { message = Error(id, -32700, "parse_error"); }
                     catch (InvalidOperationException) { message = Error(id, -32600, "invalid_request"); }
                     catch (RpcError error) { message = Error(id, error.Code, error.Message); }
-                    catch (ReplayGap gap) { message = new { jsonrpc = "2.0", id, error = new { code = -32009, message = gap.Message, data = new { gap.EarliestSequence } } }; }
                     catch (Microsoft.Data.Sqlite.SqliteException error) when (error.SqliteErrorCode == 13) { message = Error(id, -32000, "storage_full"); }
                     catch (ApiError error) { message = Error(id, error.Status == 422 ? -32602 : -32000, error.Message); }
                     await Send(socket, message, lifetime.Token);
@@ -120,23 +120,15 @@ public static class Protocol
                 }
                 foreach (var runId in subscriptions.Keys.ToArray())
                 {
-                    List<JournalEvent> page;
-                    try { page = db.Events(owner, runId, subscriptions[runId]); }
-                    catch (ReplayGap gap)
+                    var change = db.RecordChange(owner, runId);
+                    if (subscriptions[runId] != change.Revision)
                     {
-                        await Send(socket, new { jsonrpc = "2.0", method = "execution/gap", @params = new { runId, gap.EarliestSequence } }, lifetime.Token);
-                        subscriptions.Remove(runId);
-                        previews.Remove(runId);
-                        continue;
-                    }
-                    foreach (var item in page)
-                    {
-                        await Send(socket, new { jsonrpc = "2.0", method = "execution/event", @params = item }, lifetime.Token);
-                        subscriptions[runId] = item.Sequence;
+                        await Send(socket, new { jsonrpc = "2.0", method = "execution/changed", @params = change }, lifetime.Token);
+                        subscriptions[runId] = change.Revision;
                     }
                     if (previews.TryGetValue(runId, out var prior) && db.Catalog.Previews.Read(runId) is { } preview && prior != preview)
                     {
-                        await Send(socket, new { jsonrpc = "2.0", method = "execution/preview", @params = new { runId, type = preview.Kind, text = preview.Text } }, lifetime.Token);
+                        await Send(socket, new { jsonrpc = "2.0", method = "execution/preview", @params = new { executionId = runId, kind = preview.Kind, text = preview.Text, provisional = true } }, lifetime.Token);
                         previews[runId] = preview;
                     }
                 }
@@ -175,33 +167,51 @@ public static class Protocol
                 case "session/archive": Fields.Object(p, "sessionId", "archived"); break;
                 case "usage/get": Fields.Object(p, "runId", "inclusive"); break;
                 case "execution/artifact": Fields.Object(p, "runId", "artifactId", "offset"); break;
-                case "execution/artifacts":
-                case "execution/model-calls": Fields.Object(p, "runId"); break;
-                case "execution/model-prompt": Fields.Object(p, "runId", "attemptId"); break;
+                case "execution/artifacts": Fields.Object(p, "runId"); break;
+                case "execution/model-evidence": Fields.Object(p, "executionId", "invocationId", "direction"); break;
                 case "execution/topology":
-                case "execution/children":
-                case "execution/blocks":
                 case "run/get":
                 case "run/cancel":
                 case "execution/metrics":
-                case "execution/unsubscribe":
                 case "interaction/list":
                     Fields.Object(p, "runId"); break;
                 case "session/transcript":
                 case "session/get": Fields.Object(p, "sessionId"); break;
                 case "interaction/get": Fields.Object(p, "interactionId"); break;
-                case "execution/replay":
-                    Fields.Object(p, "runId", "afterSequence"); break;
-                case "execution/subscribe": Fields.Object(p, "runId", "afterSequence", "previews"); break;
-                case "execution/trace": Fields.Object(p, "runId", "afterSequence", "eventType", "activityId", "workflow", "workflowVersion", "from", "until", "resourceId", "outcome"); break;
+                case "execution/subscribe": Fields.Object(p, "executionId", "previews"); break;
+                case "execution/unsubscribe": Fields.Object(p, "executionId"); break;
                 case "execution/annotate": Fields.Object(p, "runId", "note"); break;
+                case "execution/list": Fields.Object(p, "after", "limit", "workflow", "status"); break;
+                case "execution/detail": Fields.Object(p, "executionId"); break;
+                case "execution/occurrences": Fields.Object(p, "executionId", "after", "limit"); break;
+                case "execution/occurrence": Fields.Object(p, "executionId", "occurrenceId"); break;
+                case "execution/value-evidence": Fields.Object(p, "executionId", "occurrenceId", "direction", "portId"); break;
+                case "execution/models": Fields.Object(p, "executionId", "after", "limit"); break;
+                case "execution/tool-evidence": Fields.Object(p, "executionId", "invocationId"); break;
+                case "execution/expire-evidence": Fields.Object(p, "executionId"); break;
+                case "execution/children": Fields.Object(p, "executionId", "after", "limit"); break;
+                case "execution/tools": Fields.Object(p, "executionId", "after", "limit"); break;
                 case "execution/history": Fields.Object(p, "workflow", "limit"); break;
             }
             static bool Boolean(JsonElement value) => value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiError(422, "expected_boolean") };
             string Id(string name) => Fields.Text(p, name, 64) ?? throw new ApiError(422, "missing_id");
-            var cursor = Fields.Number(p, "afterSequence", 0);
+            int PageLimit()
+            {
+                var limit = Fields.Number(p, "limit", 50);
+                if (limit is < 1 or > 100) throw new ApiError(422, "invalid_record_page");
+                return (int)limit;
+            }
             switch (method)
             {
+                case "execution/list": return db.Executions(owner, Fields.Text(p, "after", 128), PageLimit(), Fields.Text(p, "workflow", 128), Fields.Text(p, "status", 32));
+                case "execution/detail": return db.Execution(owner, Id("executionId"));
+                case "execution/occurrences": return db.Occurrences(owner, Id("executionId"), Fields.Text(p, "after", 128), PageLimit());
+                case "execution/occurrence": return db.Occurrence(owner, Id("executionId"), Id("occurrenceId"));
+                case "execution/value-evidence": return db.EvidenceValue(owner, Id("executionId"), Id("occurrenceId"), Id("direction"), Id("portId"));
+                case "execution/models": return db.ModelInvocations(owner, Id("executionId"), Fields.Text(p, "after", 128), PageLimit());
+                case "execution/tool-evidence": return db.ToolEvidence(owner, Id("executionId"), Id("invocationId"));
+                case "execution/expire-evidence": db.ExpireEvidence(owner, Id("executionId")); return new { expired = true };
+                case "execution/tools": return db.ToolInvocations(owner, Id("executionId"), Fields.Text(p, "after", 128), PageLimit());
                 case "initialize":
                     initialized = true;
                     return Capabilities(db.Catalog, registration != null);
@@ -226,7 +236,6 @@ public static class Protocol
                     var limit = Fields.Number(p, "limit", 16);
                     if (limit > 32) throw new ApiError(422, "history_limit");
                     return db.History(owner, Id("workflow"), (int)limit);
-                case "execution/trace": return db.Events(owner, Id("runId"), cursor, replay: false, eventType: Fields.Text(p, "eventType", 96), activity: Fields.Text(p, "activityId", 64), filter: TraceFilter.Parse(name => Fields.Text(p, name, 128)));
                 case "execution/metrics":
                     var current = db.Get(owner, Id("runId"));
                     return db.Snapshot(current.RunId);
@@ -279,20 +288,16 @@ public static class Protocol
                             })
                         }
                     };
-                case "execution/model-calls": return db.ModelCalls(owner, Id("runId"));
                 case "execution/artifacts": return db.ToolArtifacts(owner, Id("runId"));
                 case "execution/artifact": return db.ToolArtifact(owner, Id("runId"), Id("artifactId"), Fields.Number(p, "offset", 0));
-                case "execution/model-prompt": return db.ModelPrompt(owner, Id("runId"), Id("attemptId"));
-                case "execution/blocks": return db.Visits(owner, Id("runId"));
-                case "execution/children": return db.Children(owner, Id("runId"));
+                case "execution/model-evidence": return db.ModelEvidence(owner, Id("executionId"), Id("invocationId"), Id("direction"));
+                case "execution/children": return db.ChildInvocations(owner, Id("executionId"), Fields.Text(p, "after", 128), PageLimit());
                 case "usage/get": return db.GetUsage(owner, Id("runId"), !p.TryGetProperty("inclusive", out var inclusive) || inclusive.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw new ApiError(422, "invalid_inclusive") });
                 case "run/get": return db.Get(owner, Id("runId"));
                 case "run/cancel": return db.Cancel(owner, Id("runId"));
-                case "execution/replay": return db.Events(owner, Id("runId"), cursor);
                 case "execution/subscribe":
-                    var run = db.Get(owner, Id("runId"));
+                    var run = db.Get(owner, Id("executionId"));
                     if (!subscriptions.ContainsKey(run.RunId) && subscriptions.Count >= 4) throw new ApiError(429, "subscription_capacity");
-                    db.Events(owner, run.RunId, cursor);
                     if (p.TryGetProperty("previews", out var enabled))
                     {
                         if (enabled.ValueKind == JsonValueKind.True) previews[run.RunId] = null;
@@ -300,9 +305,9 @@ public static class Protocol
                         else previews.Remove(run.RunId);
                     }
                     else previews.Remove(run.RunId);
-                    subscriptions[run.RunId] = cursor;
+                    subscriptions[run.RunId] = null;
                     return new { subscribed = true };
-                case "execution/unsubscribe": previews.Remove(Id("runId")); return new { removed = subscriptions.Remove(Id("runId")) };
+                case "execution/unsubscribe": previews.Remove(Id("executionId")); return new { removed = subscriptions.Remove(Id("executionId")) };
                 case "interaction/list": return db.Interactions(DecisionScope(ctx), run: Fields.Text(p, "runId", 64));
                 case "interaction/get": return Interaction(db, DecisionScope(ctx), Id("interactionId"));
                 case "interaction/respond": return Respond(db, Id("interactionId"), p, owner, human);

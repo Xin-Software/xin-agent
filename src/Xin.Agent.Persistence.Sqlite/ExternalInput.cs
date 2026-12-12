@@ -38,7 +38,7 @@ public sealed partial class RunStore
                 INSERT OR IGNORE INTO external_decisions SELECT id,$1,$2,$3,$4,'pending' FROM runs WHERE id=$0 AND state='suspended'
                 """, run, key, checkpoint, digest, operation) != 1)
                 throw new ApiError(409, "checkpoint_claimed");
-            journal.Append(run, "external.response_intent", new { checkpoint, operation, actor });
+            writer.Changed(run);
             return (operation, null);
         });
 
@@ -46,7 +46,7 @@ public sealed partial class RunStore
     {
         writer.Exec("UPDATE external_decisions SET outcome=$2 WHERE run=$0 AND key=$1", run, key, outcome);
         writer.Exec("UPDATE external SET due=$1 WHERE run=$0", run, Now());
-        journal.Append(run, "external.response_" + outcome);
+        writer.Changed(run);
         return 0;
     });
 }

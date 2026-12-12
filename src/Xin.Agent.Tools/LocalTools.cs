@@ -324,13 +324,14 @@ public sealed class LocalTools : ILocalToolRunner
 }
 
 [Activity("Xin")]
-public sealed class LocalTool : CodeActivity
+[Elsa.Workflows.Activities.Flowchart.Attributes.FlowNode("Done")]
+public sealed class LocalTool : ModuleActivity<string, string>
 {
-    protected override async ValueTask ExecuteAsync(ActivityExecutionContext context)
+    protected override async ValueTask<(string Result, string Outcome)> Evaluate(ActivityExecutionContext context, string input)
     {
         var run = context.ExecutionRunId();
         var store = context.GetRequiredService<IToolOperations>();
-        var result = await context.GetRequiredService<LocalTools>().Invoke(context.GetWorkflowInput<string>("prompt")!, run, store, context.CancellationToken);
-        context.WorkflowExecutionContext.Output["result"] = result;
+        var result = await context.GetRequiredService<LocalTools>().Invoke(input, run, store, OperationTokens.Token(context));
+        return (result, "Done");
     }
 }

@@ -1,11 +1,82 @@
 {
-  "id": "xin-agent-v1",
-  "definitionId": "agent",
-  "name": "agent",
-  "version": 1,
-  "root": {
-    "type": "Xin.Agent",
-    "id": "agent-result",
-    "version": 1
-  }
+  "id": "agent",
+  "title": "Agent",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Agent",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
+      }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "respond"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.respond.done"
+      }
+    },
+    {
+      "id": "respond",
+      "title": "Respond",
+      "kind": "Managed Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "model": "default",
+      "tools": [],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "history": true
+    }
+  ]
 }

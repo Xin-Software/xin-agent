@@ -1,0 +1,87 @@
+"""Typed functional composition using only visible authoring controls."""
+import re
+
+def exercise(page, create, expect):
+    def node(title):
+        return page.locator('.drawflow-node').filter(has=page.get_by_text(title,exact=True))
+    def select(title):
+        node(title).click()
+    def route(label,target):
+        box=page.locator('#inspect details').filter(has=page.locator('summary').filter(has_text=label+' →')).first
+        if box.get_attribute("open") is None:box.locator('summary').first.click()
+        box.get_by_label('Destination',exact=True).select_option(label=target)
+    def publish():
+        page.get_by_role('button',name='Publish',exact=True).click()
+        expect(page.locator('#feedback')).to_contain_text('Published')
+    def library():page.get_by_role('link',name='Workflows',exact=True).click()
+    def run(workflow,value):
+        page.get_by_role('link',name='Sessions',exact=True).click()
+        page.get_by_label('Published workflow').select_option(workflow)
+        page.get_by_role('button',name='New session').click()
+        page.get_by_label('Answer',exact=True).fill(value)
+        page.get_by_role('button',name='Start workflow',exact=True).click()
+
+    create('functional-approval','Functional approval','Human approval')
+    expect(page.locator('.drawflow-node')).to_have_count(5)
+    select('Confirmation')
+    expect(page.get_by_label('Question mode',exact=True)).to_have_value('template')
+    expect(page.get_by_label('Question',exact=True)).to_have_value(re.compile('Approve'))
+    expect(page.locator('#inspect')).to_contain_text('Failure or cancellation')
+    publish()
+    run('functional-approval','Deploy the reviewed change')
+    expect(page.locator('#snapshot')).to_contain_text('Approve Deploy the reviewed change?',timeout=15000)
+    page.get_by_role('button',name='approve',exact=True).click()
+    expect(page.locator('.turn').last).to_contain_text('true',timeout=15000)
+
+    library()
+    create('functional-recovery','Explicit conversion and recovery','Workflow Input and Return')
+    entry=node('Workflow Input').get_attribute('data-row')
+    page.get_by_role('button',name='Convert',exact=True).click()
+    convert=node('Convert').get_attribute('data-row')
+    page.get_by_label('Result contract',exact=True).select_option('integer')
+    page.get_by_label('Value mode',exact=True).select_option('convert')
+    page.locator('#inspect summary').filter(has_text='Source value').click()
+    page.get_by_label('Source mode',exact=True).select_option('reference')
+    # Establish scheduling before asking the server for available data.
+    select('Workflow Input');route('done','Convert')
+    select('Convert');route('done','Return')
+    page.locator('#inspect summary').filter(has_text='Source value').click()
+    page.get_by_label('Source binding',exact=True).select_option('ports.'+entry+'.done')
+    page.get_by_role('button',name='Format text',exact=True).click()
+    formatted=node('Format text').get_attribute('data-row')
+    page.get_by_label('Value',exact=True).fill('Converted: {{ports.'+convert+'.done}}')
+    page.get_by_label('Value',exact=True).press('Tab')
+    select('Convert');route('done','Format text')
+    select('Format text');route('done','Return')
+    page.get_by_label('Recover from upstream failure',exact=True).check()
+    page.get_by_label('Recovery input mode',exact=True).select_option('template')
+    page.get_by_label('Recovery input',exact=True).fill('Recovered: {{error.code}}')
+    page.get_by_label('Recovery input',exact=True).press('Tab')
+    select('Return')
+    page.get_by_label('Return value binding',exact=True).select_option('ports.'+formatted+'.done')
+    publish()
+    recovery_editor=page.url
+    run('functional-recovery','invalid integer')
+    expect(page.locator('.turn').last).to_contain_text('Recovered: conversion_invalid',timeout=15000)
+    page.goto(recovery_editor)
+    select('Format text')
+    expect(page.get_by_label('Recover from upstream failure',exact=True)).to_be_checked()
+    page.get_by_label('Recover from upstream failure',exact=True).uncheck()
+    publish()
+    run('functional-recovery','invalid integer again')
+    expect(page.locator('#snapshot')).to_contain_text('failed',timeout=15000)
+    expect(page.locator('#snapshot')).not_to_contain_text('Recovered:')
+
+    library()
+    create('functional-join','Parallel questions','Parallel questions')
+    select('Join')
+    expect(page.locator('#inspect')).to_contain_text('Waits for every expected parallel execution path')
+    publish();run('functional-join','Both questions')
+    expect(page.locator('.requests article')).to_have_count(2,timeout=15000)
+    for title,answer in [('Left answer','Tests passed'),('Right answer','Review complete')]:
+        question=page.locator('.requests article').filter(has=page.get_by_role('heading',name=title,exact=True))
+        question.get_by_label('Answer',exact=True).fill(answer)
+        question.get_by_role('button',name='Submit answer',exact=True).click()
+        if title=='Left answer':expect(page.locator('.requests article')).to_have_count(1,timeout=15000)
+    expect(page.locator('.turn').last).to_contain_text('Left: Tests passed; right: Review complete',timeout=15000)
+    print('Typed templates, confirmation, functional recovery, failure propagation and strict Join authored and executed in Chromium.')

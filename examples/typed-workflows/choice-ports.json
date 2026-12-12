@@ -1,0 +1,174 @@
+{
+  "id": "typed-choice-ports",
+  "title": "Typed choices",
+  "start": "entry",
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "count",
+        "scope": "run",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "seed"
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "title": "Start",
+      "kind": "Set variable",
+      "text": "",
+      "variable": "count",
+      "op": "set",
+      "value": {
+        "kind": "literal",
+        "value": 0
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "choose"
+        }
+      ]
+    },
+    {
+      "id": "choose",
+      "title": "Choose",
+      "kind": "Choice",
+      "text": "Choose an option",
+      "routes": [
+        {
+          "id": "count",
+          "label": "Forty two",
+          "to": "assign",
+          "output": {
+            "schema": {
+              "type": "integer"
+            },
+            "value": 42
+          }
+        },
+        {
+          "id": "skip",
+          "label": "No value",
+          "to": "return-choose-skip",
+          "output": {
+            "schema": {
+              "type": "null"
+            },
+            "value": null
+          }
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "operation-return"
+        }
+      ]
+    },
+    {
+      "id": "assign",
+      "title": "Use count",
+      "kind": "Set variable",
+      "text": "",
+      "variable": "count",
+      "op": "set",
+      "value": {
+        "kind": "reference",
+        "source": "ports.choose.count"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "return-assign-done"
+        }
+      ]
+    },
+    {
+      "id": "return-choose-skip",
+      "title": "Return Choose Skip",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "literal",
+        "value": 0
+      }
+    },
+    {
+      "id": "return-assign-done",
+      "title": "Return Assign Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.assign.done"
+      }
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ],
+  "callable": {
+    "description": "Typed choices",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "null"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ]
+  },
+  "scheduling": "explicit"
+}

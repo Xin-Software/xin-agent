@@ -66,7 +66,7 @@ Start with **Callable workflow** and open **Contract**. Set the description, inp
 
 ### Watch and respond
 
-**Executions** shows run state, pinned revision, block visits, results, usage including child runs, and links to child executions. Select a visited node to inspect its occurrences. The journal provides sequence numbers, timestamps and event details. The graph reads journal pages from its last observed sequence to highlight traversed routes. Use **Next page** to inspect later events in long executions.
+**Executions** shows structured execution and occurrence records, selected outcomes, operational behavior, bounded evidence, model/tool invocations, usage and child relationships. The graph queries occurrence pages. Live invalidations trigger current-record refresh; reconnect never reconstructs state from a journal.
 
 Expand an **Activity visit** to see the values used on that visit, including expanded bindings, comparison operands and its output. Under **Model calls**, select **View prompt** to inspect the ordered instructions, messages, tool calls, results and tool definitions passed to the provider adapter for that attempt. Known credentials are redacted. Calls made before prompt recording was available have no historical snapshot. These records retain conversation and tool content in the server database and its backups.
 
@@ -90,7 +90,7 @@ Use the connection form to maintain named profiles. The credential store is **pl
 
 The local browser and other programs running under the same workstation account are trusted. The HTTP listener binds to IPv4 loopback and validates Host, Origin, a private launch session and mutation CSRF tokens. Use the browser locally. Exposing this listener through a public reverse proxy or a shared host requires a separate security design. Serve the **execution server** over TLS when connecting remotely.
 
-Xin Web negotiates Xin protocol 1 and requires sessions, execution replay and tracing. Workflow editing requires the authoring capability and operator access. Servers from v0.3.0 provide the journal and activity visits. The pinned graph additionally requires the advertised `execution-topology` capability. Native workflows that have no authoring projection remain inspectable through their journal.
+Xin Web negotiates Xin protocol 1 and requires sessions and execution-records. Workflow editing requires authoring capability and operator access. The pinned graph requires execution-topology. Native workflows without a graphical projection remain inspectable through structured records.
 
 ## Independent build and qualification
 

@@ -13,46 +13,17 @@ namespace Xin.Agent.Tools;
 
 [Activity("Xin", "Invoke a registered tool with the bound input.", "Invoke Tool")]
 [FlowNode("Done")]
-public sealed class InvokeTool : ModuleActivity
+public sealed class InvokeTool : DynamicModuleActivity
 {
     [Input(DefaultValue = "")]
     [StringLength(256)]
     [RegisteredToolReference]
     public Input<string> Tool { get; set; } = default!;
 
-    protected override string ResolveInput(ActivityExecutionContext context, string text, Dictionary<string, string> values, string block)
-    {
-        if (!text.TrimStart().StartsWith('{') || text.TrimStart().StartsWith("{{", StringComparison.Ordinal))
-            return Expand(text, values, block);
-        using var document = JsonDocument.Parse(text);
-        var key = Tool.Get(context);
-        var catalog = context.GetRequiredService<Catalog>();
-        var schema = catalog.TryCallable(key, out var callable) ? callable.Input.ToolParameters() : Resolve(context).Descriptor.InputSchema;
-        object? Bind(JsonElement value, JsonElement expected)
-        {
-            if (value.ValueKind == JsonValueKind.Object && expected.TryGetProperty("properties", out var fields))
-                return value.EnumerateObject().ToDictionary(p => p.Name, p =>
-                    fields.TryGetProperty(p.Name, out var field) ? Bind(p.Value, field) : p.Value);
-            if (value.ValueKind == JsonValueKind.Array && expected.TryGetProperty("items", out var items))
-                return value.EnumerateArray().Select(item => Bind(item, items)).ToArray();
-            if (value.ValueKind != JsonValueKind.String) return value;
-            var literal = value.GetString()!;
-            var expanded = Expand(literal, values, block);
-            if ((expected.GetProperty("type").ValueKind != JsonValueKind.String || !expected.GetProperty("type").ValueEquals("string")) && literal.StartsWith("{{", StringComparison.Ordinal) && literal.EndsWith("}}", StringComparison.Ordinal))
-                return JsonSerializer.Deserialize<JsonElement>(expanded);
-            return expanded;
-        }
-        var input = JsonSerializer.Serialize(Bind(document.RootElement, schema));
-        if (input.Length > 8192) throw new InvalidDataException("tool_input_limit");
-        return input;
-    }
-
     protected override ValueTask<bool> Defer(ActivityExecutionContext context, WorkflowRow row, string input)
     {
         var key = Tool.Get(context);
         using var arguments = JsonDocument.Parse(input);
-        if (context.GetRequiredService<Catalog>().TryCallable(key, out var callable))
-            return CallWorkflow.BeginCall(context, key, callable.Input.ToolInput(arguments.RootElement), ResumeTool, true);
         var tool = Resolve(context);
         if (!tool.Descriptor.RequiresApproval) return ValueTask.FromResult(false);
         tool.ValidateInput(arguments.RootElement);
@@ -60,23 +31,6 @@ public sealed class InvokeTool : ModuleActivity
         context.SetProperty("proposedInput", input);
         context.CreateBookmark(ResumeApproved);
         return ValueTask.FromResult(true);
-    }
-
-    private async ValueTask ResumeTool(ActivityExecutionContext context)
-    {
-        var receipt = context.GetRequiredService<IWorkflowInvocations>().Consume(context.ExecutionRunId(), context.Id).Single();
-        if (receipt.State == "completed")
-        {
-            var output = receipt.Output!;
-            var db = context.GetRequiredService<IBlockState>();
-            var catalog = context.GetRequiredService<Catalog>();
-            if (catalog.DesignFor(db.BlockVersion(context.ExecutionRunId()))?.Data != null &&
-                catalog.TryCallable(receipt.Binding, out var target) && target.Output.Type == "string")
-                output = JsonSerializer.Serialize(output);
-            var row = Row(context);
-            await ResumeChecked(context, row, () => Follow(context, row, output, ["Done"]));
-        }
-        else await Fail(context, Row(context), "child_" + receipt.State);
     }
 
     private async ValueTask ResumeApproved(ActivityExecutionContext context)
@@ -89,6 +43,11 @@ public sealed class InvokeTool : ModuleActivity
         }
         await ResumeChecked(context, row, async () =>
         {
+            if (Operation != null)
+            {
+                await StartOperation(context, row, context.GetProperty<string>("proposedInput")!);
+                return;
+            }
             var result = await InvokeAsync(context, context.GetProperty<string>("proposedInput")!);
             await Follow(context, row, result.Output, [result.Outcome]);
         });
@@ -103,8 +62,7 @@ public sealed class InvokeTool : ModuleActivity
         var tool = Resolve(context);
         using var args = JsonDocument.Parse(input);
         var run = context.ExecutionRunId();
-        var typed = context.GetRequiredService<Catalog>().UsesTypedData(context.GetRequiredService<IBlockState>().BlockVersion(run));
-        var result = await tool.InvokeForWorkflowAsync(args.RootElement, run, context.GetRequiredService<IToolOperations>(), context.CancellationToken, typed);
-        return (result, "Done");
+        var result = await tool.InvokeValueAsync(args.RootElement, run, context.GetRequiredService<IToolOperations>(), OperationTokens.Token(context));
+        return (result.GetRawText(), "Done");
     }
 }

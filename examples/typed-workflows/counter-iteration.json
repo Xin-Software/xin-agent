@@ -1,0 +1,179 @@
+{
+  "id": "counter-iteration",
+  "title": "Counter iteration",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": [
+      {
+        "name": "counter",
+        "scope": "run",
+        "schema": {
+          "type": "integer"
+        },
+        "initialValue": 0
+      }
+    ]
+  },
+  "callable": {
+    "description": "One counter iteration",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "integer"
+      }
+    },
+    "grants": [],
+    "outcomes": [
+      {
+        "id": "repeat",
+        "label": "Repeat",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Continue",
+          "to": "set"
+        }
+      ]
+    },
+    {
+      "id": "set",
+      "title": "Carry input",
+      "kind": "Set variable",
+      "text": "",
+      "variable": "counter",
+      "op": "set",
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "add"
+        }
+      ]
+    },
+    {
+      "id": "add",
+      "title": "Increment",
+      "kind": "Set variable",
+      "text": "",
+      "variable": "counter",
+      "op": "add",
+      "value": {
+        "kind": "literal",
+        "value": 1
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "check"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "title": "Finished?",
+      "kind": "Condition",
+      "text": "",
+      "op": "atLeast",
+      "value": {
+        "kind": "reference",
+        "source": "vars.counter"
+      },
+      "right": {
+        "kind": "literal",
+        "value": 3
+      },
+      "routes": [
+        {
+          "id": "true",
+          "label": "Done",
+          "to": "done"
+        },
+        {
+          "id": "false",
+          "label": "Repeat",
+          "to": "repeat"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "operation-return"
+        }
+      ]
+    },
+    {
+      "id": "repeat",
+      "title": "repeat",
+      "kind": "Return",
+      "text": "",
+      "outcome": "repeat",
+      "value": {
+        "kind": "reference",
+        "source": "vars.counter"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "title": "done",
+      "kind": "Return",
+      "text": "",
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "vars.counter"
+      },
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    }
+  ]
+}

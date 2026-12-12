@@ -32,8 +32,8 @@ dotnet tool install --tool-path /tmp/xin-counters dotnet-counters --version 10.0
 dotnet restore Xin.Agent.slnx --locked-mode
 dotnet publish src/Xin.Agent.Service -c Release -r linux-x64 --self-contained --no-restore
 dotnet publish src/Xin.Agent.AI -c Release -r linux-x64 --self-contained --no-restore
-python3 scripts/measure-memory.py src/Xin.Agent.Service/bin/Release/net10.0/linux-x64/publish/Xin.Agent.Service core.json --counters /tmp/xin-counters/dotnet-counters
-python3 scripts/measure-memory.py src/Xin.Agent.AI/bin/Release/net10.0/linux-x64/publish/Xin.Agent.AI ai.json --counters /tmp/xin-counters/dotnet-counters
+python3 scripts/measure-memory.py src/Xin.Agent.Service/bin/Release/net11.0/linux-x64/publish/Xin.Agent.Service core.json --counters /tmp/xin-counters/dotnet-counters
+python3 scripts/measure-memory.py src/Xin.Agent.AI/bin/Release/net11.0/linux-x64/publish/Xin.Agent.AI ai.json --counters /tmp/xin-counters/dotnet-counters
 ```
 
 The harness writes raw KiB, CPU seconds and per-workflow timings to JSON, alongside the runtime counter CSV and host log. The repository includes the stage samples behind the tables. [Measurement data](benchmarks/linux-x64-2026-12-09.csv) To exercise older revisions, add `--revisions 128 --seconds 60` with websocket-client 1.9.0 installed. For HTTP provider first-use and repeated execution, add `--simulator --seconds 5 --warm-runs 7` to the AI command.
@@ -136,3 +136,9 @@ Settled RSS differed from baseline by at most 0.3 MiB. These samples support a s
 ## Independent terminal client
 
 The 0.3.0 x64 standalone connection manager reached its first visible frame in 0.44–0.47 seconds with about 47 MiB resident. The client runs only on demand. At 60 seconds the headless core and AI servers used 133.1 and 135.0 MiB RSS respectively, versus roughly 133 and 135 MiB before the client split. Readiness took 0.97 and 1.23 seconds in the sequential run. Native ARM64 measurements remain open. [Benchmark data](benchmarks/standalone-client-x64.json)
+
+## .NET 11 intrinsic functional workflows
+
+The final typed-only candidate was measured against the framework-only .NET 11 baseline using the same Debug fixture harness. Median startup was 925 ms, readiness RSS 128,036 KiB, validation 1.47 ms, binding discovery 2.02 ms and the construction workflow including polling 103.15 ms. The baseline was 976 ms, 127,708 KiB, 1.50 ms, 1.80 ms and 102.98 ms respectively. These small unpaired samples do not establish statistical significance.
+
+The separate typed tool workload recorded 24.13 ms publication and 64.66 ms complete invocation; cooperative native background cancellation recorded 352.71 ms request-to-produced-Cancelled, including durable native delivery. See [the final engineering report](functional-workflow-report.md#performance) for sample counts, ranges, raw artifacts and measurement limitations. Historical measurements above describe their original releases and workloads, not current acceptance thresholds.

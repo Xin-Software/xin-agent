@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Xin.Agent.Core;
 
-// One replaceable preview per active run. Replay and final outcomes remain in the execution journal.
+// One replaceable preview per active run. Final outcomes remain in authoritative execution records.
 public sealed class ExecutionPreviews(ProtectedValues secrets)
 {
     private readonly ConcurrentDictionary<string, Preview> current = new();

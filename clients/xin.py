@@ -8,19 +8,18 @@ import time
 import websocket
 
 
-from xin_transport import ReplayGap, request
+from xin_transport import request
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("method", help="RPC method, or follow to replay and stream a run")
+    parser.add_argument("method", help="RPC method, or follow to observe execution records")
     parser.add_argument("params", nargs="?", default="{}", help="JSON object")
     parser.add_argument("--operator", action="store_true")
     parser.add_argument("--url", default=f"ws://127.0.0.1:{os.environ.get('XIN_PORT', '7331')}/v1/ws")
     args = parser.parse_args()
     params = json.loads(args.params)
     token = os.environ["XIN_OPERATOR_TOKEN" if args.operator else "XIN_RUNNER_TOKEN"]
-    cursor = params.get("afterSequence", 0)
     while True:
         try:
             ws = websocket.create_connection(args.url, suppress_origin=True, timeout=15,
@@ -30,46 +29,25 @@ def main():
                 if args.method != "follow":
                     print(json.dumps(request(ws, args.method, params), indent=2))
                     return
-                run_id = params["runId"]
-                print(json.dumps(request(ws, "interaction/list", {"runId": run_id})), flush=True)
-                state = request(ws, "run/get", {"runId": run_id})
-                request(ws, "execution/subscribe", {"runId": run_id, "afterSequence": cursor})
+                execution_id = params["executionId"]
+                request(ws, "execution/subscribe", {"executionId": execution_id})
                 terminal = ("completed", "cancelled", "uncertain", "failed", "interrupted")
-                if state["state"] in terminal:
-                    while True:
-                        page = request(ws, "execution/replay", {"runId": run_id, "afterSequence": cursor})
-                        if not page: break
-                        for item in page:
-                            print(json.dumps(item), flush=True)
-                            cursor = item["sequence"]
+                # Query after subscription: changes racing with the query are harmless
+                # invalidations. Reconnection always reconciles authoritative state.
+                while True:
+                    state = request(ws, "execution/detail", {"executionId": execution_id})
                     print(json.dumps(state), flush=True)
-                    return
-                while True:
-                    reply = json.loads(ws.recv())
-                    if reply.get("method") == "execution/gap":
-                        raise ReplayGap(reply["params"])
-                    item = reply["params"]
-                    if item["sequence"] <= cursor: continue
-                    if item["sequence"] != cursor + 1: raise ValueError("unexpected sequence")
-                    print(json.dumps(item), flush=True)
-                    cursor = item["sequence"]
-                    if item["type"] in {"execution." + s for s in terminal}:
-                        print(json.dumps(request(ws, "run/get", {"runId": run_id})), flush=True)
+                    print(json.dumps(request(ws, "interaction/list", {"runId": execution_id})), flush=True)
+                    if state["status"] in terminal:
                         return
-            except ReplayGap as gap:
-                if args.method != "follow":
-                    raise
-                print(json.dumps({"replayGap": gap.args[0]}), flush=True)
-                print(json.dumps(request(ws, "run/get", {"runId": run_id})), flush=True)
-                print(json.dumps(request(ws, "interaction/list", {"runId": run_id})), flush=True)
-                while True:
-                    page = request(ws, "execution/trace", {"runId": run_id, "afterSequence": cursor})
-                    if not page: break
-                    for item in page:
-                        if item["sequence"] != cursor + 1:
-                            raise ValueError("trace has an unrecoverable gap")
-                        print(json.dumps(item), flush=True)
-                        cursor = item["sequence"]
+                    while True:
+                        frame = ws.recv()
+                        if not frame:
+                            raise websocket.WebSocketConnectionClosedException("Server closed the connection")
+                        reply = json.loads(frame)
+                        if (reply.get("method") == "execution/changed"
+                                and reply["params"]["executionId"] == execution_id):
+                            break
             finally:
                 ws.close()
         except websocket.WebSocketBadStatusException as error:

@@ -1,18 +1,85 @@
 {
-  "id": "xin-workspace-agent-v1",
-  "definitionId": "workspace-agent",
-  "name": "agent",
-  "version": 1,
-  "root": {
-    "type": "Xin.Agent",
-    "id": "agent-result",
-    "version": 1,
-    "workspaceAccess": {
-      "typeName": "String",
-      "expression": {
-        "type": "Literal",
-        "value": "read"
+  "id": "workspace-agent",
+  "title": "Workspace Agent",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "Workspace Agent",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
       }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "respond"
+        }
+      ]
+    },
+    {
+      "id": "ret",
+      "title": "Ret",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.respond.done"
+      }
+    },
+    {
+      "id": "respond",
+      "title": "Respond",
+      "kind": "Managed Agent",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "model": "default",
+      "tools": [
+        "read_file",
+        "list_files"
+      ],
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "history": true
     }
-  }
+  ]
 }

@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from websocket import WebSocketConnectionClosedException
 
 
 here = Path(__file__).resolve().parent
@@ -32,7 +33,7 @@ def serve(state, *args):
     env = {k: os.environ[k] for k in ("HOME", "PATH", "DOTNET_ROOT") if k in os.environ}
     env.update(XIN_OPERATOR_TOKEN=token, XIN_RUNNER_TOKEN=secrets.token_hex(32), XIN_PORT=str(port), XIN_STATE=state)
     with open(Path(state) / "host.log", "a") as log:
-        process = subprocess.Popen([here / "bin/Debug/net10.0/ModuleAuthoring", *args], env=env, cwd=state, stdout=log, stderr=log)
+        process = subprocess.Popen([here / "bin/Debug/net11.0/ModuleAuthoring", *args], env=env, cwd=state, stdout=log, stderr=log)
     try:
         for _ in range(200):
             if process.poll() is not None:
@@ -40,7 +41,7 @@ def serve(state, *args):
             try:
                 ws = open_service(f"ws://127.0.0.1:{port}/v1/ws", token)
                 break
-            except (OSError, ValueError):
+            except (OSError, ValueError, WebSocketConnectionClosedException):
                 time.sleep(.05)
             except Exception as e:
                 if getattr(e, "status_code", None) != 503:
@@ -57,31 +58,50 @@ def serve(state, *args):
         process.wait(timeout=15)
 
 
+def route(key, target):
+    return dict(id=key,label=key,to=target)
+
+
+def block(key, kind, routes, **settings):
+    return dict(id=key,title=key,kind=kind,text="",routes=routes,**settings)
+
+
+def reference(source):
+    return dict(kind="reference",source=source)
+
+
+def boundary(key, inputs, output, rows):
+    return dict(id=key,title=key,start="entry",scheduling="explicit",data=dict(version=2,variables=[]),
+        callable=dict(description=key,input=dict(type="schema",contract=inputs),outcomes=[dict(id="done",label="Done",schema=output)],grants=[]),
+        rows=[block("entry","Workflow Input",[route("done",rows[0]["id"])])]+rows)
+
+
+def returned(key, source):
+    return block(key,"Return",[route("done","$finish")],outcome="done",value=reference(source))
+
+
 def create_draft(call):
     descriptors = {d["kind"]: d for d in call("workflow/manage/list")["blocks"]}
     fields = {f["name"]: f["type"] for f in descriptors[kind]["configuration"]}
     assert fields == {"maximumBytes": "Int32", "allowEmpty": "Boolean"}
-    def block(key, activity, text, **settings):
-        routes = [dict(id=outcome, label=outcome, to="$finish") for outcome in descriptors[activity]["exits"]]
-        return dict(id=key, title=key, kind=activity, text=text, routes=routes, **settings)
-    entry = block("entry", "Text input", "Manifest")
-    check = block("check", kind, "{{input}}", configuration={"maximumBytes": 20, "allowEmpty": True})
-    reject = block("reject", "Set variable", "Rejected: {{input}}", op="set", variable="error")
-    entry["routes"][0]["to"] = "check"
-    next(r for r in check["routes"] if r["label"] == "Rejected")["to"] = "reject"
-    design = dict(id="probe", title="probe", start="entry", rows=[entry, check, reject])
-    saved = call("workflow/manage/save", id="probe", revision=0, design=design)
-    assert not call("workflow/manage/check", id="probe", revision=saved["revision"])["errors"]
+    design=boundary("probe",descriptors[kind]["inputSchema"],{"type":"string"},[
+        block("check",kind,[route("Accepted","accepted"),route("Rejected","reject"),route("operational","operation-return")],value=reference("ports.entry.done"),configuration={"maximumBytes":20,"allowEmpty":True}),
+        returned("accepted","ports.check.Accepted"),
+        block("reject","Format text",[route("done","rejected")],value=dict(kind="template",value="Rejected: {{ports.check.Rejected}}")),
+        returned("rejected","ports.reject.done"),block("operation-return","Return",[route("done","$finish")])])
+    saved=call("workflow/manage/save",id="probe",revision=0,design=design,dataVersion=2)
+    errors=call("workflow/manage/check",id="probe",revision=saved["revision"])["errors"]
+    assert not errors, errors
     return saved["revision"]
 
 
 def execute(call, sid, size, expected, state="completed"):
-    prompt = json.dumps([{"name": "one", "bytes": size}])
-    rid = call("run/submit", sessionId=sid, input={"prompt": prompt}, idempotencyKey=f"test-{sid}-{size}")["runId"]
+    value = [{"name": "one", "bytes": size}]
+    rid = call("run/submit", sessionId=sid, input={"value": value}, idempotencyKey=f"test-{sid}-{size}")["runId"]
     for _ in range(200):
         run = call("run/get", runId=rid)
-        if run["state"] not in {"queued", "running"}:
-            assert run["state"] == state and run["result"] == expected, (run, call("execution/trace", runId=rid))
+        if run["state"] not in {"queued", "running", "suspended", "resuming"}:
+            assert run["state"] == state and run["result"] == expected, (run, call("execution/occurrences", executionId=rid))
             return
         time.sleep(.05)
     raise AssertionError("Workflow did not finish")
@@ -124,60 +144,19 @@ with tempfile.TemporaryDirectory() as state:
         typed_kind = "Qualification.PositiveCount"
         descriptor = next(d for d in call("workflow/manage/list")["blocks"] if d["kind"] == typed_kind)
         assert descriptor["inputSchema"]["type"] == "integer" and descriptor["outputSchema"]["type"] == "boolean", descriptor
-        typed = dict(id="positive",title="Is positive?",start="compare",data=dict(version=2,variables=[],result={"type":"boolean"}),
-            rows=[dict(id="compare",title="Compare",kind=typed_kind,text="",value={"kind":"literal","value":1},
-                routes=[dict(id="Done",label="Done",to="$finish")])])
+        typed=boundary("positive",{"type":"null"},{"type":"boolean"},[
+            block("compare",typed_kind,[route("Done","ret")],value=dict(kind="literal",value=1)),returned("ret","ports.compare.Done")])
         saved = call("workflow/manage/save",id="positive",revision=0,design=typed)
         call("workflow/manage/publish",id="positive",revision=saved["revision"])
-        rid = call("run/submit",workflow="positive",idempotencyKey="positive-test")["runId"]
+        rid = call("run/submit",workflow="positive",input={"value":None},idempotencyKey="positive-test")["runId"]
         for _ in range(200):
             final = call("run/get",runId=rid)
-            if final["state"] not in ("running","queued"): break
+            if final["state"] not in ("running","queued","suspended","resuming"): break
             time.sleep(.05)
         assert final["result"] is True, final
-        batch_graph = dict(
-            id="limited-findings",
-            title="Bounded findings",
-            start="batch",
-            data=dict(version=2, variables=[], result={"type": "string"}),
-            rows=[
-                dict(
-                    id="batch",
-                    title="Batch",
-                    kind="Qualification.CountFindings",
-                    text="",
-                    value={
-                        "kind": "literal",
-                        "value": {
-                            "limit": 1.0,
-                            "findings": [
-                                {"severity": 0, "message": "one"},
-                                {"severity": 1, "message": "two"},
-                            ],
-                        },
-                    },
-                    routes=[
-                        dict(
-                            id="Done",
-                            label="Done",
-                            to="$finish",
-                            **{"return": {"kind": "literal", "value": "accepted"}},
-                        ),
-                        dict(
-                            id="failed",
-                            label="Failed",
-                            to="$finish",
-                            **{
-                                "return": {
-                                    "kind": "reference",
-                                    "source": "failure.batch.code",
-                                }
-                            },
-                        ),
-                    ],
-                )
-            ],
-        )
+        batch_graph=boundary("limited-findings",{"type":"null"},{"type":"integer"},[
+            block("batch","Qualification.CountFindings",[route("Done","ret")],value=dict(kind="literal",value={"limit":1.0,"findings":[{"severity":0,"message":"one"},{"severity":1,"message":"two"}]})),
+            returned("ret","ports.batch.Done")])
         draft = call(
             "workflow/manage/save", id=batch_graph["id"], revision=0, design=batch_graph
         )
@@ -185,14 +164,14 @@ with tempfile.TemporaryDirectory() as state:
             "workflow/manage/publish", id=batch_graph["id"], revision=draft["revision"]
         )
         rid = call(
-            "run/submit", workflow=batch_graph["id"], idempotencyKey="batch-failure"
+            "run/submit", workflow=batch_graph["id"], input={"value":None}, idempotencyKey="batch-failure"
         )["runId"]
         for _ in range(200):
             final = call("run/get", runId=rid)
-            if final["state"] not in ("running", "queued"):
+            if final["state"] not in ("running", "queued", "suspended", "resuming"):
                 break
             time.sleep(0.05)
-        assert final["state"]=="completed" and final["result"]=="activity_failed",final
+        assert final["state"]=="failed" and final["result"] is None,final # Undeclared exception retains native fault lifecycle.
         revision = create_draft(call)
     with serve(state) as call:
         errors = call("workflow/manage/check", id="probe", revision=revision)["errors"]
@@ -231,7 +210,7 @@ with tempfile.TemporaryDirectory() as state:
     with serve(state, "--omit") as call:
         assert "probe" not in [wf["name"] for wf in call("workflow/list")]
         try:
-            call("run/submit", sessionId=session["sessionId"], input={"prompt": "[]"}, idempotencyKey="missing-module")
+            call("run/submit", sessionId=session["sessionId"], input={"value": []}, idempotencyKey="missing-module")
         except ValueError as error:
             assert "workflow_version_unavailable" in str(error)
         else:

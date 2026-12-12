@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xin.Agent.Core;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,30 +24,11 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
 
     private readonly Dictionary<string, ResumeInput> resumeInputs = inputs.ToDictionary(i => i.Workflow);
 
-    private async Task PublishAsync(IServiceProvider services)
-    {
-        if (!catalog.ShowExamples) return;
-        var definitions = services.GetRequiredService<IWorkflowDefinitionStore>();
-        var serializer = services.GetRequiredService<IActivitySerializer>();
-        var importer = services.GetRequiredService<IWorkflowDefinitionImporter>();
-        foreach (var (name, version) in catalog.Builtins)
-        {
-
-            if (await definitions.FindAsync(new WorkflowDefinitionFilter { Id = version }) != null) continue;
-            var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Definitions", name + ".json"));
-            var model = serializer.Deserialize<WorkflowDefinitionModel>(text);
-            var imported = await importer.ImportAsync(new SaveWorkflowDefinitionRequest { Model = model, Publish = true });
-            if (!imported.Succeeded || imported.WorkflowDefinition.Id != version)
-                throw new InvalidOperationException($"Cannot publish pinned definition {version}");
-        }
-    }
-
     public bool Ready { get; private set; }
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using (var startup = scopes.CreateScope())
         {
-            await PublishAsync(startup.ServiceProvider);
             await startup.ServiceProvider.GetRequiredService<WorkflowLibrary>().Initialize();
             var runtime = startup.ServiceProvider.GetRequiredService<IWorkflowRuntime>();
             var instances = startup.ServiceProvider.GetRequiredService<IWorkflowInstanceStore>();
@@ -57,25 +39,62 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
                 {
                     var client = await runtime.CreateClientAsync(run.RunId);
                     var state = await client.ExportStateAsync(stoppingToken);
+                    if (state.Bookmarks.Any(b => BackgroundBookmark(run, b)))
+                    {
+                        if (state.DefinitionVersionId == run.WorkflowVersion && store.PolicyCurrent(run) && MatchCalls(run, state.Bookmarks) &&
+                            await PendingBackgroundReceipts(run, state.Bookmarks, startup.ServiceProvider, stoppingToken))
+                        {
+                            // Elsa owns the persisted completion delivery. Never replay the operation.
+                            if (run.State != "suspended")
+                                blocks.WaitQuestions(run, state.Bookmarks.Where(b => !BackgroundBookmark(run, b) && !ReceiptBookmark(run, b) && !SettlementBookmark(run, b) && !OperationBookmark(run, b)).Select(b => b.ActivityInstanceId!));
+                            await startup.ServiceProvider.GetRequiredService<IBookmarkQueueSignaler>().TriggerAsync(stoppingToken);
+                        }
+                        else store.Observe(run, store.Ambiguous(run.RunId) ? "uncertain" : "interrupted");
+                        continue;
+                    }
                     if (MatchCalls(run, state.Bookmarks) && store.PolicyCurrent(run) && state.SubStatus == WorkflowSubStatus.Suspended && state.DefinitionVersionId == run.WorkflowVersion &&
-                        (state.Bookmarks.Count > 0 && blocks.HaveQuestions(run.RunId, state.Bookmarks.Select(b => b.ActivityInstanceId!)) ||
-                        state.Bookmarks.Count == 1 && state.Bookmarks.Single().ActivityId == store.GateActivity(run))) continue;
+                        state.Bookmarks.Count > 0 && KnownBookmarks(run, state.Bookmarks))
+                    {
+                        if (SettlementReady(run, state.Bookmarks) || state.Bookmarks.Any(b => OperationReady(run, b) || ReceiptReady(run, b))) store.Observe(run, "resuming");
+                        continue;
+                    }
                 }
                 store.Observe(run, "uncertain");
             }
-            foreach (var run in store.LiveRecoveries())
+            foreach (var run in store.RunningRecoveries())
             {
                 var instance = await instances.FindAsync(new WorkflowInstanceFilter { Id = run.RunId }, stoppingToken);
                 if (instance != null)
                 {
                     var client = await runtime.CreateClientAsync(run.RunId);
                     var state = await client.ExportStateAsync(stoppingToken);
+                    if (state.Bookmarks.Any(b => BackgroundBookmark(run, b)))
+                    {
+                        if (state.DefinitionVersionId == run.WorkflowVersion && store.PolicyCurrent(run) && MatchCalls(run, state.Bookmarks) &&
+                            await PendingBackgroundReceipts(run, state.Bookmarks, startup.ServiceProvider, stoppingToken))
+                        {
+                            // Elsa owns the persisted completion delivery. Never replay the operation.
+                            if (run.State != "suspended")
+                                blocks.WaitQuestions(run, state.Bookmarks.Where(b => !BackgroundBookmark(run, b) && !ReceiptBookmark(run, b) && !SettlementBookmark(run, b) && !OperationBookmark(run, b)).Select(b => b.ActivityInstanceId!));
+                            await startup.ServiceProvider.GetRequiredService<IBookmarkQueueSignaler>().TriggerAsync(stoppingToken);
+                        }
+                        else store.Observe(run, store.Ambiguous(run.RunId) ? "uncertain" : "interrupted");
+                        continue;
+                    }
                     if (!MatchCalls(run, state.Bookmarks)) { store.Observe(run, "uncertain"); continue; }
                     var visits = state.Bookmarks.Select(b => b.ActivityInstanceId!).ToArray();
                     if (store.PolicyCurrent(run) && state.DefinitionVersionId == run.WorkflowVersion && state.SubStatus == WorkflowSubStatus.Suspended &&
-                        visits.Length > 0 && visits.Any(v => calls.Waiting(run.RunId, v)) && blocks.HaveQuestions(run.RunId, visits))
+                        visits.Length > 0 && !store.Ambiguous(run.RunId) && KnownBookmarks(run, state.Bookmarks))
                     {
-                        blocks.WaitQuestions(run, visits);
+                        if (SettlementReady(run, state.Bookmarks) || state.Bookmarks.Any(b => OperationReady(run, b) || ReceiptReady(run, b))) store.Observe(run, "resuming");
+                        else blocks.WaitQuestions(run, state.Bookmarks.Where(b => !SettlementBookmark(run, b) && !OperationBookmark(run, b) && !BackgroundBookmark(run, b) && !ReceiptBookmark(run, b)).Select(b => b.ActivityInstanceId!));
+                        continue;
+                    }
+                    if (store.PolicyCurrent(run) && state.DefinitionVersionId == run.WorkflowVersion && state.SubStatus == WorkflowSubStatus.Finished &&
+                        state.Output.TryGetValue("operation", out var terminal))
+                    {
+                        var operation = JsonSerializer.Deserialize<OperationalValue<JsonElement>>(terminal is JsonElement text ? text.GetString()! : (string)terminal!, WorkflowDesign.Json);
+                        store.Observe(run, store.Ambiguous(run.RunId) ? "uncertain" : operation is OperationalCancelled ? "cancelled" : "failed");
                         continue;
                     }
                     if (store.PolicyCurrent(run) && !store.Ambiguous(run.RunId) && run.SessionId == null &&
@@ -94,10 +113,47 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
         await Task.WhenAll(Enumerable.Range(0, slots).Select(slot => Work(slot == 0, stoppingToken)));
     }
 
-    private string? WireResult(Run run, object? output) =>
-        catalog.DesignFor(run.WorkflowVersion)?.Data != null
-            ? System.Text.Json.JsonSerializer.Serialize(output)
-            : output as string;
+    private async Task<bool> PendingBackgroundReceipts(Run run, IEnumerable<Bookmark> bookmarks, IServiceProvider services, CancellationToken ct)
+    {
+        var queue = services.GetRequiredService<IBookmarkQueueStore>();
+        foreach (var bookmark in bookmarks.Where(b => BackgroundBookmark(run, b)))
+            if (await queue.FindAsync(new Elsa.Workflows.Runtime.Filters.BookmarkQueueFilter
+            { WorkflowInstanceId = run.RunId, BookmarkId = bookmark.Id }, ct) == null) return false;
+        return true;
+    }
+
+    private static string WireResult(Run run, object? output) => System.Text.Json.JsonSerializer.Serialize(output);
+
+    private bool SettlementBookmark(Run run, Bookmark bookmark) => bookmark.Name == WorkflowCancellation.SettlementBookmark &&
+        catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id == bookmark.ActivityId && row.Kind == "Wait for settlement") == true;
+
+    private bool OperationBookmark(Run run, Bookmark bookmark) => bookmark.Name == WorkflowCancellation.OperationBookmark &&
+        catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id == bookmark.ActivityId && row.CancellationSources is { Length: > 0 }) == true;
+
+    private bool OperationReady(Run run, Bookmark bookmark)
+    {
+        if (!OperationBookmark(run, bookmark)) return false;
+        var payload = JsonSerializer.SerializeToElement(bookmark.Payload);
+        if (!payload.TryGetProperty("visits", out var occurrences)) return false;
+        var visits = occurrences.Deserialize<string[]>()!;
+        return visits.Length is > 0 and <= 256 && !visits.Any(visit => store.OperationUncertain(run.RunId, visit));
+    }
+
+    private bool BackgroundBookmark(Run run, Bookmark bookmark) => bookmark.Name == "BackgroundActivity" &&
+        catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id + "__operation" == bookmark.ActivityId && (row.CancellationSources is { Length: > 0 } || row.IsCustomAi)) == true;
+
+    private ResumeInput? ReceiptSource(Run run, Bookmark bookmark) => bookmark.Name == ReceiptWait.BookmarkName
+        ? resumeInputs.Values.SingleOrDefault(source => catalog.DesignFor(run.WorkflowVersion)?.Rows.Any(row => row.Id == bookmark.ActivityId && row.Kind == source.ActivityKind) == true)
+        : null;
+
+    private bool ReceiptBookmark(Run run, Bookmark bookmark) => ReceiptSource(run, bookmark) != null;
+    private bool ReceiptReady(Run run, Bookmark bookmark) => ReceiptSource(run, bookmark)?.Ready(run.RunId) == true;
+
+    private bool KnownBookmarks(Run run, IEnumerable<Bookmark> bookmarks) =>
+        blocks.HaveQuestions(run.RunId, bookmarks.Where(b => !SettlementBookmark(run, b) && !OperationBookmark(run, b) && !BackgroundBookmark(run, b) && !ReceiptBookmark(run, b)).Select(b => b.ActivityInstanceId!));
+
+    private bool SettlementReady(Run run, IEnumerable<Bookmark> bookmarks) => bookmarks.Any() && bookmarks.All(b => SettlementBookmark(run, b)) &&
+        !calls.HasUnsettledChildren(run.RunId) && !store.Ambiguous(run.RunId);
 
     private bool MatchCalls(Run run, IEnumerable<Bookmark> bookmarks) =>
         bookmarks.All(b => calls.MatchesBookmark(run.RunId, b.ActivityInstanceId!, b.Id));
@@ -122,7 +178,7 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
             ActiveRunRegistry.Lease? active = null;
             try
             {
-                active = activeRuns.Register(run.RunId, stoppingToken, run.State == "cancelling" ? null : store.RemainingAge(run));
+                active = activeRuns.Register(run.RunId, stoppingToken, run.State == "cancelling" ? null : store.RemainingAge(run), interruptible: run.State != "cancelling");
                 if (run.State != "cancelling" && store.IsCancelling(run.RunId)) continue;
                 await DispatchAsync(run, prompt, origin, active.Token);
             }
@@ -185,40 +241,37 @@ public sealed class Execution(IServiceScopeFactory scopes, IRunDispatch store, I
             await client.RunInstanceIfPendingAsync(new RunWorkflowInstanceRequest { Input = input }, ct);
             state = await client.ExportStateAsync(ct);
         }
-        if ((catalog.DesignFor(run.WorkflowVersion) != null || state.Bookmarks.Any(b => calls.Waiting(run.RunId, b.ActivityInstanceId!))) && run.State != "cancelling")
+        if (run.State != "cancelling")
         {
             while (state.SubStatus == WorkflowSubStatus.Suspended && !store.IsCancelling(run.RunId))
             {
                 var visits = state.Bookmarks.Select(b => b.ActivityInstanceId!).ToArray();
-                if (catalog.DesignFor(run.WorkflowVersion) == null && !visits.Any(v => calls.Waiting(run.RunId, v))) break;
-                if (!MatchCalls(run, state.Bookmarks) || !blocks.HaveQuestions(run.RunId, visits)) { store.Observe(run, "uncertain"); return; }
-                var visit = blocks.ResolvedVisit(run.RunId, visits);
-                if (visit == null) { blocks.WaitQuestions(run, visits); return; }
+                if (!MatchCalls(run, state.Bookmarks) || !KnownBookmarks(run, state.Bookmarks)) { store.Observe(run, "uncertain"); return; }
+                var ordinary = state.Bookmarks.Where(b => !SettlementBookmark(run, b) && !OperationBookmark(run, b) && !BackgroundBookmark(run, b) && !ReceiptBookmark(run, b)).Select(b => b.ActivityInstanceId!).ToArray();
+                var visit = blocks.ResolvedVisit(run.RunId, ordinary);
+                if (visit == null) visit = state.Bookmarks.FirstOrDefault(b => OperationReady(run, b) || ReceiptReady(run, b))?.ActivityInstanceId;
+                if (visit == null && SettlementReady(run, state.Bookmarks)) visit = state.Bookmarks.First().ActivityInstanceId;
+                if (visit == null)
+                {
+                    if (state.Bookmarks.Any(b => SettlementBookmark(run, b) || OperationBookmark(run, b)) && store.Ambiguous(run.RunId)) { store.Observe(run, "uncertain"); return; }
+                    blocks.WaitQuestions(run, ordinary);
+                    return;
+                }
                 await client.RunInstanceAsync(new RunWorkflowInstanceRequest { BookmarkId = state.Bookmarks.Single(b => b.ActivityInstanceId == visit).Id, Input = input }, ct);
                 state = await client.ExportStateAsync(ct);
             }
             if (state.SubStatus == WorkflowSubStatus.Finished)
             {
-                var failed = blocks.BlockValues(run.RunId).Keys.Any(k => k.StartsWith("failed."));
-                if (catalog.UsesTypedData(run.WorkflowVersion) && !state.Output.ContainsKey("result")) failed = true;
+                if (state.Output.TryGetValue("operation", out var terminal))
+                {
+                    var operation = JsonSerializer.Deserialize<OperationalValue<JsonElement>>(terminal is JsonElement text ? text.GetString()! : (string)terminal!, WorkflowDesign.Json);
+                    store.Observe(run, store.Ambiguous(run.RunId) ? "uncertain" : operation is OperationalCancelled ? "cancelled" : "failed");
+                    return;
+                }
+                var failed = !state.Output.ContainsKey("result");
                 store.Observe(run, failed ? (store.Ambiguous(run.RunId) ? "uncertain" : "failed") : "completed", failed || !state.Output.TryGetValue("result", out var resultValue) ? null : WireResult(run, resultValue));
                 return;
             }
-        }
-        if (state.SubStatus == WorkflowSubStatus.Suspended && run.State != "cancelling")
-        {
-            if (run.State == "resuming")
-            {
-                var bookmark = state.Bookmarks.Single(b => b.ActivityId == store.GateActivity(run));
-                if (store.GateKind(run) != "confirm") input["prompt"] = resumeInputs.TryGetValue(run.Workflow, out var inputSource) ? inputSource.Read(run.RunId) : store.Response(run.RunId);
-                await client.RunInstanceAsync(new RunWorkflowInstanceRequest { BookmarkId = bookmark.Id, Input = input }, ct);
-            }
-            else if (store.GateActivity(run) != null && state.Bookmarks.Count == 1 && state.Bookmarks.Single().ActivityId == store.GateActivity(run))
-            {
-                store.Observe(run, "suspended");
-                return;
-            }
-            state = await client.ExportStateAsync(ct);
         }
         switch (state.SubStatus)
         {

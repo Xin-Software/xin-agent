@@ -1,0 +1,47 @@
+{
+  "purpose": "Diagnostic confirmation only; XIN_LOG_LEVEL=Debug, concurrent with other qualification, not a controlled latency sample",
+  "requests": "Three five-request runs followed by eight concurrent five-request runs",
+  "samples": {
+    "50": {
+      "nativeLockRetryCount": 12,
+      "nativeMessages": [
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02.",
+        "Could not acquire lock for distributed bookmark queue worker. Another application instance is already processing; scheduling a local retry in 00:00:02."
+      ],
+      "burstStates": [
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed"
+      ]
+    },
+    "0": {
+      "nativeLockRetryCount": 0,
+      "nativeMessages": [],
+      "burstStates": [
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed",
+        "completed"
+      ]
+    }
+  }
+}

@@ -41,20 +41,13 @@ public sealed class ProviderLifetimeTests
     public async Task DiscoveryFailureAndParallelUseRespectProviderLifetime()
     {
         var root = Directory.CreateTempSubdirectory();
-        var workflows = root.CreateSubdirectory("workflows");
-        foreach (var alias in new[] { "default", "review" })
-            File.WriteAllText(Path.Combine(workflows.FullName, alias + ".json"), JsonSerializer.Serialize(new
-            {
-                definitionId = alias,
-                version = 1,
-                root = new { id = "infer", version = 1, type = "Xin.Inference", modelAlias = new { typeName = "String", expression = new { type = "Literal", value = alias } } }
-            }));
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         var provider = new CountingProvider();
         var token = Guid.NewGuid().ToString("N");
+        var operatorToken = Guid.NewGuid().ToString("N");
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var host = HostApplication.RunAsync([], modules: [new AiModule(provider)], settings: new Dictionary<string, string?>
         {
@@ -62,7 +55,7 @@ public sealed class ProviderLifetimeTests
             ["XIN_PORT"] = port.ToString(),
             ["XIN_PROVIDER"] = provider.Id,
             ["XIN_RUNNER_TOKEN"] = token,
-            ["XIN_OPERATOR_TOKEN"] = Guid.NewGuid().ToString("N"),
+            ["XIN_OPERATOR_TOKEN"] = operatorToken,
             ["XIN_EXECUTION_SLOTS"] = "2",
             ["XIN_EXAMPLE_WORKFLOWS"] = "0"
         }, stoppingToken: stop.Token);
@@ -80,15 +73,34 @@ public sealed class ProviderLifetimeTests
             var resources = await client.GetStringAsync("/v1/resources?type=model", stop.Token);
             Assert.Contains("review", resources);
             Assert.Empty(provider.Created);
+            using var admin = new HttpClient { BaseAddress = client.BaseAddress };
+            admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", operatorToken);
+            foreach (var alias in new[] { "default", "review" })
+            {
+                var graph = JsonSerializer.Deserialize<JsonElement>($$$$"""
+                {"id":"{{{{alias}}}}","title":"Provider lifetime","start":"entry","scheduling":"explicit",
+                 "data":{"version":2,"variables":[]},
+                 "callable":{"description":"Provider lifetime qualification","input":{"type":"schema","contract":{"type":"string"}},"outcomes":[{"id":"done","label":"Done","schema":{"type":"string"}}],"grants":[]},
+                 "rows":[
+                  {"id":"entry","title":"Input","kind":"Workflow Input","text":"","routes":[{"id":"done","label":"Done","to":"infer"}]},
+                  {"id":"infer","title":"Managed Inference","kind":"Managed Inference","text":"","model":"{{{{alias}}}}","value":{"kind":"reference","source":"ports.entry.done"},"routes":[{"id":"done","label":"Response","to":"ret"}]},
+                  {"id":"ret","title":"Return","kind":"Return","text":"","outcome":"done","value":{"kind":"reference","source":"ports.infer.done"},"routes":[{"id":"done","label":"Done","to":"$finish"}]}]}
+                """);
+                using var saved = await admin.PostAsJsonAsync("/v1/workflows/manage/save", new { id = alias, revision = 0, design = graph, dataVersion = 2 }, stop.Token);
+                saved.EnsureSuccessStatusCode();
+                var revision = (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt32();
+                using var published = await admin.PostAsJsonAsync("/v1/workflows/manage/publish", new { id = alias, revision }, stop.Token);
+                Assert.True(published.IsSuccessStatusCode, await published.Content.ReadAsStringAsync());
+            }
             async Task<string> Run(string workflow)
             {
-                using var reply = await client.PostAsJsonAsync("/v1/runs", new { workflow, input = new { prompt = "hello" }, idempotencyKey = Guid.NewGuid().ToString("N") }, stop.Token);
+                using var reply = await client.PostAsJsonAsync("/v1/runs", new { workflow, input = new { value = "hello" }, idempotencyKey = Guid.NewGuid().ToString("N") }, stop.Token);
                 reply.EnsureSuccessStatusCode();
                 var run = (await reply.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("runId").GetString();
                 while (true)
                 {
                     var state = (await client.GetFromJsonAsync<JsonElement>("/v1/runs/" + run, stop.Token)).GetProperty("state").GetString()!;
-                    if (state is not ("queued" or "running")) return state;
+                    if (state is not ("queued" or "running" or "suspended" or "resuming")) return state;
                     await Task.Delay(20, stop.Token);
                 }
             }

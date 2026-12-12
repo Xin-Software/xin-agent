@@ -1,35 +1,96 @@
 {
-  "id": "xin-delegate-v1",
-  "definitionId": "delegate",
-  "name": "Delegate to configured service",
-  "version": 1,
-  "root": {
-    "type": "Elsa.Sequence",
-    "version": 1,
-    "id": "confirm-sequence",
-    "activities": [
-      {
-        "id": "create-task",
-        "type": "Xin.StartDelegation",
-        "version": 1
-      },
-      {
-        "type": "Elsa.Event",
-        "version": 1,
-        "id": "delegate",
-        "eventName": {
-          "typeName": "String",
-          "expression": {
-            "type": "Literal",
-            "value": "xin.wait-event"
-          }
-        }
-      },
-      {
-        "type": "Xin.Echo",
-        "version": 1,
-        "id": "confirm-result"
+  "id": "delegate",
+  "title": "delegate",
+  "start": "entry",
+  "scheduling": "explicit",
+  "data": {
+    "version": 2,
+    "variables": []
+  },
+  "callable": {
+    "description": "delegate",
+    "input": {
+      "type": "schema",
+      "contract": {
+        "type": "string"
       }
-    ]
-  }
+    },
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "type": "string"
+        }
+      }
+    ],
+    "grants": []
+  },
+  "rows": [
+    {
+      "id": "entry",
+      "title": "Workflow Input",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "dispatch"
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "title": "Start delegation",
+      "kind": "Xin.StartDelegation",
+      "text": "",
+      "value": {
+        "kind": "reference",
+        "source": "ports.entry.done"
+      },
+      "routes": [
+        {
+          "id": "Done",
+          "label": "Done",
+          "to": "operation"
+        }
+      ]
+    },
+    {
+      "id": "operation",
+      "title": "Wait for delegation",
+      "kind": "Wait for delegation",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "ret"
+        }
+      ],
+      "value": {
+        "kind": "literal",
+        "value": null
+      }
+    },
+    {
+      "id": "ret",
+      "title": "Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.operation.done"
+      }
+    }
+  ]
 }

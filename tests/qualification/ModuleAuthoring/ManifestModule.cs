@@ -10,9 +10,11 @@ using Elsa.Workflows.Models;
 
 namespace Qualification;
 
+public sealed record ManifestItem(string Name, int Bytes);
+
 [Activity("Qualification")]
 [FlowNode("Accepted", "Rejected")]
-public sealed class CheckManifest : ModuleActivity
+public sealed class CheckManifest : ModuleActivity<ManifestItem[], string>
 {
     [Input(DefaultValue = 1024)]
     [Range(1, 1048576)]
@@ -21,15 +23,14 @@ public sealed class CheckManifest : ModuleActivity
     [Input(DefaultValue = false)]
     public Input<bool> AllowEmpty { get; set; } = default!;
 
-    public override ValueTask<(string Output, string Outcome)> InvokeAsync(ActivityExecutionContext context, string input)
+    protected override ValueTask<(string Result, string Outcome)> Evaluate(ActivityExecutionContext context, ManifestItem[] input)
     {
-        using var document = JsonDocument.Parse(input);
         var names = new HashSet<string>(StringComparer.Ordinal);
         long total = 0;
-        foreach (var item in document.RootElement.EnumerateArray())
+        foreach (var item in input)
         {
-            var name = item.GetProperty("name").GetString();
-            var bytes = item.GetProperty("bytes").GetInt32();
+            var name = item.Name;
+            var bytes = item.Bytes;
             if (string.IsNullOrWhiteSpace(name) || !names.Add(name) || bytes < 0)
             {
                 return ValueTask.FromResult(("Invalid manifest", "Rejected"));
@@ -49,6 +50,40 @@ public sealed class PositiveCount : ModuleActivity<int, bool>
 {
     protected override ValueTask<(bool Result, string Outcome)> Evaluate(ActivityExecutionContext context, int input) =>
         ValueTask.FromResult((input > 0, "Done"));
+}
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class CooperativeDelay : ModuleActivity<int, int>
+{
+    protected override async ValueTask<(int Result, string Outcome)> Evaluate(ActivityExecutionContext context, int input)
+    {
+        await Task.Delay(input, OperationTokens.Token(context));
+        return (input, "Done");
+    }
+}
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class SettlingDelay : ModuleActivity<int, int>
+{
+    protected override async ValueTask<(int Result, string Outcome)> Evaluate(ActivityExecutionContext context, int input)
+    {
+        // Simulate an operation which has already committed and cannot undo its completion.
+        await Task.Delay(input);
+        return (input, "Done");
+    }
+}
+
+[Activity("Qualification")]
+[FlowNode("Done")]
+public sealed class UnexpectedFault : ModuleActivity<int, int>
+{
+    protected override async ValueTask<(int Result, string Outcome)> Evaluate(ActivityExecutionContext context, int input)
+    {
+        await Task.Delay(50);
+        throw new InvalidOperationException("Qualification integrity fault");
+    }
 }
 
 public enum Severity { Info, Warning }
@@ -108,6 +143,9 @@ internal sealed class ManifestModule(bool grant, bool unsupported = false, bool 
         if (unsupportedAttribute) elsa.AddAuthorableActivity<CheckLabel>();
         if (unsupported) elsa.AddAuthorableActivity<UnsupportedDate>();
         elsa.AddAuthorableActivity<PositiveCount>();
+        elsa.AddAuthorableActivity<CooperativeDelay>();
+        elsa.AddAuthorableActivity<SettlingDelay>();
+        elsa.AddAuthorableActivity<UnexpectedFault>();
         elsa.AddAuthorableActivity<CountFindings>();
         elsa.AddAuthorableActivity<CheckManifest>("validator", "artifact-manifest");
     }

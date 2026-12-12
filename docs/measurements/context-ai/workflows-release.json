@@ -1,0 +1,1352 @@
+[
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 0,
+    "wallMs": 850.0887919799425,
+    "rssKiB": {
+      "VmHWM": 161472,
+      "VmRSS": 161472
+    },
+    "storage": {
+      "xin.db": 409600,
+      "xin.dbWal": 1145392,
+      "elsa.db": 344064,
+      "nativeStateBytes": 1676,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 1,
+    "wallMs": 38.03290898213163,
+    "rssKiB": {
+      "VmHWM": 161852,
+      "VmRSS": 161852
+    },
+    "storage": {
+      "xin.db": 409600,
+      "xin.dbWal": 1528552,
+      "elsa.db": 344064,
+      "nativeStateBytes": 1676,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 2,
+    "wallMs": 41.64903605123982,
+    "rssKiB": {
+      "VmHWM": 161928,
+      "VmRSS": 161928
+    },
+    "storage": {
+      "xin.db": 409600,
+      "xin.dbWal": 1911712,
+      "elsa.db": 352256,
+      "nativeStateBytes": 1676,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 3,
+    "wallMs": 22.886148013640195,
+    "rssKiB": {
+      "VmHWM": 162136,
+      "VmRSS": 162136
+    },
+    "storage": {
+      "xin.db": 417792,
+      "xin.dbWal": 2307232,
+      "elsa.db": 352256,
+      "nativeStateBytes": 1675,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 4,
+    "wallMs": 24.723484995774925,
+    "rssKiB": {
+      "VmHWM": 162144,
+      "VmRSS": 162144
+    },
+    "storage": {
+      "xin.db": 417792,
+      "xin.dbWal": 2690392,
+      "elsa.db": 356352,
+      "nativeStateBytes": 1676,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 5,
+    "wallMs": 23.465496953576803,
+    "rssKiB": {
+      "VmHWM": 162384,
+      "VmRSS": 162384
+    },
+    "storage": {
+      "xin.db": 425984,
+      "xin.dbWal": 3085912,
+      "elsa.db": 356352,
+      "nativeStateBytes": 1672,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 6,
+    "wallMs": 31.053129001520574,
+    "rssKiB": {
+      "VmHWM": 161332,
+      "VmRSS": 160916
+    },
+    "storage": {
+      "xin.db": 438272,
+      "xin.dbWal": 3489672,
+      "elsa.db": 360448,
+      "nativeStateBytes": 1675,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 7,
+    "wallMs": 25.469343992881477,
+    "rssKiB": {
+      "VmHWM": 161332,
+      "VmRSS": 161224
+    },
+    "storage": {
+      "xin.db": 438272,
+      "xin.dbWal": 3872832,
+      "elsa.db": 360448,
+      "nativeStateBytes": 1675,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 8,
+    "wallMs": 26.081065996550024,
+    "rssKiB": {
+      "VmHWM": 162080,
+      "VmRSS": 162080
+    },
+    "storage": {
+      "xin.db": 438272,
+      "xin.dbWal": 4128272,
+      "elsa.db": 364544,
+      "nativeStateBytes": 1673,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Managed Inference",
+    "messages": 1,
+    "iteration": 9,
+    "wallMs": 21.675785013940185,
+    "rssKiB": {
+      "VmHWM": 162092,
+      "VmRSS": 162092
+    },
+    "storage": {
+      "xin.db": 442368,
+      "xin.dbWal": 4128272,
+      "elsa.db": 364544,
+      "nativeStateBytes": 1670,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 0,
+    "wallMs": 1384.8477230058052,
+    "rssKiB": {
+      "VmHWM": 162852,
+      "VmRSS": 162852
+    },
+    "storage": {
+      "xin.db": 413696,
+      "xin.dbWal": 1244272,
+      "elsa.db": 356352,
+      "nativeStateBytes": 2312,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 1,
+    "wallMs": 515.085412946064,
+    "rssKiB": {
+      "VmHWM": 162424,
+      "VmRSS": 161620
+    },
+    "storage": {
+      "xin.db": 413696,
+      "xin.dbWal": 1718072,
+      "elsa.db": 356352,
+      "nativeStateBytes": 2311,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 2,
+    "wallMs": 516.8076289701276,
+    "rssKiB": {
+      "VmHWM": 163304,
+      "VmRSS": 163304
+    },
+    "storage": {
+      "xin.db": 421888,
+      "xin.dbWal": 2204232,
+      "elsa.db": 364544,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 3,
+    "wallMs": 517.5733789801598,
+    "rssKiB": {
+      "VmHWM": 163312,
+      "VmRSS": 163312
+    },
+    "storage": {
+      "xin.db": 421888,
+      "xin.dbWal": 2678032,
+      "elsa.db": 368640,
+      "nativeStateBytes": 2310,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 4,
+    "wallMs": 515.7422960037366,
+    "rssKiB": {
+      "VmHWM": 163472,
+      "VmRSS": 163472
+    },
+    "storage": {
+      "xin.db": 434176,
+      "xin.dbWal": 3172432,
+      "elsa.db": 372736,
+      "nativeStateBytes": 2312,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 5,
+    "wallMs": 515.1134899933822,
+    "rssKiB": {
+      "VmHWM": 163524,
+      "VmRSS": 163524
+    },
+    "storage": {
+      "xin.db": 442368,
+      "xin.dbWal": 3658592,
+      "elsa.db": 376832,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 6,
+    "wallMs": 516.8099030270241,
+    "rssKiB": {
+      "VmHWM": 163264,
+      "VmRSS": 163264
+    },
+    "storage": {
+      "xin.db": 446464,
+      "xin.dbWal": 4124152,
+      "elsa.db": 380928,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 7,
+    "wallMs": 514.0897909877822,
+    "rssKiB": {
+      "VmHWM": 163272,
+      "VmRSS": 163272
+    },
+    "storage": {
+      "xin.db": 446464,
+      "xin.dbWal": 4124152,
+      "elsa.db": 385024,
+      "nativeStateBytes": 2312,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 8,
+    "wallMs": 517.025254026521,
+    "rssKiB": {
+      "VmHWM": 163308,
+      "VmRSS": 163308
+    },
+    "storage": {
+      "xin.db": 454656,
+      "xin.dbWal": 4124152,
+      "elsa.db": 389120,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 1,
+    "iteration": 9,
+    "wallMs": 515.7312760129571,
+    "rssKiB": {
+      "VmHWM": 163312,
+      "VmRSS": 163312
+    },
+    "storage": {
+      "xin.db": 454656,
+      "xin.dbWal": 4124152,
+      "elsa.db": 393216,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 0,
+    "wallMs": 1380.9677009703591,
+    "rssKiB": {
+      "VmHWM": 162436,
+      "VmRSS": 162436
+    },
+    "storage": {
+      "xin.db": 417792,
+      "xin.dbWal": 1252512,
+      "elsa.db": 364544,
+      "nativeStateBytes": 4010,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 1,
+    "wallMs": 514.2516840132885,
+    "rssKiB": {
+      "VmHWM": 162076,
+      "VmRSS": 161412
+    },
+    "storage": {
+      "xin.db": 430080,
+      "xin.dbWal": 1746912,
+      "elsa.db": 368640,
+      "nativeStateBytes": 4011,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 2,
+    "wallMs": 515.9726429847069,
+    "rssKiB": {
+      "VmHWM": 166196,
+      "VmRSS": 166196
+    },
+    "storage": {
+      "xin.db": 446464,
+      "xin.dbWal": 2245432,
+      "elsa.db": 372736,
+      "nativeStateBytes": 4010,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 3,
+    "wallMs": 515.1651089545339,
+    "rssKiB": {
+      "VmHWM": 166328,
+      "VmRSS": 166328
+    },
+    "storage": {
+      "xin.db": 454656,
+      "xin.dbWal": 2735712,
+      "elsa.db": 376832,
+      "nativeStateBytes": 4010,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 4,
+    "wallMs": 515.7009379472584,
+    "rssKiB": {
+      "VmHWM": 166488,
+      "VmRSS": 166488
+    },
+    "storage": {
+      "xin.db": 475136,
+      "xin.dbWal": 3242472,
+      "elsa.db": 380928,
+      "nativeStateBytes": 4011,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 5,
+    "wallMs": 516.6126390104182,
+    "rssKiB": {
+      "VmHWM": 166260,
+      "VmRSS": 166260
+    },
+    "storage": {
+      "xin.db": 483328,
+      "xin.dbWal": 3732752,
+      "elsa.db": 393216,
+      "nativeStateBytes": 4011,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 6,
+    "wallMs": 518.7953300192021,
+    "rssKiB": {
+      "VmHWM": 167604,
+      "VmRSS": 167604
+    },
+    "storage": {
+      "xin.db": 495616,
+      "xin.dbWal": 4120032,
+      "elsa.db": 397312,
+      "nativeStateBytes": 4009,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 7,
+    "wallMs": 516.509173961822,
+    "rssKiB": {
+      "VmHWM": 167612,
+      "VmRSS": 167612
+    },
+    "storage": {
+      "xin.db": 503808,
+      "xin.dbWal": 4120032,
+      "elsa.db": 401408,
+      "nativeStateBytes": 4010,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 8,
+    "wallMs": 512.6263789716177,
+    "rssKiB": {
+      "VmHWM": 167916,
+      "VmRSS": 167916
+    },
+    "storage": {
+      "xin.db": 520192,
+      "xin.dbWal": 4120032,
+      "elsa.db": 405504,
+      "nativeStateBytes": 4011,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 4,
+    "iteration": 9,
+    "wallMs": 517.4698990304023,
+    "rssKiB": {
+      "VmHWM": 167956,
+      "VmRSS": 167956
+    },
+    "storage": {
+      "xin.db": 528384,
+      "xin.dbWal": 4120032,
+      "elsa.db": 409600,
+      "nativeStateBytes": 4011,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 0,
+    "wallMs": 1399.9225670122541,
+    "rssKiB": {
+      "VmHWM": 162796,
+      "VmRSS": 162796
+    },
+    "storage": {
+      "xin.db": 446464,
+      "xin.dbWal": 1376112,
+      "elsa.db": 389120,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 1,
+    "wallMs": 519.423340971116,
+    "rssKiB": {
+      "VmHWM": 164532,
+      "VmRSS": 163752
+    },
+    "storage": {
+      "xin.db": 471040,
+      "xin.dbWal": 1985872,
+      "elsa.db": 405504,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 2,
+    "wallMs": 514.746738015674,
+    "rssKiB": {
+      "VmHWM": 165776,
+      "VmRSS": 165776
+    },
+    "storage": {
+      "xin.db": 503808,
+      "xin.dbWal": 2599752,
+      "elsa.db": 417792,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 3,
+    "wallMs": 517.2117190086283,
+    "rssKiB": {
+      "VmHWM": 165808,
+      "VmRSS": 165808
+    },
+    "storage": {
+      "xin.db": 540672,
+      "xin.dbWal": 3221872,
+      "elsa.db": 430080,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 4,
+    "wallMs": 516.307184996549,
+    "rssKiB": {
+      "VmHWM": 165852,
+      "VmRSS": 165852
+    },
+    "storage": {
+      "xin.db": 577536,
+      "xin.dbWal": 3848112,
+      "elsa.db": 442368,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 5,
+    "wallMs": 517.371286987327,
+    "rssKiB": {
+      "VmHWM": 165824,
+      "VmRSS": 165824
+    },
+    "storage": {
+      "xin.db": 606208,
+      "xin.dbWal": 4128272,
+      "elsa.db": 454656,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 6,
+    "wallMs": 518.1437639985234,
+    "rssKiB": {
+      "VmHWM": 166032,
+      "VmRSS": 166032
+    },
+    "storage": {
+      "xin.db": 638976,
+      "xin.dbWal": 4128272,
+      "elsa.db": 466944,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 7,
+    "wallMs": 516.2948610377498,
+    "rssKiB": {
+      "VmHWM": 166064,
+      "VmRSS": 166064
+    },
+    "storage": {
+      "xin.db": 667648,
+      "xin.dbWal": 4128272,
+      "elsa.db": 479232,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 8,
+    "wallMs": 520.9120730287395,
+    "rssKiB": {
+      "VmHWM": 166084,
+      "VmRSS": 166084
+    },
+    "storage": {
+      "xin.db": 700416,
+      "xin.dbWal": 4128272,
+      "elsa.db": 491520,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Inference",
+    "messages": 16,
+    "iteration": 9,
+    "wallMs": 517.9779109894298,
+    "rssKiB": {
+      "VmHWM": 166180,
+      "VmRSS": 166180
+    },
+    "storage": {
+      "xin.db": 733184,
+      "xin.dbWal": 4128272,
+      "elsa.db": 503808,
+      "nativeStateBytes": 10803,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 0,
+    "wallMs": 1429.7012920142151,
+    "rssKiB": {
+      "VmHWM": 162688,
+      "VmRSS": 162688
+    },
+    "storage": {
+      "xin.db": 413696,
+      "xin.dbWal": 1244272,
+      "elsa.db": 356352,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 1,
+    "wallMs": 520.9872929845005,
+    "rssKiB": {
+      "VmHWM": 163232,
+      "VmRSS": 163232
+    },
+    "storage": {
+      "xin.db": 413696,
+      "xin.dbWal": 1718072,
+      "elsa.db": 356352,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 2,
+    "wallMs": 509.23844397766516,
+    "rssKiB": {
+      "VmHWM": 163388,
+      "VmRSS": 163388
+    },
+    "storage": {
+      "xin.db": 421888,
+      "xin.dbWal": 2204232,
+      "elsa.db": 364544,
+      "nativeStateBytes": 2312,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 3,
+    "wallMs": 514.8243029834703,
+    "rssKiB": {
+      "VmHWM": 163424,
+      "VmRSS": 163424
+    },
+    "storage": {
+      "xin.db": 421888,
+      "xin.dbWal": 2678032,
+      "elsa.db": 368640,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 4,
+    "wallMs": 514.9129399796948,
+    "rssKiB": {
+      "VmHWM": 163592,
+      "VmRSS": 163592
+    },
+    "storage": {
+      "xin.db": 434176,
+      "xin.dbWal": 3172432,
+      "elsa.db": 372736,
+      "nativeStateBytes": 2305,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 5,
+    "wallMs": 515.7493340084329,
+    "rssKiB": {
+      "VmHWM": 163692,
+      "VmRSS": 163692
+    },
+    "storage": {
+      "xin.db": 442368,
+      "xin.dbWal": 3658592,
+      "elsa.db": 376832,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 6,
+    "wallMs": 519.6542560006492,
+    "rssKiB": {
+      "VmHWM": 163500,
+      "VmRSS": 163500
+    },
+    "storage": {
+      "xin.db": 446464,
+      "xin.dbWal": 4124152,
+      "elsa.db": 380928,
+      "nativeStateBytes": 2307,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 7,
+    "wallMs": 512.844591983594,
+    "rssKiB": {
+      "VmHWM": 165560,
+      "VmRSS": 165560
+    },
+    "storage": {
+      "xin.db": 446464,
+      "xin.dbWal": 4124152,
+      "elsa.db": 385024,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 8,
+    "wallMs": 516.8476840481162,
+    "rssKiB": {
+      "VmHWM": 165580,
+      "VmRSS": 165580
+    },
+    "storage": {
+      "xin.db": 454656,
+      "xin.dbWal": 4124152,
+      "elsa.db": 389120,
+      "nativeStateBytes": 2313,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  },
+  {
+    "kind": "Custom Agent",
+    "messages": 1,
+    "iteration": 9,
+    "wallMs": 516.6505469824187,
+    "rssKiB": {
+      "VmHWM": 165608,
+      "VmRSS": 165608
+    },
+    "storage": {
+      "xin.db": 454656,
+      "xin.dbWal": 4124152,
+      "elsa.db": 393216,
+      "nativeStateBytes": 2309,
+      "elsa.dbWal": 0
+    },
+    "usage": {
+      "calls": 1,
+      "reservedInput": 16384,
+      "reservedOutput": 256,
+      "reportedInput": 24,
+      "reportedOutput": 12,
+      "unsettled": 0,
+      "reportedCachedInput": 2,
+      "reportedReasoning": 1
+    }
+  }
+]

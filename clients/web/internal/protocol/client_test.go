@@ -35,7 +35,7 @@ func TestNegotiationAndCorrelation(t *testing.T) {
 			if request.Method != "initialize" || request.ID != 1 {
 				t.Error("missing initialization")
 			}
-			wsjson.Write(r.Context(), ws, map[string]any{"id": tc.id, "result": map[string]any{"protocolVersion": tc.version, "features": []string{"sessions", "execution-replay", "trace"}}})
+			wsjson.Write(r.Context(), ws, map[string]any{"id": tc.id, "result": map[string]any{"protocolVersion": tc.version, "features": []string{"sessions", "execution-records"}}})
 		}))
 		c := Client{Endpoint: "ws" + strings.TrimPrefix(server.URL, "http"), Token: "runner"}
 		s, e := c.Connect(context.Background())
@@ -60,66 +60,28 @@ func TestRedirectDoesNotForwardCredentials(t *testing.T) {
 	}
 }
 
-func TestDurableStreamGapAndResume(t *testing.T) {
+func TestReconnectReceivesCurrentRecordsWithoutReplay(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer runner" {
-			t.Error("wrong stream credential")
+			t.Error("wrong credential")
 			return
 		}
-		if r.URL.Path == "/v1/ws" {
-			ws, e := websocket.Accept(w, r, nil)
-			if e != nil {
-				return
-			}
-			defer ws.CloseNow()
-			for {
-				var msg struct {
-					ID     int
-					Method string
-					Params struct{ AfterSequence int }
-				}
-				if wsjson.Read(r.Context(), ws, &msg) != nil {
-					return
-				}
-				var result any
-				switch msg.Method {
-				case "initialize":
-					result = Capabilities{1, []string{"sessions", "trace", "execution-replay"}}
-				case "execution/trace":
-					if msg.Params.AfterSequence == 0 {
-						result = []Event{{RunID: "run", Sequence: 4}}
-					} else {
-						result = []Event{}
-					}
-				default:
-					t.Error("unexpected call", msg.Method)
-					return
-				}
-				wsjson.Write(r.Context(), ws, map[string]any{"id": msg.ID, "result": result})
-			}
-		}
-		if r.URL.Path != "/v1/runs/run/stream" {
-			t.Error(r.URL.Path)
+		if r.URL.Path != "/v1/executions/run/changes" || r.URL.RawQuery != "" {
+			t.Error("unexpected replay request", r.URL)
 			return
-		}
-		if r.URL.Query().Get("afterSequence") == "0" {
-			http.Error(w, "gap", 409)
-			return
-		}
-		if r.URL.Query().Get("afterSequence") != "4" {
-			t.Error("wrong replay cursor")
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		w.Write([]byte("event: preview\ndata: {\"runId\":\"run\",\"type\":\"assistant.preview\",\"text\":\"Hello\"}\n\n"))
-		w.Write([]byte("id: 5\ndata: {\"runId\":\"run\",\"sequence\":5,\"type\":\"execution.completed\"}\n\n"))
+		w.Write([]byte("data: {\"executionId\":\"run\",\"revision\":9,\"status\":\"completed\"}\n\n"))
 	}))
 	defer server.Close()
 	c := Client{"ws" + strings.TrimPrefix(server.URL, "http") + "/v1/ws", "runner"}
-	var seen []Event
-	if e := c.Follow(context.Background(), "run", 0, func(ev Event) error { seen = append(seen, ev); return nil }); e != nil {
-		t.Fatal(e)
-	}
-	if len(seen) != 3 || seen[0].Sequence != 4 || seen[1].Text != "Hello" || !seen[2].Terminal() || seen[2].Sequence != 5 {
-		t.Fatal(seen)
+	for i := 0; i < 2; i++ {
+		var seen []Event
+		if e := c.Follow(context.Background(), "run", func(ev Event) error { seen = append(seen, ev); return nil }); e != nil {
+			t.Fatal(e)
+		}
+		if len(seen) != 1 || seen[0].Revision != 9 || !seen[0].Terminal() {
+			t.Fatal(seen)
+		}
 	}
 }

@@ -1,8 +1,21 @@
 {
   "id": "collection-review",
   "title": "Review a knowledge collection",
-  "start": "policy",
+  "start": "entry",
   "rows": [
+    {
+      "id": "entry",
+      "title": "Entry",
+      "kind": "Workflow Input",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "policy"
+        }
+      ]
+    },
     {
       "id": "policy",
       "title": "Policy",
@@ -17,7 +30,12 @@
         {
           "id": "false",
           "label": "false",
-          "to": "run-review"
+          "to": "merge-run-review"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "merge-operation"
         }
       ],
       "op": "equals",
@@ -39,20 +57,17 @@
         {
           "id": "approve",
           "label": "approve",
-          "to": "run-review"
+          "to": "merge-run-review"
         },
         {
           "id": "reject",
           "label": "reject",
-          "to": "$finish",
-          "return": {
-            "kind": "literal",
-            "value": {
-              "accepted": false,
-              "summary": "Declined",
-              "findings": []
-            }
-          }
+          "to": "return-approve-reject"
+        },
+        {
+          "id": "operational",
+          "label": "Operational",
+          "to": "merge-operation"
         }
       ],
       "value": {
@@ -69,7 +84,7 @@
         {
           "id": "Done",
           "label": "Done",
-          "to": "$finish"
+          "to": "return-run-review-Done"
         }
       ],
       "configuration": {
@@ -84,14 +99,90 @@
           }
         }
       }
+    },
+    {
+      "id": "return-approve-reject",
+      "title": "Return Approve Reject",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "literal",
+        "value": {
+          "accepted": false,
+          "summary": "Declined",
+          "findings": []
+        }
+      }
+    },
+    {
+      "id": "return-run-review-Done",
+      "title": "Return Run Review Done",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ],
+      "outcome": "done",
+      "value": {
+        "kind": "reference",
+        "source": "ports.run-review.Done"
+      }
+    },
+    {
+      "id": "operation-return",
+      "title": "Operation Return",
+      "kind": "Return",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "$finish"
+        }
+      ]
+    },
+    {
+      "id": "merge-run-review",
+      "title": "Merge Run Review",
+      "kind": "Merge",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "run-review"
+        }
+      ]
+    },
+    {
+      "id": "merge-operation",
+      "title": "Merge operational paths",
+      "kind": "Merge",
+      "text": "",
+      "routes": [
+        {
+          "id": "done",
+          "label": "Done",
+          "to": "operation-return"
+        }
+      ]
     }
   ],
   "data": {
     "version": 2,
-    "variables": [],
-    "result": {
-      "$ref": "global:ReviewResult@1"
-    }
+    "variables": []
   },
   "callable": {
     "description": "Review an item in the supplied knowledge collection.",
@@ -121,11 +212,15 @@
         "additionalProperties": false
       }
     },
-    "output": {
-      "type": "schema",
-      "contract": {
-        "$ref": "global:ReviewResult@1"
+    "outcomes": [
+      {
+        "id": "done",
+        "label": "Done",
+        "schema": {
+          "$ref": "global:ReviewResult@1"
+        }
       }
-    }
-  }
+    ]
+  },
+  "scheduling": "explicit"
 }

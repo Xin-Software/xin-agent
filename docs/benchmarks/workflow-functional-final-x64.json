@@ -1,0 +1,38 @@
+{
+  "environment": "Linux x64 .NET 11 Debug AI fixture host, fresh SQLite, 50ms readiness/polling, loopback WebSocket; no paired baseline",
+  "startupMs": [
+    926.6294689732604,
+    925.0141349621117,
+    925.1859170035459
+  ],
+  "rssAtReadinessKiB": [
+    128460,
+    127844,
+    128036
+  ],
+  "validation": {
+    "samples": 30,
+    "medianMs": 1.4712900156155229,
+    "minimumMs": 1.1945979786105454,
+    "maximumMs": 12.638845015317202
+  },
+  "bindingDiscovery": {
+    "samples": 30,
+    "medianMs": 2.023768989602104,
+    "minimumMs": 1.734469027724117,
+    "maximumMs": 2.9125040164217353
+  },
+  "constructionWorkflowIncludingPolling": {
+    "samples": 10,
+    "medianMs": 103.15081750741228,
+    "minimumMs": 102.96780301723629,
+    "maximumMs": 103.70942496228963
+  },
+  "cooperativeCancellation": {
+    "samples": 10,
+    "medianMs": 352.706,
+    "minimumMs": 303.22900000000004,
+    "maximumMs": 454.70899999999995,
+    "description": "Current-only native background cooperative delay: durable request to produced Cancelled, including native completion delivery and persistence"
+  }
+}
